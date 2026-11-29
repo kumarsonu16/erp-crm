@@ -212,14 +212,14 @@ export function UsersPage() {
         header: '',
         enableSorting: false,
         cell: ({ row }) =>
-          canEdit && row.original.id !== me?.id ? (
+          canEdit && row.original.id !== me?.id && (me?.is_superadmin || !row.original.is_superadmin) ? (
             <Button variant="ghost" size="sm" onClick={() => setToggling(row.original)}>
               {row.original.is_active ? 'Deactivate' : 'Activate'}
             </Button>
           ) : null,
       }),
     ],
-    [canEdit, me?.id],
+    [canEdit, me?.id, me?.is_superadmin],
   )
 
   const table = useReactTable({

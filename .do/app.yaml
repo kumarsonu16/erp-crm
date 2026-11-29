@@ -3,6 +3,12 @@
 # Create with: doctl apps create --spec .do/app.yaml
 name: erp-crm
 region: blr
+# Same-site domains are REQUIRED: the API's SameSite=Strict refresh cookie only works
+# when crm.<domain> and api.<domain> share a registrable domain (*.ondigitalocean.app
+# is on the Public Suffix List, so default URLs log users out on reload).
+domains:
+  - domain: crm.example.com  # REPLACE
+    type: PRIMARY
 static_sites:
   - name: crm
     github:

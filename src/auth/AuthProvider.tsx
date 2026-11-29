@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import createClient from 'openapi-fetch'
+import { toast } from 'sonner'
 import { createApiClient, type ApiClient } from '@/api/client'
 import { formatApiError } from '@/lib/apiError'
 import type { components, paths } from '@/api/schema'
@@ -49,16 +50,33 @@ export function AuthProvider({ children, baseUrl = DEFAULT_BASE }: { children: R
     queryClient.clear()
   }, [queryClient])
 
-  // Refresh tokens rotate and reuse revokes the family, so there must never be two concurrent refreshes.
+  // Refresh tokens rotate and reuse revokes the family, so there must never be two concurrent refreshes,
+  // within this tab (shared promise) or across tabs (Web Lock; the browser sends the latest cookie).
   const refresh = useCallback((): Promise<string | null> => {
     refreshing.current ??= (async () => {
-      const { data } = await plain.POST('/api/crm/auth/refresh').catch(() => ({ data: undefined }))
-      if (!data) {
-        clearSession()
-        return null
+      const post = async () => {
+        try {
+          const { data, response } = await plain.POST('/api/crm/auth/refresh')
+          return { data, status: response.status }
+        } catch {
+          return { data: undefined, status: 0 } // network error
+        }
       }
-      tokenRef.current = data.access_token
-      return data.access_token
+      const { data, status } =
+        typeof navigator !== 'undefined' && navigator.locks
+          ? await navigator.locks.request('erp-crm-refresh', post)
+          : await post()
+      if (data) {
+        tokenRef.current = data.access_token
+        return data.access_token
+      }
+      if (status === 401 || status === 403) {
+        clearSession()
+      } else {
+        // Network error or 5xx: the session may still be valid, so keep it; the next 401 retries.
+        toast.error('Could not reach the server. Please try again.')
+      }
+      return null
     })().finally(() => {
       refreshing.current = null
     })
