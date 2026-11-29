@@ -1,5 +1,6 @@
 import { screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { AuthProvider } from './AuthProvider'
 import { LoginPage } from './LoginPage'
 import { BASE, json, mockFetch } from '@/test/utils'
@@ -12,9 +13,9 @@ describe('login', () => {
       return json({ detail: 'no session' }, 401)
     })
     render(
-      <AuthProvider baseUrl={BASE}>
+      <QueryClientProvider client={new QueryClient()}><AuthProvider baseUrl={BASE}>
         <LoginPage />
-      </AuthProvider>,
+      </AuthProvider></QueryClientProvider>,
     )
     const user = userEvent.setup()
     await user.type(await screen.findByLabelText(/email/i), 'a@b.co')
@@ -38,9 +39,9 @@ describe('login', () => {
       return <p>{user ? `hi ${user.full_name}` : 'anon'}</p>
     }
     render(
-      <AuthProvider baseUrl={BASE}>
+      <QueryClientProvider client={new QueryClient()}><AuthProvider baseUrl={BASE}>
         <Who />
-      </AuthProvider>,
+      </AuthProvider></QueryClientProvider>,
     )
     expect(await screen.findByText('hi Ada')).toBeVisible()
     await waitFor(() => {

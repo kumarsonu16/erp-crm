@@ -1,6 +1,8 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
 import createClient from 'openapi-fetch'
 import { createApiClient, type ApiClient } from '@/api/client'
+import { formatApiError } from '@/lib/apiError'
 import type { components, paths } from '@/api/schema'
 
 export type SessionUser = components['schemas']['MeResponse']
@@ -31,6 +33,9 @@ export function AuthProvider({ children, baseUrl = DEFAULT_BASE }: { children: R
   const tokenRef = useRef<string | null>(null)
   const [user, setUser] = useState<SessionUser | null>(null)
   const [loading, setLoading] = useState(true)
+  const queryClient = useQueryClient()
+  const refreshing = useRef<Promise<string | null> | null>(null)
+  const booting = useRef<Promise<void> | null>(null)
 
   const plain = useMemo(
     () => createClient<paths>({ baseUrl, credentials: 'include', fetch: (r) => globalThis.fetch(r) }),
@@ -40,16 +45,24 @@ export function AuthProvider({ children, baseUrl = DEFAULT_BASE }: { children: R
   const clearSession = useCallback(() => {
     tokenRef.current = null
     setUser(null)
-  }, [])
+    // Cached data belongs to the previous user.
+    queryClient.clear()
+  }, [queryClient])
 
-  const refresh = useCallback(async (): Promise<string | null> => {
-    const { data } = await plain.POST('/api/crm/auth/refresh').catch(() => ({ data: undefined }))
-    if (!data) {
-      clearSession()
-      return null
-    }
-    tokenRef.current = data.access_token
-    return data.access_token
+  // Refresh tokens rotate and reuse revokes the family, so there must never be two concurrent refreshes.
+  const refresh = useCallback((): Promise<string | null> => {
+    refreshing.current ??= (async () => {
+      const { data } = await plain.POST('/api/crm/auth/refresh').catch(() => ({ data: undefined }))
+      if (!data) {
+        clearSession()
+        return null
+      }
+      tokenRef.current = data.access_token
+      return data.access_token
+    })().finally(() => {
+      refreshing.current = null
+    })
+    return refreshing.current
   }, [plain, clearSession])
 
   const api = useMemo(
@@ -65,15 +78,17 @@ export function AuthProvider({ children, baseUrl = DEFAULT_BASE }: { children: R
 
   useEffect(() => {
     let cancelled = false
-    ;(async () => {
+    // Held in a ref so StrictMode's double effect run shares one boot sequence.
+    booting.current ??= (async () => {
       try {
         if (await refresh()) await loadMe()
       } catch {
         clearSession()
-      } finally {
-        if (!cancelled) setLoading(false)
       }
     })()
+    void booting.current.then(() => {
+      if (!cancelled) setLoading(false)
+    })
     return () => {
       cancelled = true
     }
@@ -81,16 +96,20 @@ export function AuthProvider({ children, baseUrl = DEFAULT_BASE }: { children: R
 
   const login = useCallback(
     async (email: string, password: string) => {
-      const { data, response } = await plain.POST('/api/crm/auth/login', { body: { email, password } })
+      const { data, error, response } = await plain.POST('/api/crm/auth/login', { body: { email, password } })
       if (!data) {
-        if (response.status === 429) throw new LoginError('Too many attempts. Wait a few minutes and try again.')
-        if (response.status === 401) throw new LoginError('Invalid email or password')
-        throw new LoginError('Could not sign in. Try again.')
+        const { message } = formatApiError(error, response.status, 'Could not sign in. Try again.')
+        throw new LoginError(message)
       }
       tokenRef.current = data.access_token
-      await loadMe()
+      try {
+        await loadMe()
+      } catch {
+        clearSession()
+        throw new LoginError('Could not load your profile. Try again.')
+      }
     },
-    [plain, loadMe],
+    [plain, loadMe, clearSession],
   )
 
   const logout = useCallback(async () => {

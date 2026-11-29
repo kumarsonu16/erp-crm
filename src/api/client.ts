@@ -39,7 +39,10 @@ export function createApiClient(opts: ApiClientOptions): ApiClient {
     if (res.status !== 401 || NO_RETRY.some((p) => new URL(input.url, 'http://x').pathname.endsWith(p))) {
       return res
     }
-    const token = await refreshOnce()
+    // Another request may already have refreshed since this one was sent.
+    const sent = input.headers.get('Authorization')
+    const current = opts.getToken()
+    const token = current && sent !== `Bearer ${current}` ? current : await refreshOnce()
     if (!token) return res
     retryCopy.headers.set('Authorization', `Bearer ${token}`)
     return baseFetch(retryCopy)

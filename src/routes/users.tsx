@@ -33,6 +33,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import { formatApiError } from '@/lib/apiError'
 import { Can, can } from '@/lib/can'
 
 type UserOut = components['schemas']['UserOut']
@@ -40,9 +41,14 @@ type RoleOut = components['schemas']['RoleOut']
 const PAGE_SIZE = 20
 const col = createColumnHelper<UserOut>()
 
-function errorMessage(err: unknown, fallback: string) {
-  const detail = (err as { detail?: unknown } | undefined)?.detail
-  return typeof detail === 'string' ? detail : fallback
+class ApiFailure extends Error {
+  body: unknown
+  status: number | undefined
+  constructor(body: unknown, status: number | undefined) {
+    super('api failure')
+    this.body = body
+    this.status = status
+  }
 }
 
 const createSchema = z.object({
@@ -73,8 +79,8 @@ function NewUserDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (o
 
   const create = useMutation({
     mutationFn: async (v: CreateValues) => {
-      const { error } = await api.POST('/api/crm/users', { body: v })
-      if (error) throw error
+      const { error, response } = await api.POST('/api/crm/users', { body: v })
+      if (error || !response.ok) throw new ApiFailure(error, response.status)
     },
   })
 
@@ -86,7 +92,11 @@ function NewUserDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (o
       onOpenChange(false)
       void qc.invalidateQueries({ queryKey: ['users'] })
     } catch (e) {
-      setError('root', { message: errorMessage(e, 'Could not create the user.') })
+      const f = e instanceof ApiFailure ? e : new ApiFailure(undefined, undefined)
+      const { message, fields } = formatApiError(f.body, f.status, 'Could not create the user.')
+      const known = Object.keys(fields).filter((k) => k in createSchema.shape)
+      for (const k of known) setError(k as keyof CreateValues, { message: fields[k] })
+      if (known.length === 0) setError('root', { message })
     }
   })
 
@@ -174,11 +184,11 @@ export function UsersPage() {
 
   const setActive = useMutation({
     mutationFn: async ({ id, is_active }: { id: string; is_active: boolean }) => {
-      const { error } = await api.PATCH('/api/crm/users/{user_id}', {
+      const { error, response } = await api.PATCH('/api/crm/users/{user_id}', {
         params: { path: { user_id: id } },
         body: { is_active },
       })
-      if (error) throw error
+      if (error || !response.ok) throw new ApiFailure(error, response.status)
     },
   })
 
@@ -232,7 +242,8 @@ export function UsersPage() {
       toast.success(`${toggling.email} ${next ? 'activated' : 'deactivated'}`)
       void qc.invalidateQueries({ queryKey: ['users'] })
     } catch (e) {
-      toast.error(errorMessage(e, 'Could not update the user.'))
+      const f = e instanceof ApiFailure ? e : new ApiFailure(undefined, undefined)
+      toast.error(formatApiError(f.body, f.status, 'Could not update the user.').message)
     } finally {
       setToggling(null)
     }
