@@ -16,3 +16,6 @@ CRM frontend for the IT-hardware ERP.
 Edit `repo: OWNER/erp-crm` and `VITE_API_BASE_URL` in `.do/app.yaml`, then
 `doctl apps create --spec .do/app.yaml`. Staging deploys from `main`; create a
 second app for production from tag `v*`.
+
+CI compares the generated client against erp-api `main`'s `openapi.json`, so API
+contract changes must land in erp-api `main` first.

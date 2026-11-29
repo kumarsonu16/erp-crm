@@ -15,4 +15,4 @@ static_sites:
     envs:
       - key: VITE_API_BASE_URL
         scope: BUILD_TIME
-        value: https://api.example.com
+        value: https://api.example.com  # REPLACE
