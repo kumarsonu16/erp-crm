@@ -1,0 +1,106 @@
+import { Link, Outlet } from '@tanstack/react-router'
+import { ChevronsLeft, ChevronsRight, LayoutDashboard, LogOut, ShieldCheck, Users, type LucideIcon } from 'lucide-react'
+import { useState } from 'react'
+import { useAuth } from '@/auth/AuthProvider'
+import { Button } from '@/components/ui/button'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
+import { can } from '@/lib/can'
+import { cn } from '@/lib/utils'
+
+const NAV: { to: '/' | '/users' | '/roles'; label: string; icon: LucideIcon; perm?: string }[] = [
+  { to: '/', label: 'Dashboard', icon: LayoutDashboard },
+  { to: '/users', label: 'Users', icon: Users, perm: 'users.view' },
+  { to: '/roles', label: 'Roles', icon: ShieldCheck, perm: 'roles.view' },
+]
+
+const KEY = 'crm.sidebar.collapsed'
+function readCollapsed() {
+  try {
+    return localStorage.getItem(KEY) === '1'
+  } catch {
+    return false
+  }
+}
+
+export function AppShell() {
+  const { user, permissions, logout } = useAuth()
+  const [collapsed, setCollapsed] = useState(readCollapsed)
+
+  const toggle = () => {
+    setCollapsed((c) => {
+      try {
+        localStorage.setItem(KEY, c ? '0' : '1')
+      } catch {
+        /* storage unavailable; preference just won't persist */
+      }
+      return !c
+    })
+  }
+
+  return (
+    <div className="flex min-h-screen">
+      <aside
+        className={cn(
+          'flex shrink-0 flex-col bg-sidebar text-sidebar-foreground transition-[width]',
+          collapsed ? 'w-14' : 'w-56',
+        )}
+      >
+        <div className={cn('flex h-12 items-center px-4 font-semibold text-white', collapsed && 'justify-center px-0')}>
+          {collapsed ? 'E' : 'ERP CRM'}
+        </div>
+        <nav aria-label="Main" className="flex flex-1 flex-col gap-0.5 px-2 py-2">
+          {NAV.filter((n) => !n.perm || can(permissions, n.perm)).map(({ to, label, icon: Icon }) => (
+            <Link
+              key={to}
+              to={to}
+              aria-label={label}
+              title={collapsed ? label : undefined}
+              activeOptions={{ exact: to === '/' }}
+              className={cn(
+                'flex h-8 items-center gap-2.5 rounded px-2.5 text-sm hover:bg-sidebar-active hover:text-white',
+                collapsed && 'justify-center px-0',
+              )}
+              activeProps={{ className: 'bg-sidebar-active text-white' }}
+            >
+              <Icon className="h-4 w-4 shrink-0" aria-hidden />
+              {!collapsed && <span>{label}</span>}
+            </Link>
+          ))}
+        </nav>
+        <button
+          onClick={toggle}
+          aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+          className="flex h-10 cursor-pointer items-center justify-center border-t border-white/10 hover:bg-sidebar-active"
+        >
+          {collapsed ? <ChevronsRight className="h-4 w-4" /> : <ChevronsLeft className="h-4 w-4" />}
+        </button>
+      </aside>
+      <div className="flex min-w-0 flex-1 flex-col">
+        <header className="flex h-12 items-center justify-end border-b border-border bg-card px-4">
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="ghost">{user?.full_name}</Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent>
+              <DropdownMenuLabel>{user?.email}</DropdownMenuLabel>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem onSelect={() => void logout()}>
+                <LogOut className="h-4 w-4" /> Sign out
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </header>
+        <main className="flex-1 p-6">
+          <Outlet />
+        </main>
+      </div>
+    </div>
+  )
+}

@@ -1,0 +1,20 @@
+import { Checkbox as Primitive } from 'radix-ui'
+import { Check } from 'lucide-react'
+import type { ComponentProps } from 'react'
+import { cn } from '@/lib/utils'
+
+export function Checkbox({ className, ...props }: ComponentProps<typeof Primitive.Root>) {
+  return (
+    <Primitive.Root
+      className={cn(
+        'flex h-4 w-4 shrink-0 items-center justify-center rounded border border-input bg-card data-[state=checked]:border-primary data-[state=checked]:bg-primary data-[state=checked]:text-primary-foreground',
+        className,
+      )}
+      {...props}
+    >
+      <Primitive.Indicator>
+        <Check className="h-3 w-3" />
+      </Primitive.Indicator>
+    </Primitive.Root>
+  )
+}
