@@ -1,0 +1,33 @@
+name: ci
+on:
+  push:
+  pull_request:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      # Needed for openapi.json. Set the ERP_API_REPO repository variable
+      # (e.g. owner/erp-api); add an API_REPO_TOKEN secret if that repo is private.
+      - uses: actions/checkout@v4
+        with:
+          repository: ${{ vars.ERP_API_REPO }}
+          ref: main
+          path: erp-api
+          token: ${{ secrets.API_REPO_TOKEN || github.token }}
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Generated API client is up to date
+        run: |
+          OPENAPI_PATH=erp-api/openapi.json pnpm gen:api
+          git diff --exit-code src/api
+      - run: pnpm lint
+      - run: pnpm test
+      - run: pnpm build
+        env:
+          VITE_API_BASE_URL: https://api.example.com

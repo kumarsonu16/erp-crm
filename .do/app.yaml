@@ -1,0 +1,18 @@
+# DigitalOcean App Platform spec for erp-crm (static site).
+# Staging: branch main. Production: a second app deployed from tag v* by the owner.
+# Create with: doctl apps create --spec .do/app.yaml
+name: erp-crm
+region: blr
+static_sites:
+  - name: crm
+    github:
+      repo: OWNER/erp-crm
+      branch: main
+      deploy_on_push: true
+    build_command: pnpm install --frozen-lockfile && pnpm build
+    output_dir: dist
+    catchall_document: index.html
+    envs:
+      - key: VITE_API_BASE_URL
+        scope: BUILD_TIME
+        value: https://api.example.com
