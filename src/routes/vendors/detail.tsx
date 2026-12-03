@@ -32,16 +32,16 @@ const validState = (g: string) => {
 }
 
 const schema = z.object({
-  name: z.string().trim().min(1, 'Name is required'),
+  name: z.string().trim().min(1, 'Name is required').max(200, 'Name must be at most 200 characters'),
   gstin: z.string().refine((v) => !squash(v) || (GSTIN_RE.test(squash(v)) && validState(squash(v))), 'Enter a valid 15-character GSTIN'),
   pan: z.string().refine((v) => !squash(v) || PAN_RE.test(squash(v)), 'Enter a valid 10-character PAN'),
-  state: z.string(),
-  state_code: z.string(),
-  city: z.string(),
-  pin: z.string(),
+  state: z.string().max(100, 'State must be at most 100 characters'),
+  state_code: z.string().max(2, 'State code must be at most 2 characters'),
+  city: z.string().max(100, 'City must be at most 100 characters'),
+  pin: z.string().max(10, 'PIN must be at most 10 characters'),
   address: z.string(),
-  phone: z.string(),
-  email: z.string(),
+  phone: z.string().max(30, 'Phone must be at most 30 characters'),
+  email: z.string().max(255, 'Email must be at most 255 characters'),
   notes: z.string(),
   status: z.enum(['active', 'inactive']),
 })
@@ -139,7 +139,7 @@ export function VendorDetailPage({ id }: { id: string }) {
           <h1 className="text-xl font-semibold">{vendor.name}</h1>
           {vendor.status === 'inactive' && <Badge variant="muted">Inactive</Badge>}
         </div>
-        {canDelete && (
+        {canDelete && !(vendor.status === 'inactive' && !vendor.can_delete) && (
           <Button variant="ghost" size="sm" className="text-destructive" onClick={() => setConfirmOpen(true)}>
             Delete…
           </Button>

@@ -203,6 +203,13 @@ describe('ProductDetailPage', () => {
     expect(screen.getByLabelText('HSN')).toBeDisabled()
   })
 
+  it('inactive_blocked_product_hides_delete', async () => {
+    serve({ status: 'inactive', can_delete: false })
+    renderDetail(ALL)
+    await screen.findByText('Wireless keyboard')
+    expect(screen.queryByRole('button', { name: /Delete/ })).not.toBeInTheDocument()
+  })
+
   it('inactive_product_shows_badge', async () => {
     serve({ status: 'inactive' })
     renderDetail(ALL)

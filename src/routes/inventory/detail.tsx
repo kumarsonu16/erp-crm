@@ -125,7 +125,7 @@ export function ProductDetailPage({ id }: { id: string }) {
           <h1 className="text-xl font-semibold">{product.name}</h1>
           {product.status === 'inactive' && <Badge variant="muted">Inactive</Badge>}
         </div>
-        {canDelete && (
+        {canDelete && !(product.status === 'inactive' && !product.can_delete) && (
           <Button variant="ghost" size="sm" className="text-destructive" onClick={() => setConfirmOpen(true)}>
             Delete…
           </Button>

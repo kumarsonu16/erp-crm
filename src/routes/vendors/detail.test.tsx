@@ -96,6 +96,25 @@ describe('VendorDetailPage', () => {
     expect(patches(calls)[0]).toBeUndefined()
   })
 
+  it('overlong_state_code_shows_message_and_sends_no_patch', async () => {
+    const calls = serve()
+    renderDetail(ALL)
+    const user = userEvent.setup()
+    const f = await screen.findByLabelText('State code')
+    await user.clear(f)
+    await user.type(f, 'TN1')
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+    expect(await screen.findByText('State code must be at most 2 characters')).toBeVisible()
+    expect(patches(calls)[0]).toBeUndefined()
+  })
+
+  it('inactive_unused_blocked_vendor_hides_delete', async () => {
+    serve({ status: 'inactive', can_delete: false })
+    renderDetail(ALL)
+    await screen.findByText('Acme Traders')
+    expect(screen.queryByRole('button', { name: /Delete/ })).not.toBeInTheDocument()
+  })
+
   it('patch_409_shows_message', async () => {
     serve({}, { patch: () => json({ detail: 'GSTIN already used by another vendor' }, 409) })
     const err = vi.spyOn(toast, 'error').mockImplementation(() => '' as never)
