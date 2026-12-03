@@ -482,13 +482,19 @@ export interface components {
              * Format: uuid
              */
             file_id: string;
+            /** Has Corrections */
+            has_corrections: boolean;
             /**
              * Id
              * Format: uuid
              */
             id: string;
+            /** Line New Product */
+            line_new_product: boolean[];
             /** Lines */
             lines: components["schemas"]["LineSuggestion"][];
+            /** New Vendor */
+            new_vendor: boolean;
             /** Number */
             number: string | null;
             /**

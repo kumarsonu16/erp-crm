@@ -56,6 +56,9 @@ function draft(over: Partial<DraftOut> = {}): DraftOut {
     lines: [{ product_id: null, product_name: null, matched_by: null }],
     errors: [],
     warnings: [],
+    has_corrections: false,
+    new_vendor: false,
+    line_new_product: [false],
     ...over,
   }
 }
@@ -68,7 +71,10 @@ interface Call {
 }
 
 /** Routes requests; records every non-GET call in order. */
-function serve(initial: DraftOut, handlers: Partial<Record<'PUT' | 'confirm' | 'extract', (body: unknown) => Response>> = {}) {
+function serve(
+  initial: DraftOut,
+  handlers: Partial<Record<'PUT' | 'confirm' | 'extract' | 'stock', (body: unknown) => Response>> = {},
+) {
   const calls: Call[] = []
   mockFetch(async (req) => {
     const url = new URL(req.url)
@@ -78,6 +84,7 @@ function serve(initial: DraftOut, handlers: Partial<Record<'PUT' | 'confirm' | '
       return new Response('png-bytes', { headers: { 'content-type': 'image/png' } })
     }
     if (url.pathname === '/api/crm/stock') {
+      if (handlers.stock) return handlers.stock(undefined)
       return json([
         { product_id: 'p1', name: 'Wireless keyboard K1', part_code: 'K1', on_hand: '3', avg_cost: '6000.00', last_vendor_name: null },
       ])
@@ -179,7 +186,7 @@ describe('ReviewInvoice', () => {
   })
 
   it('retry_with_saved_corrections_asks_before_discarding', async () => {
-    const edited = draft({ data: { ...data, invoice_number: 'DCPL/09858/26-27-A' } })
+    const edited = draft({ has_corrections: true })
     const calls = serve(edited)
     renderReview()
     const user = userEvent.setup()
@@ -192,7 +199,7 @@ describe('ReviewInvoice', () => {
   })
 
   it('retry_keeping_corrections_sends_no_discard_flag', async () => {
-    const edited = draft({ data: { ...data, invoice_number: 'DCPL/09858/26-27-A' } })
+    const edited = draft({ has_corrections: true })
     const calls = serve(edited)
     renderReview()
     const user = userEvent.setup()
@@ -225,8 +232,10 @@ describe('ReviewInvoice', () => {
     expect(body.data.lines[0].discount).toBeNull()
     expect(body.data.invoice_number).toBe('DCPL/09858/26-27')
     expect(body.line_product_ids).toHaveLength(body.data.lines.length)
-    expect(body.line_new_product).toEqual([true])
-    expect(body.new_vendor).toBe(true)
+    // Untouched unmatched vendor/lines stay on auto-match; nothing is forced new.
+    expect(body.line_new_product).toEqual([false])
+    expect(body.new_vendor).toBe(false)
+    expect(body.line_product_ids).toEqual([null])
   })
 
   it('save_rejects_non_decimal_amounts', async () => {
@@ -298,6 +307,106 @@ describe('ReviewInvoice', () => {
     await userEvent.setup().click(await screen.findByRole('button', { name: 'Confirm' }))
     await waitFor(() => expect(err).toHaveBeenCalledWith('Duplicate of PI/26-27/00001'))
     err.mockRestore()
+  })
+
+  it('reload_restores_saved_create_new_choices', async () => {
+    serve(draft({ has_corrections: true, new_vendor: true, line_new_product: [true] }))
+    renderReview()
+    expect(await screen.findByLabelText('Book against')).toHaveValue('new')
+    expect(screen.getByLabelText('Line 1 product')).toHaveValue('new')
+  })
+
+  it('unmatched_draft_defaults_to_auto_match', async () => {
+    serve(draft())
+    renderReview()
+    expect(await screen.findByLabelText('Book against')).toHaveValue('auto')
+    expect(screen.getByLabelText('Line 1 product')).toHaveValue('auto')
+  })
+
+  it('explicit_create_new_sends_flags', async () => {
+    const calls = serve(draft())
+    renderReview()
+    const user = userEvent.setup()
+    await user.selectOptions(await screen.findByLabelText('Book against'), 'new')
+    await user.selectOptions(screen.getByLabelText('Line 1 product'), 'new')
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(calls.find((c) => c.method === 'PUT')).toBeDefined())
+    const body = calls.find((c) => c.method === 'PUT')!.body as { new_vendor: boolean; line_new_product: boolean[] }
+    expect(body.new_vendor).toBe(true)
+    expect(body.line_new_product).toEqual([true])
+  })
+
+  it('manual_entry_does_not_force_new_vendor', async () => {
+    const failed = draft({
+      extraction_error: 'AI extraction is turned off',
+      extracted: null,
+      data: { lines: [] },
+      lines: [],
+      line_new_product: [],
+    })
+    const calls = serve(failed)
+    renderReview()
+    const user = userEvent.setup()
+    await user.type(await screen.findByLabelText('GSTIN'), '07AADCD9156G1ZJ')
+    await user.click(screen.getByRole('button', { name: /add line/i }))
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(calls.find((c) => c.method === 'PUT')).toBeDefined())
+    const body = calls.find((c) => c.method === 'PUT')!.body as {
+      data: { vendor_gstin: string }
+      new_vendor: boolean
+      vendor_id: unknown
+      line_new_product: boolean[]
+    }
+    expect(body.data.vendor_gstin).toBe('07AADCD9156G1ZJ')
+    expect(body.new_vendor).toBe(false)
+    expect(body.vendor_id).toBeNull()
+    expect(body.line_new_product).toEqual([false])
+  })
+
+  it('confirm_available_with_purchases_create_only', async () => {
+    const ok = vi.spyOn(toast, 'success').mockImplementation(() => '' as never)
+    const calls = serve(draft(), { confirm: () => json(draft({ status: 'confirmed', number: 'PI/26-27/00001' })) })
+    renderReview(['invoice_ai.view', 'purchases.create'])
+    const btn = await screen.findByRole('button', { name: 'Confirm' })
+    expect(screen.queryAllByRole('textbox')).toHaveLength(0)
+    expect(screen.queryByRole('button', { name: 'Save' })).not.toBeInTheDocument()
+    await userEvent.setup().click(btn)
+    await waitFor(() => expect(ok).toHaveBeenCalledWith('Saved as PI/26-27/00001'))
+    expect(calls.map((c) => `${c.method} ${c.path}`)).toEqual(['POST /api/crm/purchase-invoices/d1/confirm'])
+    ok.mockRestore()
+  })
+
+  it('confirm_hidden_without_purchases_create', async () => {
+    serve(draft())
+    renderReview(['invoice_ai.view', 'invoice_ai.create', 'inventory.view'])
+    await screen.findByLabelText('Line 1 rate')
+    expect(screen.queryByRole('button', { name: 'Confirm' })).not.toBeInTheDocument()
+  })
+
+  it('stock_load_error_shows_inline_message', async () => {
+    const calls = serve(draft(), { stock: () => json({ detail: 'boom' }, 500) })
+    renderReview()
+    expect(await screen.findByText(/Couldn't load products/)).toBeVisible()
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(calls.some((c) => c.method === 'PUT')).toBe(true))
+  })
+
+  it('stock_403_shows_no_access', async () => {
+    serve(draft(), { stock: () => json({ detail: 'Forbidden' }, 403) })
+    renderReview()
+    expect(await screen.findByText(/No access to product list/)).toBeVisible()
+  })
+
+  it('retry_with_unsaved_edits_only_saves_then_retries_without_asking', async () => {
+    const calls = serve(draft())
+    renderReview()
+    const user = userEvent.setup()
+    await user.type(await screen.findByLabelText('Invoice number'), 'X')
+    await user.click(screen.getByRole('button', { name: /read again/i }))
+    await waitFor(() => expect(calls.some((c) => c.path.endsWith('/extract'))).toBe(true))
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+    expect(calls.map((c) => c.method)).toEqual(['PUT', 'POST'])
+    expect(calls[1].search).toBe('')
   })
 
   it('confirmed_invoice_is_read_only', async () => {

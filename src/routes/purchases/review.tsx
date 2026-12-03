@@ -31,7 +31,6 @@ import {
   formSchema,
   fromDraft,
   issueField,
-  serverHasCorrections,
   toUpdate,
   type DraftOut,
   type FormValues,
@@ -269,6 +268,14 @@ function VendorSection() {
 
 type StockRow = { product_id: string; name: string; part_code: string | null }
 
+class StockError extends Error {
+  status: number
+  constructor(status: number) {
+    super('stock')
+    this.status = status
+  }
+}
+
 function ProductCell({ index, stock }: { index: number; stock: StockRow[] | undefined }) {
   const { form, draft, editable } = useCtx()
   const s = draft.lines[index]
@@ -323,11 +330,23 @@ function LinesSection() {
   const { form, draft, editable } = useCtx()
   const { api, permissions } = useAuth()
   const { fields, append, remove } = useFieldArray({ control: form.control, name: 'lines' })
+  const canStock = can(permissions, 'inventory.view')
   const stock = useQuery({
     queryKey: ['stock'],
-    enabled: editable && can(permissions, 'inventory.view'),
-    queryFn: async () => (await api.GET('/api/crm/stock')).data ?? [],
+    enabled: editable && canStock,
+    queryFn: async () => {
+      const { data, response } = await api.GET('/api/crm/stock')
+      if (!data) throw new StockError(response.status)
+      return data
+    },
   })
+  const stockProblem = !editable
+    ? null
+    : !canStock || (stock.error instanceof StockError && stock.error.status === 403)
+      ? 'No access to product list'
+      : stock.isError
+        ? "Couldn't load products"
+        : null
 
   return (
     <Section title="Lines">
@@ -377,15 +396,17 @@ function LinesSection() {
         </table>
       </div>
       <Issues field="lines" name="lines" />
+      {stockProblem && (
+        <p role="status" className="text-xs text-muted-foreground">
+          {stockProblem}. You can still choose "New product" or "Match by part code".
+        </p>
+      )}
       {editable && (
         <div>
           <Button type="button" variant="outline" size="sm" onClick={() => append(emptyLine())}>
             <Plus className="h-4 w-4" aria-hidden /> Add line
           </Button>
         </div>
-      )}
-      {editable && !can(permissions, 'inventory.view') && (
-        <p className="text-xs text-muted-foreground">You need stock access to pick existing products by search.</p>
       )}
       {draft.lines.length !== fields.length && editable && (
         <p className="text-xs text-muted-foreground">Save to refresh product matches for added or removed lines.</p>
@@ -537,7 +558,8 @@ function InvoiceForm({
   )
 
   const onConfirm = () => {
-    if (!isDirty) return void run(confirm)
+    // Read-only viewers (purchases.create without invoice_ai.create) never PUT.
+    if (!editable || !isDirty) return void run(confirm)
     // Unsaved edits are saved first, so confirm books what the admin sees.
     void form.handleSubmit((v) =>
       run(async () => {
@@ -551,9 +573,11 @@ function InvoiceForm({
     )()
   }
 
+  // Ask only when the draft has saved corrections; unsaved edits are saved first
+  // (a retry keeps corrections), so nothing the admin typed is lost.
   const onRetry = () => {
-    if (isDirty || serverHasCorrections(draft)) setAskRetry(true)
-    else void run(() => extract(false))
+    if (draft.has_corrections) setAskRetry(true)
+    else retryKeep()
   }
   const retryKeep = () => {
     if (!isDirty) return void run(() => extract(false))
@@ -612,9 +636,9 @@ function InvoiceForm({
         <LinesSection />
         <TotalsSection />
 
-        {editable && (
+        {draft.status === 'draft' && (
           <div className="flex justify-end gap-2">
-            <Button type="submit" variant="outline" disabled={busy}>Save</Button>
+            {editable && <Button type="submit" variant="outline" disabled={busy}>Save</Button>}
             <Can code="purchases.create">
               <Button type="button" disabled={busy || draft.errors.length > 0} onClick={onConfirm}>Confirm</Button>
             </Can>
