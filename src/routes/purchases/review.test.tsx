@@ -179,6 +179,19 @@ describe('ReviewInvoice', () => {
     expect(await screen.findByText('Inactive vendor')).toBeVisible()
   })
 
+  it('inactive_product_badge', async () => {
+    serve(draft({ lines: [{ product_id: 'p1', product_name: 'Wireless keyboard', matched_by: 'part_code', inactive: true }] }))
+    renderReview()
+    expect(await screen.findByText('Inactive product')).toBeVisible()
+  })
+
+  it('active_product_has_no_inactive_badge', async () => {
+    serve(draft({ lines: [{ product_id: 'p1', product_name: 'Wireless keyboard', matched_by: 'part_code', inactive: false }] }))
+    renderReview()
+    await screen.findByText('Existing: Wireless keyboard')
+    expect(screen.queryByText('Inactive product')).not.toBeInTheDocument()
+  })
+
   it('confirm_disabled_with_errors', async () => {
     const msg = 'Line 1: quantity must be greater than 0'
     serve(draft({ errors: [{ code: 'bad_quantity', field: 'lines[0].quantity', message: msg }] }))

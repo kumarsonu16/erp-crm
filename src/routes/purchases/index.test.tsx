@@ -4,9 +4,7 @@ import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { toast } from 'sonner'
 import { vi } from 'vitest'
-import { StockError } from '@/api/stock'
 import { PurchasesPage } from './index'
-import { StockPage } from '../stock'
 import { AuthContext, type AuthState } from '@/auth/AuthProvider'
 import { authValue, json, mockFetch } from '@/test/utils'
 
@@ -199,39 +197,5 @@ describe('PurchasesPage', () => {
     mockFetch(() => json({ detail: 'x' }, 500))
     renderAt(() => <PurchasesPage />, authValue(['purchases.view']))
     expect(await screen.findByText(/could not load purchases/i)).toBeVisible()
-  })
-})
-
-describe('StockPage', () => {
-  it('lists_stock_with_money_format', async () => {
-    mockFetch(() => json([{ product_id: 'x', name: 'Bolt', part_code: 'B-1', on_hand: '12.000', avg_cost: '1234.5', last_vendor_name: null }]))
-    renderAt(() => <StockPage />, authValue(['inventory.view']))
-    expect(await screen.findByText('Bolt')).toBeVisible()
-    expect(screen.getByText('1,234.50')).toBeVisible()
-  })
-
-  it('shows_load_error', async () => {
-    mockFetch(() => json({}, 500))
-    renderAt(() => <StockPage />, authValue(['inventory.view']))
-    expect(await screen.findByText(/could not load stock/i)).toBeVisible()
-  })
-
-  it('stock_403_surfaces_a_StockError_in_the_shared_cache', async () => {
-    mockFetch(() => json({}, 403))
-    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-    const root = createRootRoute({ component: Outlet })
-    const index = createRoute({ getParentRoute: () => root, path: '/', component: () => <StockPage /> })
-    const router = createRouter({ routeTree: root.addChildren([index]), history: createMemoryHistory({ initialEntries: ['/'] }) })
-    render(
-      <QueryClientProvider client={qc}>
-        <AuthContext.Provider value={authValue(['inventory.view'])}>
-          <RouterProvider router={router} />
-        </AuthContext.Provider>
-      </QueryClientProvider>,
-    )
-    expect(await screen.findByText(/could not load stock/i)).toBeVisible()
-    const err = qc.getQueryState(['stock'])?.error
-    expect(err).toBeInstanceOf(StockError)
-    expect((err as StockError).status).toBe(403)
   })
 })

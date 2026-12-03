@@ -3,11 +3,12 @@ import { useAuth } from '@/auth/AuthProvider'
 import { LoginPage } from '@/auth/LoginPage'
 import { AppShell } from '@/layout/AppShell'
 import { DashboardPage } from '@/routes/dashboard'
+import { ProductDetailPage } from '@/routes/inventory/detail'
+import { InventoryPage } from '@/routes/inventory/index'
 import { PurchasesPage } from '@/routes/purchases/index'
 import { ReviewInvoice } from '@/routes/purchases/review'
 import { UploadPage } from '@/routes/purchases/upload'
 import { RolesPage } from '@/routes/roles'
-import { StockPage } from '@/routes/stock'
 import { UsersPage } from '@/routes/users'
 import { VendorDetailPage } from '@/routes/vendors/detail'
 import { VendorsPage } from '@/routes/vendors/index'
@@ -42,7 +43,22 @@ const vendorDetail = createRoute({
     return <VendorDetailPage key={id} id={id} />
   },
 })
-const stock = createRoute({ getParentRoute: () => shell, path: '/stock', component: StockPage })
+const inventory = createRoute({ getParentRoute: () => shell, path: '/inventory', component: InventoryPage })
+const productDetail = createRoute({
+  getParentRoute: () => shell,
+  path: '/inventory/$id',
+  component: function ProductDetailRoute() {
+    const { id } = productDetail.useParams()
+    return <ProductDetailPage key={id} id={id} />
+  },
+})
+const stockRedirect = createRoute({
+  getParentRoute: () => root,
+  path: '/stock',
+  beforeLoad: () => {
+    throw redirect({ to: '/inventory' })
+  },
+})
 const purchaseUpload = createRoute({ getParentRoute: () => shell, path: '/purchases/upload', component: UploadPage })
 const purchaseReview = createRoute({
   getParentRoute: () => shell,
@@ -60,7 +76,7 @@ const fallback = createRoute({
   },
 })
 
-const routeTree = root.addChildren([login, shell.addChildren([index, users, roles, purchases, vendors, vendorDetail, stock, purchaseUpload, purchaseReview]), fallback])
+const routeTree = root.addChildren([login, shell.addChildren([index, users, roles, purchases, vendors, vendorDetail, inventory, productDetail, purchaseUpload, purchaseReview]), stockRedirect, fallback])
 export const router = createRouter({ routeTree })
 
 declare module '@tanstack/react-router' {

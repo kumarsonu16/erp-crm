@@ -1,0 +1,93 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { createMemoryHistory, createRootRoute, createRoute, createRouter, Outlet, RouterProvider } from '@tanstack/react-router'
+import { render, screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { StockError } from '@/api/stock'
+import { AuthContext, type AuthState } from '@/auth/AuthProvider'
+import { router as appRouter } from '@/router'
+import { authValue, json, mockFetch } from '@/test/utils'
+import { InventoryPage } from './index'
+
+const row = { product_id: 'x', name: 'Bolt', part_code: 'B-1', on_hand: '12.000', avg_cost: '1234.5', last_vendor_name: null, status: 'active' }
+
+let lastQc: QueryClient
+function renderAt(value: AuthState, qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })) {
+  lastQc = qc
+  const root = createRootRoute({ component: Outlet })
+  const index = createRoute({ getParentRoute: () => root, path: '/', component: () => <InventoryPage /> })
+  const detail = createRoute({ getParentRoute: () => root, path: '/inventory/$id', component: () => <p>product screen</p> })
+  const router = createRouter({ routeTree: root.addChildren([index, detail]), history: createMemoryHistory({ initialEntries: ['/'] }) })
+  return render(
+    <QueryClientProvider client={qc}>
+      <AuthContext.Provider value={value}>
+        <RouterProvider router={router} />
+      </AuthContext.Provider>
+    </QueryClientProvider>,
+  )
+}
+
+describe('InventoryPage', () => {
+  it('lists_stock_with_money_format', async () => {
+    mockFetch(() => json([row]))
+    renderAt(authValue(['inventory.view']))
+    expect(await screen.findByRole('heading', { name: 'Inventory' })).toBeVisible()
+    expect(await screen.findByText('Bolt')).toBeVisible()
+    expect(screen.getByText('1,234.50')).toBeVisible()
+  })
+
+  it('shows_load_error', async () => {
+    mockFetch(() => json({}, 500))
+    renderAt(authValue(['inventory.view']))
+    expect(await screen.findByText(/could not load stock/i)).toBeVisible()
+  })
+
+  it('stock_403_surfaces_a_StockError_in_the_shared_cache', async () => {
+    mockFetch(() => json({}, 403))
+    renderAt(authValue(['inventory.view']))
+    expect(await screen.findByText(/could not load stock/i)).toBeVisible()
+    const err = lastQc.getQueryState(['stock', { includeInactive: false }])?.error
+    expect(err).toBeInstanceOf(StockError)
+    expect((err as StockError).status).toBe(403)
+  })
+
+  it('show_inactive_toggles_param', async () => {
+    const urls: string[] = []
+    mockFetch((req) => {
+      urls.push(req.url)
+      const inc = new URL(req.url).searchParams.get('include_inactive') === 'true'
+      return json(inc ? [row, { ...row, product_id: 'y', name: 'Old nut', status: 'inactive' }] : [row])
+    })
+    renderAt(authValue(['inventory.view']))
+    await screen.findByText('Bolt')
+    expect(screen.queryByText('Old nut')).not.toBeInTheDocument()
+    expect(urls[0]).not.toContain('include_inactive=true')
+    await userEvent.setup().click(screen.getByLabelText('Show inactive'))
+    expect(await screen.findByText('Old nut')).toBeVisible()
+    expect(urls.some((u) => u.includes('include_inactive=true'))).toBe(true)
+    expect(screen.getByText('Inactive')).toBeVisible()
+  })
+
+  it('row_opens_detail', async () => {
+    mockFetch(() => json([row]))
+    renderAt(authValue(['inventory.view']))
+    await userEvent.setup().click((await screen.findByText('Bolt')).closest('tr')!)
+    expect(await screen.findByText('product screen')).toBeVisible()
+  })
+
+  it('stock_path_redirects_to_inventory', async () => {
+    mockFetch(() => json([row]))
+    const router = createRouter({
+      routeTree: appRouter.routeTree,
+      history: createMemoryHistory({ initialEntries: ['/stock'] }),
+    })
+    render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <AuthContext.Provider value={authValue(['inventory.view'])}>
+          <RouterProvider router={router} />
+        </AuthContext.Provider>
+      </QueryClientProvider>,
+    )
+    await waitFor(() => expect(router.state.location.pathname).toBe('/inventory'))
+    expect(await screen.findByText('Bolt')).toBeVisible()
+  })
+})

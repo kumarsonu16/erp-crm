@@ -1,17 +1,28 @@
 import { useQuery } from '@tanstack/react-query'
+import { useNavigate } from '@tanstack/react-router'
+import { useState } from 'react'
 import { stockQueryOptions } from '@/api/stock'
 import { useAuth } from '@/auth/AuthProvider'
+import { Badge } from '@/components/ui/badge'
 import { Card } from '@/components/ui/card'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { formatMoney } from '@/routes/purchases/money'
 
-export function StockPage() {
+export function InventoryPage() {
   const { api } = useAuth()
-  const list = useQuery(stockQueryOptions(api))
+  const navigate = useNavigate()
+  const [includeInactive, setIncludeInactive] = useState(false)
+  const list = useQuery(stockQueryOptions(api, includeInactive))
   const rows = list.data ?? []
   return (
     <div className="flex flex-col gap-4">
-      <h1 className="text-xl font-semibold">Stock</h1>
+      <div className="flex items-center justify-between gap-3">
+        <h1 className="text-xl font-semibold">Inventory</h1>
+        <label className="flex items-center gap-2 text-sm">
+          <input type="checkbox" checked={includeInactive} onChange={(e) => setIncludeInactive(e.target.checked)} />
+          Show inactive
+        </label>
+      </div>
       <Card className="overflow-hidden">
         <Table>
           <TableHeader>
@@ -34,8 +45,17 @@ export function StockPage() {
               <TableRow><TableCell colSpan={5} className="text-muted-foreground">No stock yet.</TableCell></TableRow>
             )}
             {rows.map((r) => (
-              <TableRow key={r.product_id}>
-                <TableCell>{r.name}</TableCell>
+              <TableRow
+                key={r.product_id}
+                tabIndex={0}
+                className="cursor-pointer"
+                onClick={() => void navigate({ to: '/inventory/$id', params: { id: r.product_id } })}
+                onKeyDown={(e) => e.key === 'Enter' && void navigate({ to: '/inventory/$id', params: { id: r.product_id } })}
+              >
+                <TableCell>
+                  {r.name}
+                  {r.status === 'inactive' && <Badge variant="muted" className="ml-2">Inactive</Badge>}
+                </TableCell>
                 <TableCell>{r.part_code ?? '—'}</TableCell>
                 <TableCell className="text-right tabular-nums">{r.on_hand}</TableCell>
                 <TableCell className="text-right tabular-nums">{formatMoney(r.avg_cost)}</TableCell>

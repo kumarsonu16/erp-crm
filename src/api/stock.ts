@@ -9,12 +9,15 @@ export class StockError extends Error {
   }
 }
 
-/** Shared by the Stock list and the review product picker so the ['stock'] cache is consistent. */
-export const stockQueryOptions = (api: ApiClient) =>
+/**
+ * Shared by the Inventory list and the review product picker. The key is ['stock', {includeInactive}],
+ * so invalidating ['stock'] refreshes both variants. The picker uses the default (active only).
+ */
+export const stockQueryOptions = (api: ApiClient, includeInactive = false) =>
   queryOptions({
-    queryKey: ['stock'],
+    queryKey: ['stock', { includeInactive }],
     queryFn: async () => {
-      const { data, response } = await api.GET('/api/crm/stock')
+      const { data, response } = await api.GET('/api/crm/stock', { params: { query: { include_inactive: includeInactive } } })
       if (!data) throw new StockError(response.status)
       return data
     },

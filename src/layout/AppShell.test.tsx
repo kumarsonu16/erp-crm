@@ -15,9 +15,15 @@ describe('AppShell', () => {
     expect(await screen.findByRole('link', { name: /users/i })).toBeVisible()
   })
 
+  it('nav_shows_inventory_label', async () => {
+    renderInRouter(<AppShell />, authValue(['inventory.view']))
+    expect(await screen.findByRole('link', { name: 'Inventory' })).toBeVisible()
+    expect(screen.queryByRole('link', { name: 'Stock' })).not.toBeInTheDocument()
+  })
+
   it('nav_shows_purchase_items_by_permission', async () => {
     renderInRouter(<AppShell />, authValue(['inventory.view']))
-    expect(await screen.findByRole('link', { name: /stock/i })).toBeVisible()
+    expect(await screen.findByRole('link', { name: /inventory/i })).toBeVisible()
     expect(screen.queryByRole('link', { name: /purchases/i })).not.toBeInTheDocument()
     expect(screen.queryByRole('link', { name: /vendors/i })).not.toBeInTheDocument()
   })
@@ -26,6 +32,6 @@ describe('AppShell', () => {
     renderInRouter(<AppShell />, authValue(['purchases.view', 'vendors.view']))
     expect(await screen.findByRole('link', { name: /purchases/i })).toBeVisible()
     expect(screen.getByRole('link', { name: /vendors/i })).toBeVisible()
-    expect(screen.queryByRole('link', { name: /stock/i })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: /inventory/i })).not.toBeInTheDocument()
   })
 })

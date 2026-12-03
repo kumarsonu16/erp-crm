@@ -312,6 +312,7 @@ function ProductCell({ index, stock }: { index: number; stock: StockRow[] | unde
   return (
     <div className="flex min-w-52 flex-col gap-1">
       {s && (s.product_id ? <Badge>Existing: {s.product_name}</Badge> : <Badge variant="muted">New product</Badge>)}
+      {s?.product_id && s.inactive && <Badge variant="destructive">Inactive product</Badge>}
       {stock && (
         <Input aria-label={`Search products for line ${index + 1}`} placeholder="Search products" value={q} onChange={(e) => setQ(e.target.value)} />
       )}

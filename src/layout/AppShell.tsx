@@ -25,11 +25,11 @@ import {
 import { can } from '@/lib/can'
 import { cn } from '@/lib/utils'
 
-const NAV: { to: '/' | '/users' | '/roles' | '/purchases' | '/vendors' | '/stock'; label: string; icon: LucideIcon; perm?: string }[] = [
+const NAV: { to: '/' | '/users' | '/roles' | '/purchases' | '/vendors' | '/inventory'; label: string; icon: LucideIcon; perm?: string }[] = [
   { to: '/', label: 'Dashboard', icon: LayoutDashboard },
   { to: '/purchases', label: 'Purchases', icon: Receipt, perm: 'purchases.view' },
   { to: '/vendors', label: 'Vendors', icon: Store, perm: 'vendors.view' },
-  { to: '/stock', label: 'Stock', icon: Boxes, perm: 'inventory.view' },
+  { to: '/inventory', label: 'Inventory', icon: Boxes, perm: 'inventory.view' },
   { to: '/users', label: 'Users', icon: Users, perm: 'users.view' },
   { to: '/roles', label: 'Roles', icon: ShieldCheck, perm: 'roles.view' },
 ]
