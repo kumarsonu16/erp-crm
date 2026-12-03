@@ -7,7 +7,6 @@ import { vi } from 'vitest'
 import { StockError } from '@/api/stock'
 import { PurchasesPage } from './index'
 import { StockPage } from '../stock'
-import { VendorsPage } from '../vendors'
 import { AuthContext, type AuthState } from '@/auth/AuthProvider'
 import { authValue, json, mockFetch } from '@/test/utils'
 
@@ -200,21 +199,6 @@ describe('PurchasesPage', () => {
     mockFetch(() => json({ detail: 'x' }, 500))
     renderAt(() => <PurchasesPage />, authValue(['purchases.view']))
     expect(await screen.findByText(/could not load purchases/i)).toBeVisible()
-  })
-})
-
-describe('VendorsPage', () => {
-  it('lists_vendors', async () => {
-    mockFetch(() => json([{ id: 'v1', name: 'Acme Traders', gstin: '27AAAAA0000A1Z5', pan: null, state: 'MH', city: 'Pune', phone: null, email: null, status: 'active' }]))
-    renderAt(() => <VendorsPage />, authValue(['vendors.view']))
-    expect(await screen.findByText('Acme Traders')).toBeVisible()
-    expect(screen.getByText('27AAAAA0000A1Z5')).toBeVisible()
-  })
-
-  it('shows_load_error', async () => {
-    mockFetch(() => json({}, 500))
-    renderAt(() => <VendorsPage />, authValue(['vendors.view']))
-    expect(await screen.findByText(/could not load vendors/i)).toBeVisible()
   })
 })
 

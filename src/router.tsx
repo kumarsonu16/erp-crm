@@ -9,7 +9,8 @@ import { UploadPage } from '@/routes/purchases/upload'
 import { RolesPage } from '@/routes/roles'
 import { StockPage } from '@/routes/stock'
 import { UsersPage } from '@/routes/users'
-import { VendorsPage } from '@/routes/vendors'
+import { VendorDetailPage } from '@/routes/vendors/detail'
+import { VendorsPage } from '@/routes/vendors/index'
 
 const root = createRootRoute({ component: Outlet, notFoundComponent: () => <Navigate to="/" /> })
 
@@ -33,6 +34,14 @@ const users = createRoute({ getParentRoute: () => shell, path: '/users', compone
 const roles = createRoute({ getParentRoute: () => shell, path: '/roles', component: RolesPage })
 const purchases = createRoute({ getParentRoute: () => shell, path: '/purchases', component: PurchasesPage })
 const vendors = createRoute({ getParentRoute: () => shell, path: '/vendors', component: VendorsPage })
+const vendorDetail = createRoute({
+  getParentRoute: () => shell,
+  path: '/vendors/$id',
+  component: function VendorDetailRoute() {
+    const { id } = vendorDetail.useParams()
+    return <VendorDetailPage key={id} id={id} />
+  },
+})
 const stock = createRoute({ getParentRoute: () => shell, path: '/stock', component: StockPage })
 const purchaseUpload = createRoute({ getParentRoute: () => shell, path: '/purchases/upload', component: UploadPage })
 const purchaseReview = createRoute({
@@ -51,7 +60,7 @@ const fallback = createRoute({
   },
 })
 
-const routeTree = root.addChildren([login, shell.addChildren([index, users, roles, purchases, vendors, stock, purchaseUpload, purchaseReview]), fallback])
+const routeTree = root.addChildren([login, shell.addChildren([index, users, roles, purchases, vendors, vendorDetail, stock, purchaseUpload, purchaseReview]), fallback])
 export const router = createRouter({ routeTree })
 
 declare module '@tanstack/react-router' {

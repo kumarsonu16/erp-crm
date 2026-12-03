@@ -218,6 +218,7 @@ function VendorBadge({ draft }: { draft: DraftOut }) {
   return (
     <>
       <Badge>Existing vendor: {v.name}</Badge>
+      {v.inactive && <Badge variant="destructive">Inactive vendor</Badge>}
       <span className="text-xs text-muted-foreground">{v.gstin_differs ? `${how} — GSTIN differs` : how}</span>
     </>
   )

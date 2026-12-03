@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
+import { useNavigate } from '@tanstack/react-router'
 import { useAuth } from '@/auth/AuthProvider'
 import { Badge } from '@/components/ui/badge'
 import { Card } from '@/components/ui/card'
@@ -8,6 +9,7 @@ const dash = (v: string | null | undefined) => v || '—'
 
 export function VendorsPage() {
   const { api } = useAuth()
+  const navigate = useNavigate()
   const list = useQuery({
     queryKey: ['vendors'],
     queryFn: async () => {
@@ -17,6 +19,7 @@ export function VendorsPage() {
     },
   })
   const rows = list.data ?? []
+  const open = (id: string) => void navigate({ to: '/vendors/$id', params: { id } })
   return (
     <div className="flex flex-col gap-4">
       <h1 className="text-xl font-semibold">Vendors</h1>
@@ -45,7 +48,13 @@ export function VendorsPage() {
               <TableRow><TableCell colSpan={8} className="text-muted-foreground">No vendors yet.</TableCell></TableRow>
             )}
             {rows.map((v) => (
-              <TableRow key={v.id}>
+              <TableRow
+                key={v.id}
+                tabIndex={0}
+                className="cursor-pointer"
+                onClick={() => open(v.id)}
+                onKeyDown={(e) => e.key === 'Enter' && open(v.id)}
+              >
                 <TableCell>{v.name}</TableCell>
                 <TableCell>{dash(v.gstin)}</TableCell>
                 <TableCell>{dash(v.pan)}</TableCell>

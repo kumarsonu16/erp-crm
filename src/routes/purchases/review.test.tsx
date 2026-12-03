@@ -169,6 +169,16 @@ describe('ReviewInvoice', () => {
     expect(screen.queryByText('New vendor')).not.toBeInTheDocument()
   })
 
+  it('inactive_vendor_badge', async () => {
+    serve(
+      draft({
+        vendor: { vendor_id: 'v1', name: 'Digit Computers Pvt Ltd', matched_by: 'pan', gstin_differs: false, inactive: true, name_matches: [] },
+      }),
+    )
+    renderReview()
+    expect(await screen.findByText('Inactive vendor')).toBeVisible()
+  })
+
   it('confirm_disabled_with_errors', async () => {
     const msg = 'Line 1: quantity must be greater than 0'
     serve(draft({ errors: [{ code: 'bad_quantity', field: 'lines[0].quantity', message: msg }] }))
