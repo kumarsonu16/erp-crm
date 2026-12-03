@@ -1,6 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Link, useNavigate } from '@tanstack/react-router'
+import { useQuery } from '@tanstack/react-query'
+import { Link } from '@tanstack/react-router'
 import { useEffect, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { toast } from 'sonner'
@@ -14,9 +14,9 @@ import { Card } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
-import { formatApiError } from '@/lib/apiError'
 import { can } from '@/lib/can'
 import { formatDate } from '@/lib/date'
+import { diffFields, LoadError, loadErrorMessage, useRecordMutations } from '@/lib/recordDetail'
 import { formatMoney } from '../purchases/money'
 
 type Detail = components['schemas']['ProductDetail']
@@ -54,13 +54,11 @@ const toValues = (p: Detail): Values => ({
 /** Only the fields whose value differs from the saved product; cleared optional fields become null. */
 function changedFields(values: Values, product: Detail): Update {
   const orig = toValues(product)
-  const out: Record<string, string | null> = {}
-  for (const k of TEXT_FIELDS) {
-    const next = values[k].trim()
-    const prev = orig[k].trim()
-    const same = k === 'gst_rate' ? Number(next) === Number(prev) : next === prev
-    if (!same) out[k] = OPTIONAL.includes(k) ? next || null : next
-  }
+  const out: Record<string, string | null | undefined> = diffFields(values, orig, {
+    keys: TEXT_FIELDS,
+    nullable: OPTIONAL,
+    equal: (k, a, b) => (k === 'gst_rate' ? Number(a) === Number(b) : a === b),
+  })
   if (values.status !== orig.status) out.status = values.status
   return out as Update
 }
@@ -72,22 +70,17 @@ function movementLabel(type: string) {
   return t.charAt(0).toUpperCase() + t.slice(1)
 }
 
-class ActionError extends Error {}
-
 export function ProductDetailPage({ id }: { id: string }) {
   const { api, permissions } = useAuth()
-  const navigate = useNavigate()
-  const qc = useQueryClient()
   const canEdit = can(permissions, 'products.edit')
   const canDelete = can(permissions, 'products.delete')
   const [confirmOpen, setConfirmOpen] = useState(false)
-  const [saveError, setSaveError] = useState<string | null>(null)
 
   const query = useQuery({
     queryKey: ['product', id],
     queryFn: async () => {
-      const { data } = await api.GET('/api/crm/products/{product_id}', { params: { path: { product_id: id } } })
-      if (!data) throw new Error('Failed to load product')
+      const { data, response } = await api.GET('/api/crm/products/{product_id}', { params: { path: { product_id: id } } })
+      if (!data) throw new LoadError(response.status)
       return data
     },
   })
@@ -99,39 +92,14 @@ export function ProductDetailPage({ id }: { id: string }) {
     if (product) reset(toValues(product))
   }, [product, reset])
 
-  /** Product names / Inactive flag also show in stock lists (all variants), drafts and invoices. */
-  const refreshRelated = (self = true) => {
-    if (self) void qc.invalidateQueries({ queryKey: ['product', id] })
-    void qc.invalidateQueries({ queryKey: ['stock'] })
-    void qc.invalidateQueries({ queryKey: ['purchase-invoices'] })
-    void qc.invalidateQueries({ queryKey: ['purchase-invoice'] })
-  }
-
-  const save = useMutation({
-    mutationFn: async (body: Update) => {
-      const { error, response } = await api.PATCH('/api/crm/products/{product_id}', { params: { path: { product_id: id } }, body })
-      if (!response.ok) throw new ActionError(formatApiError(error, response.status, 'Could not save the product.').message)
-    },
-    onSuccess: () => {
-      setSaveError(null)
-      toast.success('Product saved')
-      refreshRelated()
-    },
-    onError: (e) => setSaveError(e instanceof ActionError ? e.message : 'Something went wrong, try again.'),
-  })
-
-  const remove = useMutation({
-    mutationFn: async () => {
-      const { data, error, response } = await api.DELETE('/api/crm/products/{product_id}', { params: { path: { product_id: id } } })
-      if (!response.ok) throw new ActionError(formatApiError(error, response.status, 'Could not delete the product.').message)
-      return data?.result
-    },
-    onSuccess: (result) => {
-      toast.success(result === 'deactivated' ? 'Product marked inactive' : 'Product deleted')
-      void navigate({ to: '/inventory' })
-      refreshRelated(false)
-    },
-    onError: (e) => toast.error(e instanceof ActionError ? e.message : 'Something went wrong, try again.'),
+  const { save, remove, saveError, clearSaveError } = useRecordMutations<Update>({
+    noun: 'product',
+    detailKey: ['product', id],
+    // Product names / Inactive flag also show in stock lists (all variants), drafts and invoices.
+    relatedKeys: [['stock'], ['purchase-invoices'], ['purchase-invoice']],
+    listPath: '/inventory',
+    doSave: (body) => api.PATCH('/api/crm/products/{product_id}', { params: { path: { product_id: id } }, body }),
+    doDelete: () => api.DELETE('/api/crm/products/{product_id}', { params: { path: { product_id: id } } }),
   })
 
   const onSubmit = (values: Values) => {
@@ -141,12 +109,12 @@ export function ProductDetailPage({ id }: { id: string }) {
       toast.info('No changes to save')
       return
     }
-    setSaveError(null)
+    clearSaveError()
     save.mutate(body)
   }
 
   if (query.isLoading) return <p className="text-sm text-muted-foreground">Loading product…</p>
-  if (query.isError || !product) return <p className="text-sm text-destructive">Could not load product. Refresh to try again.</p>
+  if (query.isError || !product) return <p className="text-sm text-destructive">{loadErrorMessage(query.error, 'product')}</p>
 
   return (
     <div className="flex flex-col gap-4">

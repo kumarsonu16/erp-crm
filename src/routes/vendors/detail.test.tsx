@@ -261,4 +261,22 @@ describe('VendorDetailPage', () => {
     const i = calls.findIndex((c) => c.method === 'DELETE')
     expect(calls.slice(i + 1).filter((c) => c.path === '/api/crm/vendors/v1')).toEqual([])
   })
+
+  it('load_404_shows_not_found', async () => {
+    mockFetch(() => json({ detail: 'Not found' }, 404))
+    renderDetail(ALL)
+    expect(await screen.findByText('Vendor not found')).toBeVisible()
+  })
+
+  it('load_403_shows_no_access', async () => {
+    mockFetch(() => json({ detail: 'Forbidden' }, 403))
+    renderDetail(ALL)
+    expect(await screen.findByText("You don't have access to this vendor")).toBeVisible()
+  })
+
+  it('load_500_shows_generic_message', async () => {
+    mockFetch(() => json({}, 500))
+    renderDetail(ALL)
+    expect(await screen.findByText('Could not load vendor. Refresh to try again.')).toBeVisible()
+  })
 })

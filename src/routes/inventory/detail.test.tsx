@@ -209,4 +209,22 @@ describe('ProductDetailPage', () => {
     await screen.findByText('Wireless keyboard')
     expect(screen.getAllByText('Inactive').some((el) => el.tagName !== 'OPTION')).toBe(true)
   })
+
+  it('load_404_shows_not_found', async () => {
+    mockFetch(() => json({ detail: 'Not found' }, 404))
+    renderDetail(ALL)
+    expect(await screen.findByText('Product not found')).toBeVisible()
+  })
+
+  it('load_403_shows_no_access', async () => {
+    mockFetch(() => json({ detail: 'Forbidden' }, 403))
+    renderDetail(ALL)
+    expect(await screen.findByText("You don't have access to this product")).toBeVisible()
+  })
+
+  it('load_500_shows_generic_message', async () => {
+    mockFetch(() => json({}, 500))
+    renderDetail(ALL)
+    expect(await screen.findByText('Could not load product. Refresh to try again.')).toBeVisible()
+  })
 })

@@ -1,5 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useQuery } from '@tanstack/react-query'
 import { Link, useNavigate } from '@tanstack/react-router'
 import { useEffect, useState } from 'react'
 import { useForm } from 'react-hook-form'
@@ -14,9 +14,9 @@ import { Card } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
-import { formatApiError } from '@/lib/apiError'
 import { can } from '@/lib/can'
 import { formatDate } from '@/lib/date'
+import { diffFields, LoadError, loadErrorMessage, useRecordMutations } from '@/lib/recordDetail'
 import { formatMoney } from '../purchases/money'
 import { StatusBadge } from '../purchases/StatusBadge'
 
@@ -74,31 +74,27 @@ const norm = (k: TextField, s: string) => (k === 'gstin' || k === 'pan' ? squash
 /** Only the fields whose (normalised) value differs from the saved vendor. */
 function changedFields(values: Values, vendor: Detail): Update {
   const orig = toValues(vendor)
-  const out: Record<string, string | null> = {}
-  for (const k of TEXT_FIELDS) {
-    const next = norm(k, values[k])
-    if (next !== norm(k, orig[k])) out[k] = k === 'name' ? next : next || null
-  }
+  const out: Record<string, string | null | undefined> = diffFields(values, orig, {
+    keys: TEXT_FIELDS,
+    normalise: norm,
+    nullable: TEXT_FIELDS.filter((k) => k !== 'name'),
+  })
   if (values.status !== orig.status) out.status = values.status
   return out as Update
 }
 
-class ActionError extends Error {}
-
 export function VendorDetailPage({ id }: { id: string }) {
   const { api, permissions } = useAuth()
   const navigate = useNavigate()
-  const qc = useQueryClient()
   const canEdit = can(permissions, 'vendors.edit')
   const canDelete = can(permissions, 'vendors.delete')
   const [confirmOpen, setConfirmOpen] = useState(false)
-  const [saveError, setSaveError] = useState<string | null>(null)
 
   const query = useQuery({
     queryKey: ['vendor', id],
     queryFn: async () => {
-      const { data } = await api.GET('/api/crm/vendors/{vendor_id}', { params: { path: { vendor_id: id } } })
-      if (!data) throw new Error('Failed to load vendor')
+      const { data, response } = await api.GET('/api/crm/vendors/{vendor_id}', { params: { path: { vendor_id: id } } })
+      if (!data) throw new LoadError(response.status)
       return data
     },
   })
@@ -110,39 +106,14 @@ export function VendorDetailPage({ id }: { id: string }) {
     if (vendor) reset(toValues(vendor))
   }, [vendor, reset])
 
-  /** Vendor names / Inactive flag also show in the vendor list, purchases list and drafts. */
-  const refreshRelated = (self = true) => {
-    if (self) void qc.invalidateQueries({ queryKey: ['vendor', id] })
-    void qc.invalidateQueries({ queryKey: ['vendors'] })
-    void qc.invalidateQueries({ queryKey: ['purchase-invoices'] })
-    void qc.invalidateQueries({ queryKey: ['purchase-invoice'] })
-  }
-
-  const save = useMutation({
-    mutationFn: async (body: Update) => {
-      const { error, response } = await api.PATCH('/api/crm/vendors/{vendor_id}', { params: { path: { vendor_id: id } }, body })
-      if (!response.ok) throw new ActionError(formatApiError(error, response.status, 'Could not save the vendor.').message)
-    },
-    onSuccess: () => {
-      setSaveError(null)
-      toast.success('Vendor saved')
-      refreshRelated()
-    },
-    onError: (e) => setSaveError(e instanceof ActionError ? e.message : 'Something went wrong, try again.'),
-  })
-
-  const remove = useMutation({
-    mutationFn: async () => {
-      const { data, error, response } = await api.DELETE('/api/crm/vendors/{vendor_id}', { params: { path: { vendor_id: id } } })
-      if (!response.ok) throw new ActionError(formatApiError(error, response.status, 'Could not delete the vendor.').message)
-      return data?.result
-    },
-    onSuccess: (result) => {
-      toast.success(result === 'deactivated' ? 'Vendor marked inactive' : 'Vendor deleted')
-      void navigate({ to: '/vendors' })
-      refreshRelated(false)
-    },
-    onError: (e) => toast.error(e instanceof ActionError ? e.message : 'Something went wrong, try again.'),
+  const { save, remove, saveError, clearSaveError } = useRecordMutations<Update>({
+    noun: 'vendor',
+    detailKey: ['vendor', id],
+    // Vendor names / Inactive flag also show in the vendor list, purchases list and drafts.
+    relatedKeys: [['vendors'], ['purchase-invoices'], ['purchase-invoice']],
+    listPath: '/vendors',
+    doSave: (body) => api.PATCH('/api/crm/vendors/{vendor_id}', { params: { path: { vendor_id: id } }, body }),
+    doDelete: () => api.DELETE('/api/crm/vendors/{vendor_id}', { params: { path: { vendor_id: id } } }),
   })
 
   const onSubmit = (values: Values) => {
@@ -152,12 +123,12 @@ export function VendorDetailPage({ id }: { id: string }) {
       toast.info('No changes to save')
       return
     }
-    setSaveError(null)
+    clearSaveError()
     save.mutate(body)
   }
 
   if (query.isLoading) return <p className="text-sm text-muted-foreground">Loading vendor…</p>
-  if (query.isError || !vendor) return <p className="text-sm text-destructive">Could not load vendor. Refresh to try again.</p>
+  if (query.isError || !vendor) return <p className="text-sm text-destructive">{loadErrorMessage(query.error, 'vendor')}</p>
 
   return (
     <div className="flex flex-col gap-4">
