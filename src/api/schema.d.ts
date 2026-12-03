@@ -174,6 +174,102 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/crm/purchase-invoices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Purchase Invoices
+         * @description Purchase invoices (drafts and confirmed), newest first.
+         */
+        get: operations["list_purchase_invoices_api_crm_purchase_invoices_get"];
+        put?: never;
+        /** Upload Invoice */
+        post: operations["upload_invoice_api_crm_purchase_invoices_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/crm/purchase-invoices/{invoice_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Invoice */
+        get: operations["get_invoice_api_crm_purchase_invoices__invoice_id__get"];
+        /** Put Invoice */
+        put: operations["put_invoice_api_crm_purchase_invoices__invoice_id__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/crm/purchase-invoices/{invoice_id}/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Confirm Invoice
+         * @description Book the invoice into vendors, products and stock. Idempotent.
+         */
+        post: operations["confirm_invoice_api_crm_purchase_invoices__invoice_id__confirm_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/crm/purchase-invoices/{invoice_id}/extract": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Extract Invoice
+         * @description Retry extraction. Corrections are kept unless discard_corrections=true.
+         */
+        post: operations["extract_invoice_api_crm_purchase_invoices__invoice_id__extract_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/crm/purchase-invoices/{invoice_id}/file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Invoice File */
+        get: operations["get_invoice_file_api_crm_purchase_invoices__invoice_id__file_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/crm/roles": {
         parameters: {
             query?: never;
@@ -201,6 +297,23 @@ export interface paths {
         get?: never;
         /** Set Role Permissions */
         put: operations["set_role_permissions_api_crm_roles__role_id__permissions_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/crm/stock": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Stock */
+        get: operations["list_stock_api_crm_stock_get"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -241,6 +354,23 @@ export interface paths {
         head?: never;
         /** Update User */
         patch: operations["update_user_api_crm_users__user_id__patch"];
+        trace?: never;
+    };
+    "/api/crm/vendors": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Vendors */
+        get: operations["list_vendors_api_crm_vendors_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/health": {
@@ -332,6 +462,155 @@ export interface components {
             file: string;
             purpose: components["schemas"]["Purpose"];
         };
+        /** Body_upload_invoice_api_crm_purchase_invoices_post */
+        Body_upload_invoice_api_crm_purchase_invoices_post: {
+            /** File */
+            file: string;
+        };
+        /** DraftOut */
+        DraftOut: {
+            data: components["schemas"]["InvoiceData-Output"];
+            /** Duplicate Of */
+            duplicate_of: string | null;
+            /** Errors */
+            errors: components["schemas"]["Issue"][];
+            extracted: components["schemas"]["ExtractedInvoice"] | null;
+            /** Extraction Error */
+            extraction_error: string | null;
+            /**
+             * File Id
+             * Format: uuid
+             */
+            file_id: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Lines */
+            lines: components["schemas"]["LineSuggestion"][];
+            /** Number */
+            number: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "draft" | "confirmed";
+            vendor: components["schemas"]["VendorSuggestion"];
+            /** Warnings */
+            warnings: components["schemas"]["Issue"][];
+        };
+        /** DraftUpdate */
+        DraftUpdate: {
+            data: components["schemas"]["InvoiceData-Input"];
+            /** Line New Product */
+            line_new_product?: boolean[] | null;
+            /**
+             * Line Product Ids
+             * @default []
+             */
+            line_product_ids: (string | null)[];
+            /**
+             * New Vendor
+             * @default false
+             */
+            new_vendor: boolean;
+            /** Vendor Id */
+            vendor_id?: string | null;
+        };
+        /** ExtractedInvoice */
+        ExtractedInvoice: {
+            /** Ack Date */
+            ack_date?: string | null;
+            /** Ack Number */
+            ack_number?: string | null;
+            /** Amount In Words */
+            amount_in_words?: string | null;
+            /** Due Date */
+            due_date?: string | null;
+            /** Freight */
+            freight?: string | null;
+            /** Grand Total */
+            grand_total?: string | null;
+            /** Invoice Date */
+            invoice_date?: string | null;
+            /** Invoice Number */
+            invoice_number?: string | null;
+            /** Irn */
+            irn?: string | null;
+            /**
+             * Lines
+             * @default []
+             */
+            lines: components["schemas"]["ExtractedLine"][];
+            /** Other Charges */
+            other_charges?: string | null;
+            /** Place Of Supply */
+            place_of_supply?: string | null;
+            /** Po Number */
+            po_number?: string | null;
+            /** Round Off */
+            round_off?: string | null;
+            /** Total Cgst */
+            total_cgst?: string | null;
+            /** Total Igst */
+            total_igst?: string | null;
+            /** Total Sgst */
+            total_sgst?: string | null;
+            /** Total Taxable */
+            total_taxable?: string | null;
+            /** Vendor Address */
+            vendor_address?: string | null;
+            /** Vendor Email */
+            vendor_email?: string | null;
+            /** Vendor Gstin */
+            vendor_gstin?: string | null;
+            /** Vendor Name */
+            vendor_name?: string | null;
+            /** Vendor Pan */
+            vendor_pan?: string | null;
+            /** Vendor Phone */
+            vendor_phone?: string | null;
+            /** Vendor State */
+            vendor_state?: string | null;
+            /** Vendor State Code */
+            vendor_state_code?: string | null;
+        };
+        /** ExtractedLine */
+        ExtractedLine: {
+            /** Cess */
+            cess?: string | null;
+            /** Cgst Amount */
+            cgst_amount?: string | null;
+            /** Cgst Pct */
+            cgst_pct?: string | null;
+            /** Description */
+            description?: string | null;
+            /** Discount */
+            discount?: string | null;
+            /** Hsn */
+            hsn?: string | null;
+            /** Igst Amount */
+            igst_amount?: string | null;
+            /** Igst Pct */
+            igst_pct?: string | null;
+            /** Part Code */
+            part_code?: string | null;
+            /** Quantity */
+            quantity?: string | null;
+            /** Rate */
+            rate?: string | null;
+            /** Sgst Amount */
+            sgst_amount?: string | null;
+            /** Sgst Pct */
+            sgst_pct?: string | null;
+            /** Taxable Value */
+            taxable_value?: string | null;
+            /** Total */
+            total?: string | null;
+            /** Unit */
+            unit?: string | null;
+        };
         /** FileOut */
         FileOut: {
             /** Content Type */
@@ -354,6 +633,201 @@ export interface components {
         HTTPValidationError: {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
+        };
+        /** InvoiceData */
+        "InvoiceData-Input": {
+            /** Ack Date */
+            ack_date?: string | null;
+            /** Ack Number */
+            ack_number?: string | null;
+            /** Amount In Words */
+            amount_in_words?: string | null;
+            /** Due Date */
+            due_date?: string | null;
+            /** Freight */
+            freight?: number | string | null;
+            /** Grand Total */
+            grand_total?: number | string | null;
+            /** Invoice Date */
+            invoice_date?: string | null;
+            /** Invoice Number */
+            invoice_number?: string | null;
+            /** Irn */
+            irn?: string | null;
+            /**
+             * Lines
+             * @default []
+             */
+            lines: components["schemas"]["InvoiceLine-Input"][];
+            /** Other Charges */
+            other_charges?: number | string | null;
+            /** Place Of Supply */
+            place_of_supply?: string | null;
+            /** Po Number */
+            po_number?: string | null;
+            /** Round Off */
+            round_off?: number | string | null;
+            /** Total Cgst */
+            total_cgst?: number | string | null;
+            /** Total Igst */
+            total_igst?: number | string | null;
+            /** Total Sgst */
+            total_sgst?: number | string | null;
+            /** Total Taxable */
+            total_taxable?: number | string | null;
+            /** Vendor Address */
+            vendor_address?: string | null;
+            /** Vendor Email */
+            vendor_email?: string | null;
+            /** Vendor Gstin */
+            vendor_gstin?: string | null;
+            /** Vendor Name */
+            vendor_name?: string | null;
+            /** Vendor Pan */
+            vendor_pan?: string | null;
+            /** Vendor Phone */
+            vendor_phone?: string | null;
+            /** Vendor State */
+            vendor_state?: string | null;
+            /** Vendor State Code */
+            vendor_state_code?: string | null;
+        };
+        /** InvoiceData */
+        "InvoiceData-Output": {
+            /** Ack Date */
+            ack_date?: string | null;
+            /** Ack Number */
+            ack_number?: string | null;
+            /** Amount In Words */
+            amount_in_words?: string | null;
+            /** Due Date */
+            due_date?: string | null;
+            /** Freight */
+            freight?: string | null;
+            /** Grand Total */
+            grand_total?: string | null;
+            /** Invoice Date */
+            invoice_date?: string | null;
+            /** Invoice Number */
+            invoice_number?: string | null;
+            /** Irn */
+            irn?: string | null;
+            /**
+             * Lines
+             * @default []
+             */
+            lines: components["schemas"]["InvoiceLine-Output"][];
+            /** Other Charges */
+            other_charges?: string | null;
+            /** Place Of Supply */
+            place_of_supply?: string | null;
+            /** Po Number */
+            po_number?: string | null;
+            /** Round Off */
+            round_off?: string | null;
+            /** Total Cgst */
+            total_cgst?: string | null;
+            /** Total Igst */
+            total_igst?: string | null;
+            /** Total Sgst */
+            total_sgst?: string | null;
+            /** Total Taxable */
+            total_taxable?: string | null;
+            /** Vendor Address */
+            vendor_address?: string | null;
+            /** Vendor Email */
+            vendor_email?: string | null;
+            /** Vendor Gstin */
+            vendor_gstin?: string | null;
+            /** Vendor Name */
+            vendor_name?: string | null;
+            /** Vendor Pan */
+            vendor_pan?: string | null;
+            /** Vendor Phone */
+            vendor_phone?: string | null;
+            /** Vendor State */
+            vendor_state?: string | null;
+            /** Vendor State Code */
+            vendor_state_code?: string | null;
+        };
+        /** InvoiceLine */
+        "InvoiceLine-Input": {
+            /** Cess */
+            cess?: number | string | null;
+            /** Cgst Amount */
+            cgst_amount?: number | string | null;
+            /** Cgst Pct */
+            cgst_pct?: number | string | null;
+            /** Description */
+            description?: string | null;
+            /** Discount */
+            discount?: number | string | null;
+            /** Hsn */
+            hsn?: string | null;
+            /** Igst Amount */
+            igst_amount?: number | string | null;
+            /** Igst Pct */
+            igst_pct?: number | string | null;
+            /** Part Code */
+            part_code?: string | null;
+            /** Quantity */
+            quantity?: number | string | null;
+            /** Rate */
+            rate?: number | string | null;
+            /** Sgst Amount */
+            sgst_amount?: number | string | null;
+            /** Sgst Pct */
+            sgst_pct?: number | string | null;
+            /** Taxable Value */
+            taxable_value?: number | string | null;
+            /** Total */
+            total?: number | string | null;
+            /** Unit */
+            unit?: string | null;
+        };
+        /** InvoiceLine */
+        "InvoiceLine-Output": {
+            /** Cess */
+            cess?: string | null;
+            /** Cgst Amount */
+            cgst_amount?: string | null;
+            /** Cgst Pct */
+            cgst_pct?: string | null;
+            /** Description */
+            description?: string | null;
+            /** Discount */
+            discount?: string | null;
+            /** Hsn */
+            hsn?: string | null;
+            /** Igst Amount */
+            igst_amount?: string | null;
+            /** Igst Pct */
+            igst_pct?: string | null;
+            /** Part Code */
+            part_code?: string | null;
+            /** Quantity */
+            quantity?: string | null;
+            /** Rate */
+            rate?: string | null;
+            /** Sgst Amount */
+            sgst_amount?: string | null;
+            /** Sgst Pct */
+            sgst_pct?: string | null;
+            /** Taxable Value */
+            taxable_value?: string | null;
+            /** Total */
+            total?: string | null;
+            /** Unit */
+            unit?: string | null;
+        };
+        /** Issue */
+        Issue: {
+            /** Code */
+            code: string;
+            /** Field */
+            field: string;
+            /** Message */
+            message: string;
         };
         /** JournalEntryOut */
         JournalEntryOut: {
@@ -407,6 +881,15 @@ export interface components {
             /** Party Type */
             party_type: string | null;
         };
+        /** LineSuggestion */
+        LineSuggestion: {
+            /** Matched By */
+            matched_by?: ("part_code" | "chosen") | null;
+            /** Product Id */
+            product_id?: string | null;
+            /** Product Name */
+            product_name?: string | null;
+        };
         /** LoginRequest */
         LoginRequest: {
             /** Email */
@@ -429,6 +912,44 @@ export interface components {
             is_superadmin: boolean;
             /** Permissions */
             permissions: string[];
+        };
+        /** NameMatch */
+        NameMatch: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+        };
+        /** PurchaseInvoiceRow */
+        PurchaseInvoiceRow: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Grand Total */
+            grand_total: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Invoice Date */
+            invoice_date: string | null;
+            /** Number */
+            number: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "draft" | "confirmed";
+            /** Vendor Invoice No */
+            vendor_invoice_no: string | null;
+            /** Vendor Name */
+            vendor_name: string | null;
         };
         /**
          * Purpose
@@ -455,6 +976,24 @@ export interface components {
         RolePermissionsIn: {
             /** Codes */
             codes: string[];
+        };
+        /** StockRow */
+        StockRow: {
+            /** Avg Cost */
+            avg_cost: string;
+            /** Last Vendor Name */
+            last_vendor_name: string | null;
+            /** Name */
+            name: string;
+            /** On Hand */
+            on_hand: string;
+            /** Part Code */
+            part_code: string | null;
+            /**
+             * Product Id
+             * Format: uuid
+             */
+            product_id: string;
         };
         /** TokenResponse */
         TokenResponse: {
@@ -530,6 +1069,57 @@ export interface components {
             msg: string;
             /** Error Type */
             type: string;
+        };
+        /** VendorOut */
+        VendorOut: {
+            /** Address */
+            address: string | null;
+            /** City */
+            city: string | null;
+            /** Email */
+            email: string | null;
+            /** Gstin */
+            gstin: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /** Notes */
+            notes: string | null;
+            /** Pan */
+            pan: string | null;
+            /** Phone */
+            phone: string | null;
+            /** Pin */
+            pin: string | null;
+            /** State */
+            state: string | null;
+            /** State Code */
+            state_code: string | null;
+            /** Status */
+            status: string;
+        };
+        /** VendorSuggestion */
+        VendorSuggestion: {
+            /**
+             * Gstin Differs
+             * @default false
+             */
+            gstin_differs: boolean;
+            /** Matched By */
+            matched_by?: ("gstin" | "pan" | "chosen") | null;
+            /** Name */
+            name?: string | null;
+            /**
+             * Name Matches
+             * @default []
+             */
+            name_matches: components["schemas"]["NameMatch"][];
+            /** Vendor Id */
+            vendor_id?: string | null;
         };
     };
     responses: never;
@@ -868,6 +1458,251 @@ export interface operations {
             };
         };
     };
+    list_purchase_invoices_api_crm_purchase_invoices_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+                offset?: number;
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchaseInvoiceRow"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    upload_invoice_api_crm_purchase_invoices_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_upload_invoice_api_crm_purchase_invoices_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DraftOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_invoice_api_crm_purchase_invoices__invoice_id__get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                invoice_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DraftOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    put_invoice_api_crm_purchase_invoices__invoice_id__put: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                invoice_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DraftUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DraftOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    confirm_invoice_api_crm_purchase_invoices__invoice_id__confirm_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                invoice_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DraftOut"];
+                };
+            };
+            /** @description Duplicate invoice, or a concurrent confirmation */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Blocking errors: {detail: {errors: [Issue]}} */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    extract_invoice_api_crm_purchase_invoices__invoice_id__extract_post: {
+        parameters: {
+            query?: {
+                discard_corrections?: boolean;
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                invoice_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DraftOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_invoice_file_api_crm_purchase_invoices__invoice_id__file_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                invoice_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_roles_api_crm_roles_get: {
         parameters: {
             query?: never;
@@ -923,6 +1758,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RoleOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_stock_api_crm_stock_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockRow"][];
                 };
             };
             /** @description Validation Error */
@@ -1030,6 +1896,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["UserOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_vendors_api_crm_vendors_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VendorOut"][];
                 };
             };
             /** @description Validation Error */

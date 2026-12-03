@@ -1,0 +1,331 @@
+import { screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { toast } from 'sonner'
+import { vi } from 'vitest'
+import type { components } from '@/api/schema'
+import { authValue, json, mockFetch, renderWithAuth } from '@/test/utils'
+import { ReviewInvoice } from './review'
+
+type DraftOut = components['schemas']['DraftOut']
+
+const PERMS = ['invoice_ai.view', 'invoice_ai.create', 'purchases.create', 'inventory.view']
+
+const line = {
+  description: 'Wireless keyboard',
+  part_code: 'CF-9010052-WW',
+  hsn: '8471',
+  quantity: '2',
+  unit: 'Nos',
+  rate: '6400.00',
+  discount: null,
+  taxable_value: '12800.00',
+  cgst_pct: '9',
+  cgst_amount: '1152.00',
+  sgst_pct: '9',
+  sgst_amount: '1152.00',
+  igst_pct: null,
+  igst_amount: null,
+  cess: null,
+  total: '15104.00',
+}
+const data = {
+  vendor_name: 'Digit Computers Pvt Ltd',
+  vendor_gstin: '07AADCD9156G1ZJ',
+  vendor_pan: 'AADCD9156G',
+  invoice_number: 'DCPL/09858/26-27',
+  invoice_date: '2026-11-28',
+  place_of_supply: 'Delhi (07)',
+  total_taxable: '12800.00',
+  total_cgst: '1152.00',
+  total_sgst: '1152.00',
+  grand_total: '15104.00',
+  lines: [line],
+}
+
+function draft(over: Partial<DraftOut> = {}): DraftOut {
+  return {
+    id: 'd1',
+    status: 'draft',
+    number: null,
+    file_id: 'f1',
+    duplicate_of: null,
+    extraction_error: null,
+    data,
+    extracted: data,
+    vendor: { vendor_id: null, name: null, matched_by: null, gstin_differs: false, name_matches: [] },
+    lines: [{ product_id: null, product_name: null, matched_by: null }],
+    errors: [],
+    warnings: [],
+    ...over,
+  }
+}
+
+interface Call {
+  method: string
+  path: string
+  search: string
+  body: unknown
+}
+
+/** Routes requests; records every non-GET call in order. */
+function serve(initial: DraftOut, handlers: Partial<Record<'PUT' | 'confirm' | 'extract', (body: unknown) => Response>> = {}) {
+  const calls: Call[] = []
+  mockFetch(async (req) => {
+    const url = new URL(req.url)
+    const body = req.method === 'GET' || req.method === 'POST' ? undefined : await req.json()
+    if (req.method !== 'GET') calls.push({ method: req.method, path: url.pathname, search: url.search, body })
+    if (url.pathname.endsWith('/file')) {
+      return new Response('png-bytes', { headers: { 'content-type': 'image/png' } })
+    }
+    if (url.pathname === '/api/crm/stock') {
+      return json([
+        { product_id: 'p1', name: 'Wireless keyboard K1', part_code: 'K1', on_hand: '3', avg_cost: '6000.00', last_vendor_name: null },
+      ])
+    }
+    if (req.method === 'PUT') return handlers.PUT?.(body) ?? json(initial)
+    if (url.pathname.endsWith('/confirm')) return handlers.confirm?.(body) ?? json(initial)
+    if (url.pathname.endsWith('/extract')) return handlers.extract?.(body) ?? json(initial)
+    return json(initial)
+  })
+  return calls
+}
+
+function renderReview(perms = PERMS) {
+  return renderWithAuth(<ReviewInvoice id="d1" />, authValue(perms))
+}
+
+beforeEach(() => {
+  URL.createObjectURL = vi.fn(() => 'blob:mock')
+  URL.revokeObjectURL = vi.fn()
+})
+
+describe('ReviewInvoice', () => {
+  it('shows_new_vendor_badge', async () => {
+    serve(draft())
+    renderReview()
+    expect(await screen.findByText('New vendor')).toBeVisible()
+  })
+
+  it('vendor_select_offers_name_matches', async () => {
+    const d = draft({
+      vendor: {
+        vendor_id: null,
+        name: null,
+        matched_by: null,
+        gstin_differs: false,
+        name_matches: [{ id: 'v9', name: 'Digit Computers Pvt Ltd' }],
+      },
+    })
+    const calls = serve(d)
+    renderReview()
+    const user = userEvent.setup()
+    const select = await screen.findByLabelText('Book against')
+    await user.selectOptions(select, 'v9')
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(calls.find((c) => c.method === 'PUT')).toBeDefined())
+    const put = calls.find((c) => c.method === 'PUT')!.body as { vendor_id: string; new_vendor: boolean }
+    expect(put.vendor_id).toBe('v9')
+    expect(put.new_vendor).toBe(false)
+  })
+
+  it('shows_existing_vendor_badge', async () => {
+    serve(
+      draft({
+        vendor: { vendor_id: 'v1', name: 'Digit Computers Pvt Ltd', matched_by: 'pan', gstin_differs: true, name_matches: [] },
+      }),
+    )
+    renderReview()
+    expect(await screen.findByText('Existing vendor: Digit Computers Pvt Ltd')).toBeVisible()
+    expect(screen.getByText('matched by PAN — GSTIN differs')).toBeVisible()
+    expect(screen.queryByText('New vendor')).not.toBeInTheDocument()
+  })
+
+  it('confirm_disabled_with_errors', async () => {
+    const msg = 'Line 1: quantity must be greater than 0'
+    serve(draft({ errors: [{ code: 'bad_quantity', field: 'lines[0].quantity', message: msg }] }))
+    renderReview()
+    const qty = await screen.findByLabelText('Line 1 quantity')
+    expect(qty).toHaveAccessibleDescription(msg)
+    expect(screen.getByRole('button', { name: 'Confirm' })).toBeDisabled()
+  })
+
+  it('warnings_shown_but_confirm_enabled', async () => {
+    const msg = 'Line 1: HSN code is missing'
+    serve(draft({ warnings: [{ code: 'missing_hsn', field: 'lines[0].hsn', message: msg }] }))
+    renderReview()
+    expect(await screen.findByLabelText('Line 1 HSN')).toHaveAccessibleDescription(msg)
+    expect(screen.getByText(msg)).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Confirm' })).toBeEnabled()
+  })
+
+  it('shows_extraction_error_with_retry', async () => {
+    const failed = draft({
+      extraction_error: 'AI extraction is turned off',
+      extracted: null,
+      data: { lines: [] },
+      lines: [],
+      errors: [{ code: 'no_lines', field: 'lines', message: 'At least one line is required' }],
+    })
+    const calls = serve(failed, { extract: () => json(draft()) })
+    renderReview()
+    expect(await screen.findByText(/AI extraction is turned off/)).toBeVisible()
+    expect(screen.getByText('At least one line is required')).toBeVisible()
+    await userEvent.setup().click(screen.getByRole('button', { name: /read again/i }))
+    await waitFor(() => expect(calls.some((c) => c.path.endsWith('/extract'))).toBe(true))
+    const call = calls.find((c) => c.path.endsWith('/extract'))!
+    expect(call.method).toBe('POST')
+    expect(call.search).toBe('')
+    expect(await screen.findByDisplayValue('DCPL/09858/26-27')).toBeVisible()
+  })
+
+  it('retry_with_saved_corrections_asks_before_discarding', async () => {
+    const edited = draft({ data: { ...data, invoice_number: 'DCPL/09858/26-27-A' } })
+    const calls = serve(edited)
+    renderReview()
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole('button', { name: /read again/i }))
+    const dialog = await screen.findByRole('alertdialog')
+    expect(calls.some((c) => c.path.endsWith('/extract'))).toBe(false)
+    await user.click(within(dialog).getByRole('button', { name: /discard corrections/i }))
+    await waitFor(() => expect(calls.some((c) => c.path.endsWith('/extract'))).toBe(true))
+    expect(calls.find((c) => c.path.endsWith('/extract'))!.search).toBe('?discard_corrections=true')
+  })
+
+  it('retry_keeping_corrections_sends_no_discard_flag', async () => {
+    const edited = draft({ data: { ...data, invoice_number: 'DCPL/09858/26-27-A' } })
+    const calls = serve(edited)
+    renderReview()
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole('button', { name: /read again/i }))
+    await user.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: /keep my corrections/i }))
+    await waitFor(() => expect(calls.some((c) => c.path.endsWith('/extract'))).toBe(true))
+    expect(calls.find((c) => c.path.endsWith('/extract'))!.search).toBe('')
+  })
+
+  it('save_sends_corrections', async () => {
+    const calls = serve(draft())
+    renderReview()
+    const user = userEvent.setup()
+    const rate = await screen.findByLabelText('Line 1 rate')
+    await user.clear(rate)
+    await user.type(rate, '6500.50')
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(calls.find((c) => c.method === 'PUT')).toBeDefined())
+    const put = calls.find((c) => c.method === 'PUT')!
+    expect(put.path).toBe('/api/crm/purchase-invoices/d1')
+    const body = put.body as {
+      data: { lines: { rate: string; quantity: string; cgst_pct: string; discount: unknown }[]; invoice_number: string }
+      line_product_ids: unknown[]
+      line_new_product: boolean[]
+      new_vendor: boolean
+    }
+    expect(body.data.lines[0].rate).toBe('6500.50')
+    expect(body.data.lines[0].quantity).toBe('2')
+    expect(body.data.lines[0].cgst_pct).toBe('9') // not shown in the table, still round-trips
+    expect(body.data.lines[0].discount).toBeNull()
+    expect(body.data.invoice_number).toBe('DCPL/09858/26-27')
+    expect(body.line_product_ids).toHaveLength(body.data.lines.length)
+    expect(body.line_new_product).toEqual([true])
+    expect(body.new_vendor).toBe(true)
+  })
+
+  it('save_rejects_non_decimal_amounts', async () => {
+    const calls = serve(draft())
+    renderReview()
+    const user = userEvent.setup()
+    const rate = await screen.findByLabelText('Line 1 rate')
+    await user.clear(rate)
+    await user.type(rate, '6,500')
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+    expect(await screen.findByText(/enter a number/i)).toBeVisible()
+    expect(calls.some((c) => c.method === 'PUT')).toBe(false)
+  })
+
+  it('product_select_offers_stock_search', async () => {
+    const calls = serve(draft())
+    renderReview()
+    const user = userEvent.setup()
+    await user.type(await screen.findByLabelText('Search products for line 1'), 'k1')
+    const select = screen.getByLabelText('Line 1 product')
+    await within(select).findByRole('option', { name: /Wireless keyboard K1/ })
+    await user.selectOptions(select, 'p1')
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(calls.find((c) => c.method === 'PUT')).toBeDefined())
+    const body = calls.find((c) => c.method === 'PUT')!.body as { line_product_ids: unknown[]; line_new_product: boolean[] }
+    expect(body.line_product_ids).toEqual(['p1'])
+    expect(body.line_new_product).toEqual([false])
+  })
+
+  it('shows_calculated_vs_invoice_totals', async () => {
+    serve(draft())
+    renderReview()
+    const totals = await screen.findByRole('region', { name: 'Totals' })
+    expect(within(totals).getByText('Calculated')).toBeVisible()
+    expect(within(totals).getAllByText('15,104.00')).toHaveLength(2)
+    expect(within(totals).getByText(/matches/i)).toBeVisible()
+  })
+
+  it('confirm_success_shows_number', async () => {
+    const ok = vi.spyOn(toast, 'success').mockImplementation(() => '' as never)
+    const confirmed = draft({ status: 'confirmed', number: 'PI/26-27/00001' })
+    const calls = serve(draft(), { confirm: () => json(confirmed) })
+    renderReview()
+    await userEvent.setup().click(await screen.findByRole('button', { name: 'Confirm' }))
+    await waitFor(() => expect(ok).toHaveBeenCalledWith('Saved as PI/26-27/00001'))
+    expect(calls.map((c) => c.method)).toEqual(['POST'])
+    expect(await screen.findByText('PI/26-27/00001')).toBeVisible()
+    ok.mockRestore()
+  })
+
+  it('confirm_while_dirty_saves_first', async () => {
+    const ok = vi.spyOn(toast, 'success').mockImplementation(() => '' as never)
+    const calls = serve(draft(), { confirm: () => json(draft({ status: 'confirmed', number: 'PI/26-27/00001' })) })
+    renderReview()
+    const user = userEvent.setup()
+    const inv = await screen.findByLabelText('Invoice number')
+    await user.type(inv, 'X')
+    await user.click(screen.getByRole('button', { name: 'Confirm' }))
+    await waitFor(() => expect(calls.some((c) => c.path.endsWith('/confirm'))).toBe(true))
+    expect(calls.map((c) => c.method)).toEqual(['PUT', 'POST'])
+    expect((calls[0].body as { data: { invoice_number: string } }).data.invoice_number).toBe('DCPL/09858/26-27X')
+    ok.mockRestore()
+  })
+
+  it('confirm_409_shows_duplicate_message', async () => {
+    const err = vi.spyOn(toast, 'error').mockImplementation(() => '' as never)
+    serve(draft(), { confirm: () => json({ detail: 'Duplicate of PI/26-27/00001' }, 409) })
+    renderReview()
+    await userEvent.setup().click(await screen.findByRole('button', { name: 'Confirm' }))
+    await waitFor(() => expect(err).toHaveBeenCalledWith('Duplicate of PI/26-27/00001'))
+    err.mockRestore()
+  })
+
+  it('confirmed_invoice_is_read_only', async () => {
+    serve(
+      draft({
+        status: 'confirmed',
+        number: 'PI/26-27/00001',
+        vendor: { vendor_id: 'v1', name: 'Digit Computers Pvt Ltd', matched_by: 'chosen', gstin_differs: false, name_matches: [] },
+        lines: [{ product_id: 'p1', product_name: 'Wireless keyboard', matched_by: 'chosen' }],
+      }),
+    )
+    renderReview()
+    expect(await screen.findByText('PI/26-27/00001')).toBeVisible()
+    expect(screen.getAllByText('15,104.00').length).toBeGreaterThan(0)
+    expect(screen.queryAllByRole('textbox')).toHaveLength(0)
+    expect(screen.queryAllByRole('combobox')).toHaveLength(0)
+    expect(screen.queryByRole('button', { name: 'Confirm' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Save' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /read again/i })).not.toBeInTheDocument()
+    expect(screen.queryByText(/New vendor|Existing vendor|matched by/)).not.toBeInTheDocument()
+  })
+
+  it('preview_renders_image_from_blob', async () => {
+    serve(draft())
+    const { unmount } = renderReview()
+    const img = await screen.findByRole('img', { name: /invoice/i })
+    expect(img).toHaveAttribute('src', 'blob:mock')
+    unmount()
+    expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:mock')
+  })
+})
