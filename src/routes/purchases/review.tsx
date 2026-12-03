@@ -42,10 +42,10 @@ import { formatFixed, formatMoney, ONE_RUPEE } from './money'
 
 type Kind = 'text' | 'date' | 'money' | 'number'
 type LineField =
-  | 'description' | 'part_code' | 'hsn' | 'quantity' | 'unit' | 'rate' | 'discount'
-  | 'taxable_value' | 'cgst_amount' | 'sgst_amount' | 'igst_amount' | 'total'
+  | 'description' | 'part_code' | 'hsn' | 'quantity' | 'unit' | 'rate' | 'discount' | 'taxable_value'
+  | 'cgst_pct' | 'cgst_amount' | 'sgst_pct' | 'sgst_amount' | 'igst_pct' | 'igst_amount' | 'cess' | 'total'
 
-/** Line columns shown in the table; pct and cess ride along unchanged in form state. */
+/** Line columns shown in the table (every line field the API validates is editable here). */
 const LINE_COLS: { key: LineField; label: string; kind: Kind; w: string }[] = [
   { key: 'description', label: 'description', kind: 'text', w: 'min-w-48' },
   { key: 'part_code', label: 'part code', kind: 'text', w: 'min-w-32' },
@@ -55,15 +55,19 @@ const LINE_COLS: { key: LineField; label: string; kind: Kind; w: string }[] = [
   { key: 'rate', label: 'rate', kind: 'money', w: 'min-w-24' },
   { key: 'discount', label: 'discount', kind: 'money', w: 'min-w-20' },
   { key: 'taxable_value', label: 'taxable value', kind: 'money', w: 'min-w-24' },
+  { key: 'cgst_pct', label: 'CGST %', kind: 'number', w: 'min-w-14' },
   { key: 'cgst_amount', label: 'CGST', kind: 'money', w: 'min-w-20' },
+  { key: 'sgst_pct', label: 'SGST %', kind: 'number', w: 'min-w-14' },
   { key: 'sgst_amount', label: 'SGST', kind: 'money', w: 'min-w-20' },
+  { key: 'igst_pct', label: 'IGST %', kind: 'number', w: 'min-w-14' },
   { key: 'igst_amount', label: 'IGST', kind: 'money', w: 'min-w-20' },
+  { key: 'cess', label: 'Cess', kind: 'money', w: 'min-w-20' },
   { key: 'total', label: 'total', kind: 'money', w: 'min-w-24' },
 ]
 const COL_HEAD: Record<LineField, string> = {
   description: 'Description', part_code: 'Part code', hsn: 'HSN', quantity: 'Qty', unit: 'Unit', rate: 'Rate',
-  discount: 'Disc.', taxable_value: 'Taxable', cgst_amount: 'CGST', sgst_amount: 'SGST', igst_amount: 'IGST',
-  total: 'Total',
+  discount: 'Disc.', taxable_value: 'Taxable', cgst_pct: 'CGST %', cgst_amount: 'CGST', sgst_pct: 'SGST %',
+  sgst_amount: 'SGST', igst_pct: 'IGST %', igst_amount: 'IGST', cess: 'Cess', total: 'Total',
 }
 
 const VENDOR_FIELDS: [keyof FormValues, string, Kind][] = [
@@ -553,6 +557,10 @@ function InvoiceForm({
           toast.error('Fix the errors before confirming.')
           return
         }
+        if (saved.duplicate_of) {
+          toast.error(`This invoice is already booked as ${saved.duplicate_of}.`)
+          return
+        }
         await confirm()
       }),
     )()
@@ -605,7 +613,8 @@ function InvoiceForm({
         )}
         {draft.duplicate_of && draft.status === 'draft' && (
           <p role="alert" className="rounded-md border border-destructive/30 bg-destructive/5 px-3 py-2 text-sm text-destructive">
-            This invoice is already booked as {draft.duplicate_of}.
+            This invoice is already booked as {draft.duplicate_of}. Confirm is turned off; if this really is a
+            different bill, book it against another vendor and save.
           </p>
         )}
         <IssueSummary draft={draft} lineCount={lineCount} />
@@ -625,7 +634,9 @@ function InvoiceForm({
           <div className="flex justify-end gap-2">
             {editable && <Button type="submit" variant="outline" disabled={busy}>Save</Button>}
             <Can code="purchases.create">
-              <Button type="button" disabled={busy || draft.errors.length > 0} onClick={onConfirm}>Confirm</Button>
+              <Button type="button" disabled={busy || draft.errors.length > 0 || !!draft.duplicate_of} onClick={onConfirm}>
+                Confirm
+              </Button>
             </Can>
           </div>
         )}

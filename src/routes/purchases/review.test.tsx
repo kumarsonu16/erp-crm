@@ -228,7 +228,7 @@ describe('ReviewInvoice', () => {
     }
     expect(body.data.lines[0].rate).toBe('6500.50')
     expect(body.data.lines[0].quantity).toBe('2')
-    expect(body.data.lines[0].cgst_pct).toBe('9') // not shown in the table, still round-trips
+    expect(body.data.lines[0].cgst_pct).toBe('9')
     expect(body.data.lines[0].discount).toBeNull()
     expect(body.data.invoice_number).toBe('DCPL/09858/26-27')
     expect(body.line_product_ids).toHaveLength(body.data.lines.length)
@@ -427,6 +427,85 @@ describe('ReviewInvoice', () => {
     expect(screen.queryByRole('button', { name: 'Save' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /read again/i })).not.toBeInTheDocument()
     expect(screen.queryByText(/New vendor|Existing vendor|matched by/)).not.toBeInTheDocument()
+  })
+
+  it('gst_pct_and_cess_are_editable_and_sent', async () => {
+    const calls = serve(draft())
+    renderReview()
+    const user = userEvent.setup()
+    const cgst = await screen.findByLabelText('Line 1 CGST %')
+    expect(cgst).toHaveValue('9')
+    expect(screen.getByLabelText('Line 1 SGST %')).toHaveValue('9')
+    expect(screen.getByLabelText('Line 1 IGST %')).toHaveValue('')
+    await user.clear(cgst)
+    await user.type(cgst, '2.5')
+    const sgst = screen.getByLabelText('Line 1 SGST %')
+    await user.clear(sgst)
+    await user.type(sgst, '2.5')
+    await user.type(screen.getByLabelText('Line 1 IGST %'), '0')
+    await user.type(screen.getByLabelText('Line 1 Cess'), '12.75')
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(calls.find((c) => c.method === 'PUT')).toBeDefined())
+    const ln = (calls.find((c) => c.method === 'PUT')!.body as {
+      data: { lines: { cgst_pct: string; sgst_pct: string; igst_pct: string; cess: string }[] }
+    }).data.lines[0]
+    expect(ln).toMatchObject({ cgst_pct: '2.5', sgst_pct: '2.5', igst_pct: '0', cess: '12.75' })
+  })
+
+  it('gst_pct_rejects_non_decimal', async () => {
+    const calls = serve(draft())
+    renderReview()
+    const user = userEvent.setup()
+    const cgst = await screen.findByLabelText('Line 1 CGST %')
+    await user.clear(cgst)
+    await user.type(cgst, '9%')
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+    expect(await screen.findByText(/enter a number/i)).toBeVisible()
+    expect(cgst).toHaveAttribute('aria-invalid', 'true')
+    expect(calls.some((c) => c.method === 'PUT')).toBe(false)
+  })
+
+  it('gst_pct_and_cess_issues_render_next_to_field', async () => {
+    const pct = 'Line 1: CGST % must be between 0 and 100'
+    const cess = 'Line 1: cess cannot be negative'
+    serve(
+      draft({
+        errors: [
+          { code: 'bad_gst_pct', field: 'lines[0].cgst_pct', message: pct },
+          { code: 'bad_cess', field: 'lines[0].cess', message: cess },
+        ],
+      }),
+    )
+    renderReview()
+    expect(await screen.findByLabelText('Line 1 CGST %')).toHaveAccessibleDescription(pct)
+    expect(screen.getByLabelText('Line 1 Cess')).toHaveAccessibleDescription(cess)
+    // Bound to the field, so not repeated in the summary list.
+    expect(screen.getAllByText(pct)).toHaveLength(1)
+  })
+
+  it('confirmed_invoice_shows_gst_pct_and_cess_read_only', async () => {
+    serve(
+      draft({
+        status: 'confirmed',
+        number: 'PI/26-27/00001',
+        data: { ...data, lines: [{ ...line, cess: '12.75' }] },
+        lines: [{ product_id: 'p1', product_name: 'Wireless keyboard', matched_by: 'chosen' }],
+      }),
+    )
+    renderReview()
+    const lines = await screen.findByRole('region', { name: 'Lines' })
+    expect(within(lines).getByRole('columnheader', { name: 'CGST %' })).toBeVisible()
+    expect(within(lines).getByRole('columnheader', { name: 'Cess' })).toBeVisible()
+    expect(within(lines).getAllByText('9')).toHaveLength(2)
+    expect(within(lines).getByText('12.75')).toBeVisible()
+    expect(screen.queryByLabelText('Line 1 CGST %')).not.toBeInTheDocument()
+  })
+
+  it('confirm_disabled_when_duplicate', async () => {
+    serve(draft({ duplicate_of: 'PI/26-27/00001' }))
+    renderReview()
+    expect(await screen.findByText(/already booked as PI\/26-27\/00001/)).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Confirm' })).toBeDisabled()
   })
 
   it('preview_renders_image_from_blob', async () => {
