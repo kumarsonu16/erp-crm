@@ -1,9 +1,12 @@
-import { screen, waitFor, within } from '@testing-library/react'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { createMemoryHistory, createRootRoute, createRoute, createRouter, Outlet, RouterProvider } from '@tanstack/react-router'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { toast } from 'sonner'
 import { vi } from 'vitest'
 import type { components } from '@/api/schema'
-import { authValue, json, mockFetch, renderWithAuth } from '@/test/utils'
+import { AuthContext } from '@/auth/AuthProvider'
+import { authValue, json, mockFetch } from '@/test/utils'
 import { ReviewInvoice } from './review'
 
 type DraftOut = components['schemas']['DraftOut']
@@ -52,13 +55,16 @@ function draft(over: Partial<DraftOut> = {}): DraftOut {
     extraction_error: null,
     data,
     extracted: data,
-    vendor: { vendor_id: null, name: null, matched_by: null, gstin_differs: false, name_matches: [] },
-    lines: [{ product_id: null, product_name: null, matched_by: null }],
+    vendor: { vendor_id: null, name: null, matched_by: null, gstin_differs: false, inactive: false, name_matches: [] },
+    lines: [{ product_id: null, product_name: null, matched_by: null, inactive: false }],
     errors: [],
     warnings: [],
     has_corrections: false,
     new_vendor: false,
     line_new_product: [false],
+    cancelled_at: null,
+    cancelled_by_name: null,
+    cancel_reason: null,
     ...over,
   }
 }
@@ -97,8 +103,23 @@ function serve(
   return calls
 }
 
+/** Renders the review screen inside a router so Cancel/Back can navigate to /purchases. */
 function renderReview(perms = PERMS) {
-  return renderWithAuth(<ReviewInvoice id="d1" />, authValue(perms))
+  const root = createRootRoute({ component: Outlet })
+  const review = createRoute({ getParentRoute: () => root, path: '/purchases/$id', component: () => <ReviewInvoice id="d1" /> })
+  const list = createRoute({ getParentRoute: () => root, path: '/purchases', component: () => <p>purchases list</p> })
+  const router = createRouter({
+    routeTree: root.addChildren([review, list]),
+    history: createMemoryHistory({ initialEntries: ['/purchases/d1'] }),
+  })
+  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  return render(
+    <QueryClientProvider client={qc}>
+      <AuthContext.Provider value={authValue(perms)}>
+        <RouterProvider router={router} />
+      </AuthContext.Provider>
+    </QueryClientProvider>,
+  )
 }
 
 beforeEach(() => {
@@ -120,6 +141,7 @@ describe('ReviewInvoice', () => {
         name: null,
         matched_by: null,
         gstin_differs: false,
+        inactive: false,
         name_matches: [{ id: 'v9', name: 'Digit Computers Pvt Ltd' }],
       },
     })
@@ -138,7 +160,7 @@ describe('ReviewInvoice', () => {
   it('shows_existing_vendor_badge', async () => {
     serve(
       draft({
-        vendor: { vendor_id: 'v1', name: 'Digit Computers Pvt Ltd', matched_by: 'pan', gstin_differs: true, name_matches: [] },
+        vendor: { vendor_id: 'v1', name: 'Digit Computers Pvt Ltd', matched_by: 'pan', gstin_differs: true, inactive: false, name_matches: [] },
       }),
     )
     renderReview()
@@ -414,8 +436,8 @@ describe('ReviewInvoice', () => {
       draft({
         status: 'confirmed',
         number: 'PI/26-27/00001',
-        vendor: { vendor_id: 'v1', name: 'Digit Computers Pvt Ltd', matched_by: 'chosen', gstin_differs: false, name_matches: [] },
-        lines: [{ product_id: 'p1', product_name: 'Wireless keyboard', matched_by: 'chosen' }],
+        vendor: { vendor_id: 'v1', name: 'Digit Computers Pvt Ltd', matched_by: 'chosen', gstin_differs: false, inactive: false, name_matches: [] },
+        lines: [{ product_id: 'p1', product_name: 'Wireless keyboard', matched_by: 'chosen', inactive: false }],
       }),
     )
     renderReview()
@@ -489,7 +511,7 @@ describe('ReviewInvoice', () => {
         status: 'confirmed',
         number: 'PI/26-27/00001',
         data: { ...data, lines: [{ ...line, cess: '12.75' }] },
-        lines: [{ product_id: 'p1', product_name: 'Wireless keyboard', matched_by: 'chosen' }],
+        lines: [{ product_id: 'p1', product_name: 'Wireless keyboard', matched_by: 'chosen', inactive: false }],
       }),
     )
     renderReview()
@@ -506,6 +528,75 @@ describe('ReviewInvoice', () => {
     renderReview()
     expect(await screen.findByText(/already booked as PI\/26-27\/00001/)).toBeVisible()
     expect(screen.getByRole('button', { name: 'Confirm' })).toBeDisabled()
+  })
+
+  it('cancel_with_clean_form_navigates_back', async () => {
+    const calls = serve(draft())
+    renderReview()
+    await userEvent.setup().click(await screen.findByRole('button', { name: 'Cancel' }))
+    expect(await screen.findByText('purchases list')).toBeVisible()
+    expect(calls).toHaveLength(0)
+  })
+
+  it('cancel_with_dirty_form_asks_first', async () => {
+    const calls = serve(draft())
+    renderReview()
+    const user = userEvent.setup()
+    await user.type(await screen.findByLabelText('Invoice number'), 'X')
+    await user.click(screen.getByRole('button', { name: 'Cancel' }))
+    let dialog = await screen.findByRole('alertdialog', { name: 'Discard unsaved changes?' })
+    // Dismiss: stays on the review screen with the edit intact.
+    await user.click(within(dialog).getByRole('button', { name: 'Keep editing' }))
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+    expect(screen.getByLabelText('Invoice number')).toHaveValue('DCPL/09858/26-27X')
+    expect(screen.queryByText('purchases list')).not.toBeInTheDocument()
+    // Discard: navigates without saving.
+    await user.click(screen.getByRole('button', { name: 'Cancel' }))
+    dialog = await screen.findByRole('alertdialog', { name: 'Discard unsaved changes?' })
+    await user.click(within(dialog).getByRole('button', { name: 'Discard' }))
+    expect(await screen.findByText('purchases list')).toBeVisible()
+    expect(calls.some((c) => c.method === 'PUT')).toBe(false)
+  })
+
+  it('read_only_shows_back', async () => {
+    serve(draft({ status: 'confirmed', number: 'PI/26-27/00001' }))
+    renderReview()
+    const back = await screen.findByRole('button', { name: 'Back' })
+    expect(screen.queryByRole('button', { name: 'Cancel' })).not.toBeInTheDocument()
+    await userEvent.setup().click(back)
+    expect(await screen.findByText('purchases list')).toBeVisible()
+  })
+
+  it('cancelled_banner_shows_reason', async () => {
+    serve(
+      draft({
+        status: 'cancelled',
+        number: 'PI/26-27/00001',
+        cancelled_at: '2026-12-02T10:00:00Z',
+        cancelled_by_name: 'Ada Admin',
+        cancel_reason: 'wrong bill',
+      }),
+    )
+    renderReview()
+    expect(await screen.findByText('Cancelled on 02-12-2026 by Ada Admin: wrong bill')).toBeVisible()
+    expect(screen.getByText('Cancelled')).toBeVisible()
+    expect(screen.queryAllByRole('textbox')).toHaveLength(0)
+    expect(screen.queryByRole('button', { name: 'Confirm' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /read again/i })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Back' })).toBeVisible()
+  })
+
+  it('cancelled_banner_without_reason', async () => {
+    serve(
+      draft({
+        status: 'cancelled',
+        number: 'PI/26-27/00001',
+        cancelled_at: '2026-12-02T10:00:00Z',
+        cancelled_by_name: 'Ada Admin',
+      }),
+    )
+    renderReview()
+    expect(await screen.findByText('Cancelled on 02-12-2026 by Ada Admin')).toBeVisible()
   })
 
   it('preview_renders_image_from_blob', async () => {

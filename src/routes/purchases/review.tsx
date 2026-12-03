@@ -1,11 +1,13 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useNavigate } from '@tanstack/react-router'
 import { Plus, RotateCw, Trash2 } from 'lucide-react'
 import { createContext, use, useMemo, useState, type ReactNode } from 'react'
 import { get, useFieldArray, useForm, useWatch, type UseFormReturn } from 'react-hook-form'
 import { toast } from 'sonner'
 import { StockError, stockQueryOptions } from '@/api/stock'
 import { useAuth } from '@/auth/AuthProvider'
+import { ConfirmDialog } from '@/components/ConfirmDialog'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -23,6 +25,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { formatApiError } from '@/lib/apiError'
 import { Can, can } from '@/lib/can'
+import { formatDate } from '@/lib/date'
 import { cn } from '@/lib/utils'
 import {
   AUTO,
@@ -39,6 +42,7 @@ import {
 import { InvoicePreview } from './InvoicePreview'
 import { issuesFor, type Issue } from './issues'
 import { formatFixed, formatMoney, ONE_RUPEE } from './money'
+import { StatusBadge } from './StatusBadge'
 
 type Kind = 'text' | 'date' | 'money' | 'number'
 type LineField =
@@ -207,7 +211,7 @@ function Section({ title, children, extra }: { title: string; children: ReactNod
 
 function VendorBadge({ draft }: { draft: DraftOut }) {
   const v = draft.vendor
-  if (draft.status === 'confirmed') return null
+  if (draft.status !== 'draft') return null
   if (!v.vendor_id) return <Badge variant="muted">New vendor</Badge>
   const how =
     v.matched_by === 'pan' ? 'matched by PAN' : v.matched_by === 'gstin' ? 'matched by GSTIN' : 'chosen by you'
@@ -254,7 +258,7 @@ function VendorSection() {
           </select>
         </div>
       ) : (
-        draft.status === 'confirmed' &&
+        draft.status !== 'draft' &&
         v.name && (
           <p className="text-sm">
             <span className="text-muted-foreground">Booked against </span>
@@ -280,7 +284,7 @@ function ProductCell({ index, stock }: { index: number; stock: StockRow[] | unde
   const current = useWatch({ control: form.control, name: `lines.${index}.product` })
 
   if (!editable) {
-    if (draft.status === 'confirmed') return <span>{s?.product_name ?? '—'}</span>
+    if (draft.status !== 'draft') return <span>{s?.product_name ?? '—'}</span>
     return s?.product_id ? <Badge>Existing: {s.product_name}</Badge> : <Badge variant="muted">New product</Badge>
   }
 
@@ -488,6 +492,11 @@ function InvoiceForm({
   const lineCount = useWatch({ control: form.control, name: 'lines' })?.length ?? 0
   const [busy, setBusy] = useState(false)
   const [askRetry, setAskRetry] = useState(false)
+  const [askDiscard, setAskDiscard] = useState(false)
+  const navigate = useNavigate()
+  const leave = () => void navigate({ to: '/purchases' })
+  // Leaving never saves; unsaved edits are only dropped after the admin agrees.
+  const onLeave = () => (editable && isDirty ? setAskDiscard(true) : leave())
   const path = { invoice_id: draft.id }
 
   const save = async (v: FormValues) => {
@@ -594,15 +603,21 @@ function InvoiceForm({
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-2">
             <h1 className="text-xl font-semibold">
-              {draft.status === 'confirmed' ? 'Purchase invoice' : 'Review invoice'}
+              {draft.status === 'draft' ? 'Review invoice' : 'Purchase invoice'}
               {draft.data.invoice_number ? ` ${draft.data.invoice_number}` : ''}
             </h1>
-            {draft.status === 'confirmed' && draft.number && <Badge>{draft.number}</Badge>}
-            {draft.status === 'draft' && <Badge variant="muted">Draft</Badge>}
+            {draft.status !== 'draft' && draft.number && <Badge>{draft.number}</Badge>}
+            {draft.status !== 'confirmed' && <StatusBadge status={draft.status} />}
           </div>
           {!draft.extraction_error && retryButton}
         </div>
 
+        {draft.status === 'cancelled' && (
+          <p role="status" className="rounded-md border border-destructive/30 bg-destructive/5 px-3 py-2 text-sm">
+            Cancelled on {draft.cancelled_at ? formatDate(draft.cancelled_at) : '—'} by {draft.cancelled_by_name ?? '—'}
+            {draft.cancel_reason ? `: ${draft.cancel_reason}` : ''}
+          </p>
+        )}
         {draft.extraction_error && draft.status === 'draft' && (
           <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-destructive/30 bg-destructive/5 px-3 py-2 text-sm">
             <span>
@@ -630,17 +645,33 @@ function InvoiceForm({
         <LinesSection />
         <TotalsSection />
 
-        {draft.status === 'draft' && (
-          <div className="flex justify-end gap-2">
-            {editable && <Button type="submit" variant="outline" disabled={busy}>Save</Button>}
-            <Can code="purchases.create">
-              <Button type="button" disabled={busy || draft.errors.length > 0 || !!draft.duplicate_of} onClick={onConfirm}>
-                Confirm
-              </Button>
-            </Can>
-          </div>
-        )}
+        <div className="flex justify-end gap-2">
+          <Button type="button" variant="ghost" disabled={busy} onClick={onLeave}>
+            {editable ? 'Cancel' : 'Back'}
+          </Button>
+          {draft.status === 'draft' && (
+            <>
+              {editable && <Button type="submit" variant="outline" disabled={busy}>Save</Button>}
+              <Can code="purchases.create">
+                <Button type="button" disabled={busy || draft.errors.length > 0 || !!draft.duplicate_of} onClick={onConfirm}>
+                  Confirm
+                </Button>
+              </Can>
+            </>
+          )}
+        </div>
       </form>
+
+      <ConfirmDialog
+        open={askDiscard}
+        onOpenChange={setAskDiscard}
+        title="Discard unsaved changes?"
+        description="Your edits to this invoice have not been saved."
+        confirmLabel="Discard"
+        cancelLabel="Keep editing"
+        destructive
+        onConfirm={leave}
+      />
 
       <AlertDialog open={askRetry} onOpenChange={setAskRetry}>
         <AlertDialogContent>

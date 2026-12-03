@@ -174,6 +174,25 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/crm/products/{product_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Product */
+        get: operations["get_product_api_crm_products__product_id__get"];
+        put?: never;
+        post?: never;
+        /** Delete Product */
+        delete: operations["delete_product_api_crm_products__product_id__delete"];
+        options?: never;
+        head?: never;
+        /** Patch Product */
+        patch: operations["patch_product_api_crm_products__product_id__patch"];
+        trace?: never;
+    };
     "/api/crm/purchase-invoices": {
         parameters: {
             query?: never;
@@ -183,7 +202,7 @@ export interface paths {
         };
         /**
          * List Purchase Invoices
-         * @description Purchase invoices (drafts and confirmed), newest first.
+         * @description Purchase invoices (drafts, confirmed and cancelled), newest first.
          */
         get: operations["list_purchase_invoices_api_crm_purchase_invoices_get"];
         put?: never;
@@ -207,6 +226,30 @@ export interface paths {
         /** Put Invoice */
         put: operations["put_invoice_api_crm_purchase_invoices__invoice_id__put"];
         post?: never;
+        /**
+         * Delete Purchase Invoice
+         * @description Delete a draft and its uploaded file.
+         */
+        delete: operations["delete_purchase_invoice_api_crm_purchase_invoices__invoice_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/crm/purchase-invoices/{invoice_id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancel Purchase Invoice
+         * @description Reverse a confirmed invoice's stock and mark it cancelled. Idempotent.
+         */
+        post: operations["cancel_purchase_invoice_api_crm_purchase_invoices__invoice_id__cancel_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -373,6 +416,25 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/crm/vendors/{vendor_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Vendor */
+        get: operations["get_vendor_api_crm_vendors__vendor_id__get"];
+        put?: never;
+        post?: never;
+        /** Delete Vendor */
+        delete: operations["delete_vendor_api_crm_vendors__vendor_id__delete"];
+        options?: never;
+        head?: never;
+        /** Patch Vendor */
+        patch: operations["patch_vendor_api_crm_vendors__vendor_id__patch"];
+        trace?: never;
+    };
     "/api/health": {
         parameters: {
             query?: never;
@@ -467,8 +529,19 @@ export interface components {
             /** File */
             file: string;
         };
+        /** CancelRequest */
+        CancelRequest: {
+            /** Reason */
+            reason?: string | null;
+        };
         /** DraftOut */
         DraftOut: {
+            /** Cancel Reason */
+            cancel_reason: string | null;
+            /** Cancelled At */
+            cancelled_at: string | null;
+            /** Cancelled By Name */
+            cancelled_by_name: string | null;
             data: components["schemas"]["InvoiceData-Output"];
             /** Duplicate Of */
             duplicate_of: string | null;
@@ -501,7 +574,7 @@ export interface components {
              * Status
              * @enum {string}
              */
-            status: "draft" | "confirmed";
+            status: "draft" | "confirmed" | "cancelled";
             vendor: components["schemas"]["VendorSuggestion"];
             /** Warnings */
             warnings: components["schemas"]["Issue"][];
@@ -889,6 +962,11 @@ export interface components {
         };
         /** LineSuggestion */
         LineSuggestion: {
+            /**
+             * Inactive
+             * @default false
+             */
+            inactive: boolean;
             /** Matched By */
             matched_by?: ("part_code" | "chosen") | null;
             /** Product Id */
@@ -929,6 +1007,69 @@ export interface components {
             /** Name */
             name: string;
         };
+        /** ProductDetail */
+        ProductDetail: {
+            /** Avg Cost */
+            avg_cost: string;
+            /** Can Delete */
+            can_delete: boolean;
+            /** Gst Rate */
+            gst_rate: string;
+            /** Hsn */
+            hsn: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Movements */
+            movements: components["schemas"]["ProductMovementRow"][];
+            /** Name */
+            name: string;
+            /** On Hand */
+            on_hand: string;
+            /** Part Code */
+            part_code: string | null;
+            /** Status */
+            status: string;
+            /** Unit */
+            unit: string;
+        };
+        /** ProductMovementRow */
+        ProductMovementRow: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Invoice Id */
+            invoice_id: string | null;
+            /** Invoice Number */
+            invoice_number: string | null;
+            /** Qty */
+            qty: string;
+            /** Type */
+            type: string;
+            /** Unit Cost */
+            unit_cost: string;
+            /** Vendor Name */
+            vendor_name: string | null;
+        };
+        /** ProductUpdate */
+        ProductUpdate: {
+            /** Gst Rate */
+            gst_rate?: number | string | null;
+            /** Hsn */
+            hsn?: string | null;
+            /** Name */
+            name?: string | null;
+            /** Part Code */
+            part_code?: string | null;
+            /** Status */
+            status?: ("active" | "inactive") | null;
+            /** Unit */
+            unit?: string | null;
+        };
         /** PurchaseInvoiceRow */
         PurchaseInvoiceRow: {
             /**
@@ -951,7 +1092,7 @@ export interface components {
              * Status
              * @enum {string}
              */
-            status: "draft" | "confirmed";
+            status: "draft" | "confirmed" | "cancelled";
             /** Vendor Invoice No */
             vendor_invoice_no: string | null;
             /** Vendor Name */
@@ -1000,6 +1141,8 @@ export interface components {
              * Format: uuid
              */
             product_id: string;
+            /** Status */
+            status: string;
         };
         /** TokenResponse */
         TokenResponse: {
@@ -1076,6 +1219,62 @@ export interface components {
             /** Error Type */
             type: string;
         };
+        /** VendorDetail */
+        VendorDetail: {
+            /** Address */
+            address: string | null;
+            /** Can Delete */
+            can_delete: boolean;
+            /** City */
+            city: string | null;
+            /** Confirmed Invoice Count */
+            confirmed_invoice_count: number;
+            /** Email */
+            email: string | null;
+            /** Gstin */
+            gstin: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /** Notes */
+            notes: string | null;
+            /** Pan */
+            pan: string | null;
+            /** Phone */
+            phone: string | null;
+            /** Pin */
+            pin: string | null;
+            /** Recent Invoices */
+            recent_invoices: components["schemas"]["VendorInvoiceRow"][];
+            /** State */
+            state: string | null;
+            /** State Code */
+            state_code: string | null;
+            /** Status */
+            status: string;
+        };
+        /** VendorInvoiceRow */
+        VendorInvoiceRow: {
+            /** Grand Total */
+            grand_total: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Invoice Date */
+            invoice_date: string | null;
+            /** Number */
+            number: string | null;
+            /** Status */
+            status: string;
+            /** Vendor Invoice No */
+            vendor_invoice_no: string | null;
+        };
         /** VendorOut */
         VendorOut: {
             /** Address */
@@ -1115,6 +1314,11 @@ export interface components {
              * @default false
              */
             gstin_differs: boolean;
+            /**
+             * Inactive
+             * @default false
+             */
+            inactive: boolean;
             /** Matched By */
             matched_by?: ("gstin" | "pan" | "chosen") | null;
             /** Name */
@@ -1126,6 +1330,33 @@ export interface components {
             name_matches: components["schemas"]["NameMatch"][];
             /** Vendor Id */
             vendor_id?: string | null;
+        };
+        /** VendorUpdate */
+        VendorUpdate: {
+            /** Address */
+            address?: string | null;
+            /** City */
+            city?: string | null;
+            /** Email */
+            email?: string | null;
+            /** Gstin */
+            gstin?: string | null;
+            /** Name */
+            name?: string | null;
+            /** Notes */
+            notes?: string | null;
+            /** Pan */
+            pan?: string | null;
+            /** Phone */
+            phone?: string | null;
+            /** Pin */
+            pin?: string | null;
+            /** State */
+            state?: string | null;
+            /** State Code */
+            state_code?: string | null;
+            /** Status */
+            status?: ("active" | "inactive") | null;
         };
     };
     responses: never;
@@ -1464,6 +1695,111 @@ export interface operations {
             };
         };
     };
+    get_product_api_crm_products__product_id__get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                product_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_product_api_crm_products__product_id__delete: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                product_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: string;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    patch_product_api_crm_products__product_id__patch: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                product_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProductUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_purchase_invoices_api_crm_purchase_invoices_get: {
         parameters: {
             query?: {
@@ -1591,6 +1927,102 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["DraftOut"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_purchase_invoice_api_crm_purchase_invoices__invoice_id__delete: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                invoice_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not a draft (cancel it instead) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    cancel_purchase_invoice_api_crm_purchase_invoices__invoice_id__cancel_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                invoice_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["CancelRequest"] | null;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DraftOut"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not confirmed, or stock is lower than it added */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {
@@ -1779,7 +2211,9 @@ export interface operations {
     };
     list_stock_api_crm_stock_get: {
         parameters: {
-            query?: never;
+            query?: {
+                include_inactive?: boolean;
+            };
             header?: {
                 authorization?: string | null;
             };
@@ -1933,6 +2367,111 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["VendorOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_vendor_api_crm_vendors__vendor_id__get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                vendor_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VendorDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_vendor_api_crm_vendors__vendor_id__delete: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                vendor_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: string;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    patch_vendor_api_crm_vendors__vendor_id__patch: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                vendor_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VendorUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VendorDetail"];
                 };
             };
             /** @description Validation Error */
