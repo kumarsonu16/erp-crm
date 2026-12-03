@@ -1,5 +1,16 @@
 import { Link, Outlet } from '@tanstack/react-router'
-import { ChevronsLeft, ChevronsRight, LayoutDashboard, LogOut, ShieldCheck, Users, type LucideIcon } from 'lucide-react'
+import {
+  Boxes,
+  ChevronsLeft,
+  ChevronsRight,
+  LayoutDashboard,
+  LogOut,
+  Receipt,
+  ShieldCheck,
+  Store,
+  Users,
+  type LucideIcon,
+} from 'lucide-react'
 import { useState } from 'react'
 import { useAuth } from '@/auth/AuthProvider'
 import { Button } from '@/components/ui/button'
@@ -14,8 +25,11 @@ import {
 import { can } from '@/lib/can'
 import { cn } from '@/lib/utils'
 
-const NAV: { to: '/' | '/users' | '/roles'; label: string; icon: LucideIcon; perm?: string }[] = [
+const NAV: { to: '/' | '/users' | '/roles' | '/purchases' | '/vendors' | '/stock'; label: string; icon: LucideIcon; perm?: string }[] = [
   { to: '/', label: 'Dashboard', icon: LayoutDashboard },
+  { to: '/purchases', label: 'Purchases', icon: Receipt, perm: 'purchases.view' },
+  { to: '/vendors', label: 'Vendors', icon: Store, perm: 'vendors.view' },
+  { to: '/stock', label: 'Stock', icon: Boxes, perm: 'inventory.view' },
   { to: '/users', label: 'Users', icon: Users, perm: 'users.view' },
   { to: '/roles', label: 'Roles', icon: ShieldCheck, perm: 'roles.view' },
 ]
