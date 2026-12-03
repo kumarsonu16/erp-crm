@@ -110,6 +110,14 @@ export function VendorDetailPage({ id }: { id: string }) {
     if (vendor) reset(toValues(vendor))
   }, [vendor, reset])
 
+  /** Vendor names / Inactive flag also show in the vendor list, purchases list and drafts. */
+  const refreshRelated = (self = true) => {
+    if (self) void qc.invalidateQueries({ queryKey: ['vendor', id] })
+    void qc.invalidateQueries({ queryKey: ['vendors'] })
+    void qc.invalidateQueries({ queryKey: ['purchase-invoices'] })
+    void qc.invalidateQueries({ queryKey: ['purchase-invoice'] })
+  }
+
   const save = useMutation({
     mutationFn: async (body: Update) => {
       const { error, response } = await api.PATCH('/api/crm/vendors/{vendor_id}', { params: { path: { vendor_id: id } }, body })
@@ -118,8 +126,7 @@ export function VendorDetailPage({ id }: { id: string }) {
     onSuccess: () => {
       setSaveError(null)
       toast.success('Vendor saved')
-      void qc.invalidateQueries({ queryKey: ['vendor', id] })
-      void qc.invalidateQueries({ queryKey: ['vendors'] })
+      refreshRelated()
     },
     onError: (e) => setSaveError(e instanceof ActionError ? e.message : 'Something went wrong, try again.'),
   })
@@ -132,9 +139,8 @@ export function VendorDetailPage({ id }: { id: string }) {
     },
     onSuccess: (result) => {
       toast.success(result === 'deactivated' ? 'Vendor marked inactive' : 'Vendor deleted')
-      qc.removeQueries({ queryKey: ['vendor', id] })
-      void qc.invalidateQueries({ queryKey: ['vendors'] })
       void navigate({ to: '/vendors' })
+      refreshRelated(false)
     },
     onError: (e) => toast.error(e instanceof ActionError ? e.message : 'Something went wrong, try again.'),
   })

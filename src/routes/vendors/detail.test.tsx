@@ -18,20 +18,31 @@ const vendor = {
 }
 const ALL = ['vendors.view', 'vendors.edit', 'vendors.delete']
 
+const patches = (calls: Call[]) => calls.filter((c) => c.method === 'PATCH')
+
 interface Call { method: string; path: string; body: unknown }
 
 function serve(over: Record<string, unknown> = {}, opts: { patch?: () => Response; del?: () => Response } = {}) {
   const calls: Call[] = []
+  let current = { ...vendor, ...over }
   mockFetch(async (req) => {
     const url = new URL(req.url)
-    if (req.method === 'GET') return json({ ...vendor, ...over })
+    calls.push({ method: req.method, path: url.pathname, body: undefined })
+    if (req.method === 'GET') return json(current)
     const text = await req.text()
-    calls.push({ method: req.method, path: url.pathname, body: text ? JSON.parse(text) : undefined })
-    if (req.method === 'PATCH') return opts.patch?.() ?? json({ ...vendor, ...over })
+    calls[calls.length - 1].body = text ? JSON.parse(text) : undefined
+    if (req.method === 'PATCH') {
+      const res = opts.patch?.()
+      if (res) return res
+      current = { ...current, ...(calls[calls.length - 1].body as object) }
+      return json(current)
+    }
     return opts.del?.() ?? json({ result: 'deleted' })
   })
   return calls
 }
+
+let lastQc: QueryClient
 
 function renderDetail(perms: string[]) {
   const root = createRootRoute({ component: Outlet })
@@ -40,6 +51,7 @@ function renderDetail(perms: string[]) {
   const review = createRoute({ getParentRoute: () => root, path: '/purchases/$id', component: () => <p>review screen</p> })
   const router = createRouter({ routeTree: root.addChildren([detail, list, review]), history: createMemoryHistory({ initialEntries: ['/vendors/v1'] }) })
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  lastQc = qc
   return render(
     <QueryClientProvider client={qc}>
       <AuthContext.Provider value={authValue(perms)}>
@@ -68,8 +80,8 @@ describe('VendorDetailPage', () => {
     await user.clear(city)
     await user.type(city, 'Mumbai')
     await user.click(screen.getByRole('button', { name: 'Save' }))
-    await waitFor(() => expect(calls.find((c) => c.method === 'PATCH')).toBeDefined())
-    expect(calls.find((c) => c.method === 'PATCH')!.body).toEqual({ city: 'Mumbai' })
+    await waitFor(() => expect(patches(calls)[0]).toBeDefined())
+    expect(patches(calls)[0].body).toEqual({ city: 'Mumbai' })
   })
 
   it('edit_validates_gstin_client_side', async () => {
@@ -81,7 +93,7 @@ describe('VendorDetailPage', () => {
     await user.type(g, 'BAD123')
     await user.click(screen.getByRole('button', { name: 'Save' }))
     expect(await screen.findByText('Enter a valid 15-character GSTIN')).toBeVisible()
-    expect(calls.find((c) => c.method === 'PATCH')).toBeUndefined()
+    expect(patches(calls)[0]).toBeUndefined()
   })
 
   it('patch_409_shows_message', async () => {
@@ -147,5 +159,106 @@ describe('VendorDetailPage', () => {
     expect(screen.queryByRole('button', { name: 'Save' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Delete…' })).not.toBeInTheDocument()
     expect(screen.getByLabelText('City')).toBeDisabled()
+  })
+
+  it('save_invalidates_cross_view_caches', async () => {
+    serve()
+    renderDetail(ALL)
+    lastQc.setQueryData(['purchase-invoices'], [])
+    lastQc.setQueryData(['purchase-invoice', 'p1'], {})
+    const user = userEvent.setup()
+    const name = await screen.findByLabelText('Name')
+    await user.type(name, ' Ltd')
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(lastQc.getQueryState(['purchase-invoices'])?.isInvalidated).toBe(true))
+    expect(lastQc.getQueryState(['purchase-invoice', 'p1'])?.isInvalidated).toBe(true)
+  })
+
+  it('clearing_a_field_sends_null', async () => {
+    const calls = serve()
+    renderDetail(ALL)
+    const user = userEvent.setup()
+    await user.clear(await screen.findByLabelText('Phone'))
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(patches(calls)).toHaveLength(1))
+    expect(patches(calls)[0].body).toEqual({ phone: null })
+  })
+
+  it('gstin_and_pan_are_squashed_and_uppercased', async () => {
+    const calls = serve({ gstin: null, pan: null })
+    renderDetail(ALL)
+    const user = userEvent.setup()
+    await user.type(await screen.findByLabelText('GSTIN'), ' 29aaaaa 0000a1z5 ')
+    await user.type(screen.getByLabelText('PAN'), 'aaaaa 0000a')
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(patches(calls)).toHaveLength(1))
+    expect(patches(calls)[0].body).toEqual({ gstin: '29AAAAA0000A1Z5', pan: 'AAAAA0000A' })
+  })
+
+  it('status_change_sends_inactive', async () => {
+    const calls = serve()
+    renderDetail(ALL)
+    const user = userEvent.setup()
+    await user.selectOptions(await screen.findByLabelText('Status'), 'inactive')
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(patches(calls)).toHaveLength(1))
+    expect(patches(calls)[0].body).toEqual({ status: 'inactive' })
+  })
+
+  it('no_changes_save_sends_no_patch', async () => {
+    const calls = serve()
+    renderDetail(ALL)
+    const info = vi.spyOn(toast, 'info').mockImplementation(() => '' as never)
+    await userEvent.setup().click(await screen.findByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(info).toHaveBeenCalledWith('No changes to save'))
+    expect(patches(calls)).toHaveLength(0)
+    info.mockRestore()
+  })
+
+  it('after_save_form_shows_refetched_values_and_is_clean', async () => {
+    const calls = serve()
+    vi.spyOn(toast, 'success').mockImplementation(() => '' as never)
+    renderDetail(ALL)
+    const user = userEvent.setup()
+    const city = await screen.findByLabelText('City')
+    await user.clear(city)
+    await user.type(city, 'Mumbai')
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(calls.filter((c) => c.method === 'GET').length).toBeGreaterThan(1))
+    await waitFor(() => expect(screen.getByLabelText('City')).toHaveValue('Mumbai'))
+    // Clean: a second Save finds nothing to send.
+    const info = vi.spyOn(toast, 'info').mockImplementation(() => '' as never)
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(info).toHaveBeenCalledWith('No changes to save'))
+    expect(patches(calls)).toHaveLength(1)
+    info.mockRestore()
+  })
+
+  it('patch_422_shows_message_inline', async () => {
+    serve({}, { patch: () => json({ detail: 'PAN does not match GSTIN' }, 422) })
+    renderDetail(ALL)
+    const user = userEvent.setup()
+    await user.type(await screen.findByLabelText('City'), 'x')
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('PAN does not match GSTIN')
+  })
+
+  it('inactive_vendor_shows_badge', async () => {
+    serve({ status: 'inactive' })
+    renderDetail(ALL)
+    await screen.findByText('Acme Traders')
+    expect(screen.getAllByText('Inactive').some((el) => el.tagName !== 'OPTION')).toBe(true)
+  })
+
+  it('delete_issues_no_get_after_delete', async () => {
+    const calls = serve()
+    vi.spyOn(toast, 'success').mockImplementation(() => '' as never)
+    renderDetail(ALL)
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole('button', { name: 'Delete…' }))
+    await user.click(screen.getByRole('button', { name: 'Delete' }))
+    expect(await screen.findByText('vendor list screen')).toBeVisible()
+    const i = calls.findIndex((c) => c.method === 'DELETE')
+    expect(calls.slice(i + 1).filter((c) => c.path === '/api/crm/vendors/v1')).toEqual([])
   })
 })
