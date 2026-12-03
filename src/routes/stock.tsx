@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
+import { stockQueryOptions } from '@/api/stock'
 import { useAuth } from '@/auth/AuthProvider'
 import { Card } from '@/components/ui/card'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
@@ -6,15 +7,7 @@ import { formatMoney } from '@/routes/purchases/money'
 
 export function StockPage() {
   const { api } = useAuth()
-  // Same key and shape as the review screen's product picker, so the cache is shared.
-  const list = useQuery({
-    queryKey: ['stock'],
-    queryFn: async () => {
-      const { data } = await api.GET('/api/crm/stock')
-      if (!data) throw new Error('Failed to load stock')
-      return data
-    },
-  })
+  const list = useQuery(stockQueryOptions(api))
   const rows = list.data ?? []
   return (
     <div className="flex flex-col gap-4">

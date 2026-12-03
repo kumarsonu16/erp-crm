@@ -4,6 +4,7 @@ import { Plus, RotateCw, Trash2 } from 'lucide-react'
 import { createContext, use, useMemo, useState, type ReactNode } from 'react'
 import { get, useFieldArray, useForm, useWatch, type UseFormReturn } from 'react-hook-form'
 import { toast } from 'sonner'
+import { StockError, stockQueryOptions } from '@/api/stock'
 import { useAuth } from '@/auth/AuthProvider'
 import {
   AlertDialog,
@@ -268,14 +269,6 @@ function VendorSection() {
 
 type StockRow = { product_id: string; name: string; part_code: string | null }
 
-class StockError extends Error {
-  status: number
-  constructor(status: number) {
-    super('stock')
-    this.status = status
-  }
-}
-
 function ProductCell({ index, stock }: { index: number; stock: StockRow[] | undefined }) {
   const { form, draft, editable } = useCtx()
   const s = draft.lines[index]
@@ -331,15 +324,7 @@ function LinesSection() {
   const { api, permissions } = useAuth()
   const { fields, append, remove } = useFieldArray({ control: form.control, name: 'lines' })
   const canStock = can(permissions, 'inventory.view')
-  const stock = useQuery({
-    queryKey: ['stock'],
-    enabled: editable && canStock,
-    queryFn: async () => {
-      const { data, response } = await api.GET('/api/crm/stock')
-      if (!data) throw new StockError(response.status)
-      return data
-    },
-  })
+  const stock = useQuery({ ...stockQueryOptions(api), enabled: editable && canStock })
   const stockProblem = !editable
     ? null
     : !canStock || (stock.error instanceof StockError && stock.error.status === 403)

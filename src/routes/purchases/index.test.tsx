@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { createMemoryHistory, createRootRoute, createRoute, createRouter, Outlet, RouterProvider } from '@tanstack/react-router'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { StockError } from '@/api/stock'
 import { PurchasesPage } from './index'
 import { StockPage } from '../stock'
 import { VendorsPage } from '../vendors'
@@ -93,5 +94,24 @@ describe('StockPage', () => {
     mockFetch(() => json({}, 500))
     renderAt(() => <StockPage />, authValue(['inventory.view']))
     expect(await screen.findByText(/could not load stock/i)).toBeVisible()
+  })
+
+  it('stock_403_surfaces_a_StockError_in_the_shared_cache', async () => {
+    mockFetch(() => json({}, 403))
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    const root = createRootRoute({ component: Outlet })
+    const index = createRoute({ getParentRoute: () => root, path: '/', component: () => <StockPage /> })
+    const router = createRouter({ routeTree: root.addChildren([index]), history: createMemoryHistory({ initialEntries: ['/'] }) })
+    render(
+      <QueryClientProvider client={qc}>
+        <AuthContext.Provider value={authValue(['inventory.view'])}>
+          <RouterProvider router={router} />
+        </AuthContext.Provider>
+      </QueryClientProvider>,
+    )
+    expect(await screen.findByText(/could not load stock/i)).toBeVisible()
+    const err = qc.getQueryState(['stock'])?.error
+    expect(err).toBeInstanceOf(StockError)
+    expect((err as StockError).status).toBe(403)
   })
 })
