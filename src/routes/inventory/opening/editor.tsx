@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate } from '@tanstack/react-router'
 import { Trash2 } from 'lucide-react'
-import { useRef, useState } from 'react'
+import { useState } from 'react'
 import { toast } from 'sonner'
 import { type Entry, invalidateOpeningStock, openingEntryKey } from '@/api/openingStock'
 import { stockQueryOptions } from '@/api/stock'
@@ -27,6 +27,8 @@ interface LineState {
 }
 
 const SELECT_CLASS = 'h-8 w-full rounded-md border border-input bg-card px-2 text-sm'
+let keyCounter = 0
+const nextKey = () => ++keyCounter
 const today = () => new Date().toISOString().slice(0, 10)
 
 /** Returns the first problem with the lines, or null. The API still has the last word (422). */
@@ -50,8 +52,6 @@ export function OpeningStockEditor({ entry }: { entry?: Entry }) {
   const canEdit = can(permissions, 'inventory.create')
   const canApprove = can(permissions, 'inventory.approve')
   const canStock = can(permissions, 'inventory.view')
-  const counter = useRef(0)
-  const nextKey = () => ++counter.current
   const [date, setDate] = useState(entry?.entry_date ?? today())
   const [notes, setNotes] = useState(entry?.notes ?? '')
   const [lines, setLines] = useState<LineState[]>(() =>
