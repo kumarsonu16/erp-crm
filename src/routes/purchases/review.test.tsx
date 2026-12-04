@@ -650,11 +650,18 @@ describe('ReviewInvoice', () => {
   it('attach_bill_uploads_and_shows_preview', async () => {
     let attached = false
     const calls: Call[] = []
+    const parts: [string, unknown][] = []
+    const realAppend = FormData.prototype.append
+    vi.spyOn(FormData.prototype, 'append').mockImplementation(function (this: FormData, ...a: Parameters<FormData['append']>) {
+      parts.push([a[0], a[1]])
+      return realAppend.apply(this, a)
+    })
+    let contentType = ''
     mockFetch(async (req) => {
       const url = new URL(req.url)
       if (req.method !== 'GET') calls.push({ method: req.method, path: url.pathname, search: '', body: undefined })
       if (req.method === 'POST' && url.pathname.endsWith('/file')) {
-        expect(req.headers.get('content-type')).toMatch(/multipart\/form-data/)
+        contentType = req.headers.get('content-type') ?? ''
         attached = true
         return json(draft())
       }
@@ -672,6 +679,52 @@ describe('ReviewInvoice', () => {
     await user.click(screen.getByRole('button', { name: /read with ai/i }))
     await waitFor(() => expect(calls.some((c) => c.path.endsWith('/extract'))).toBe(true))
     expect(calls[0].path.endsWith('/file')).toBe(true)
+    expect(contentType).toMatch(/multipart\/form-data/)
+    expect(parts).toHaveLength(1)
+    expect(parts[0][0]).toBe('file')
+    expect((parts[0][1] as File).name).toBe('bill.png')
+    vi.restoreAllMocks()
+  })
+
+  it('attach_keeps_unsaved_edits', async () => {
+    let attached = false
+    mockFetch((req) => {
+      const url = new URL(req.url)
+      if (req.method === 'POST' && url.pathname.endsWith('/file')) {
+        attached = true
+        return json(draft())
+      }
+      if (url.pathname.endsWith('/file')) return new Response('png', { headers: { 'content-type': 'image/png' } })
+      if (url.pathname === '/api/crm/stock') return json([])
+      return json(attached ? draft() : draft({ has_file: false, file_id: null }))
+    })
+    renderReview()
+    const user = userEvent.setup()
+    const field = await screen.findByLabelText('Invoice number')
+    await user.clear(field)
+    await user.type(field, 'TYPED-123')
+    await user.upload(screen.getByLabelText('Bill file'), new File(['x'], 'bill.png', { type: 'image/png' }))
+    expect(await screen.findByRole('img', { name: /invoice/i })).toBeVisible()
+    expect(screen.getByLabelText('Invoice number')).toHaveValue('TYPED-123')
+  })
+
+  it.each([
+    [503, 'Google Drive is disconnected — ask an admin to run scripts/gdrive_connect.py'],
+    [415, 'Only PDF, JPG or PNG bills can be attached'],
+  ])('attach_error_%i_shows_server_message', async (status, detail) => {
+    const err = vi.spyOn(toast, 'error').mockImplementation(() => '' as never)
+    mockFetch((req) => {
+      const url = new URL(req.url)
+      if (req.method === 'POST' && url.pathname.endsWith('/file')) return json({ detail }, status)
+      if (url.pathname === '/api/crm/stock') return json([])
+      return json(draft({ has_file: false, file_id: null }))
+    })
+    renderReview()
+    await screen.findByText('No bill attached')
+    await userEvent.setup().upload(screen.getByLabelText('Bill file'), new File(['x'], 'bill.png', { type: 'image/png' }))
+    await waitFor(() => expect(err).toHaveBeenCalledWith(detail))
+    expect(screen.getByText('No bill attached')).toBeVisible()
+    expect(screen.queryByRole('img', { name: /invoice/i })).not.toBeInTheDocument()
   })
 
   it('read_with_ai_hidden_without_file', async () => {
