@@ -27,6 +27,7 @@ export const customRole = {
   is_system: false,
   permissions: ['vendors.view'],
   user_count: 0,
+  held_by_me: false,
 }
 export const systemRole = {
   id: 'r-system',
@@ -35,6 +36,7 @@ export const systemRole = {
   is_system: true,
   permissions: ['vendors.view', 'purchases.view'],
   user_count: 3,
+  held_by_me: false,
 }
 export const superAdmin = {
   id: 'r-super',
@@ -43,4 +45,5 @@ export const superAdmin = {
   is_system: true,
   permissions: [],
   user_count: 1,
+  held_by_me: false,
 }

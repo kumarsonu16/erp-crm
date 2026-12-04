@@ -19,7 +19,7 @@ function triState(codes: string[], selected: Set<string>): Tri {
 /** Adds every code when not all are selected yet, otherwise removes them all. */
 function toggleAll(codes: string[], selected: Set<string>): Set<string> {
   const next = new Set(selected)
-  const on = triState(codes, selected) !== true
+  const on = codes.some((c) => !selected.has(c))
   for (const c of codes) {
     if (on) next.add(c)
     else next.delete(c)
@@ -32,15 +32,26 @@ interface Props {
   selected: Set<string>
   onChange: (next: Set<string>) => void
   disabled?: boolean
+  /** Codes the user may add or remove; others stay visible but locked. Omitted = every code. */
+  grantable?: Set<string>
 }
 
 /** One row per section, one column per action; "In use" first, "Coming soon" collapsed. */
-export function PermissionMatrix({ catalog, selected, onChange, disabled }: Props) {
+export function PermissionMatrix({ catalog, selected, onChange, disabled, grantable }: Props) {
   const [showSoon, setShowSoon] = useState(false)
   const inUse = catalog.sections.filter((s) => s.group !== 'coming_soon')
   const soon = catalog.sections.filter((s) => s.group === 'coming_soon')
+  const soonSelected = soon.flatMap((s) => s.actions).filter((c) => selected.has(c)).length
   const group = (label: string, sections: Section[]) => (
-    <GroupTable label={label} sections={sections} catalog={catalog} selected={selected} onChange={onChange} disabled={disabled} />
+    <GroupTable
+      label={label}
+      sections={sections}
+      catalog={catalog}
+      selected={selected}
+      onChange={onChange}
+      disabled={disabled}
+      grantable={grantable}
+    />
   )
   return (
     <div className="flex flex-col gap-4">
@@ -59,6 +70,7 @@ export function PermissionMatrix({ catalog, selected, onChange, disabled }: Prop
             <ChevronRight className={cn('h-4 w-4 transition-transform', showSoon && 'rotate-90')} aria-hidden />
             Coming soon
             <span className="font-normal text-muted-foreground">({soon.length})</span>
+            {soonSelected > 0 && <span className="font-normal text-muted-foreground">({soonSelected} selected)</span>}
           </button>
           {showSoon && group('Coming soon', soon)}
         </section>
@@ -74,8 +86,11 @@ function GroupTable({
   selected,
   onChange,
   disabled,
+  grantable,
 }: Props & { label: string; sections: Section[] }) {
   const codeFor = (s: Section, action: string) => s.actions.find((c) => c === `${s.module}.${action}`)
+  // Row/column toggles only touch the cells the user may change.
+  const editable = (codes: string[]) => (disabled ? [] : codes.filter((c) => !grantable || grantable.has(c)))
   return (
     <div className="overflow-x-auto rounded-md border border-border">
       <Table>
@@ -92,8 +107,8 @@ function GroupTable({
                     <Checkbox
                       aria-label={`${a.label}: all ${label} sections`}
                       checked={triState(codes, selected)}
-                      disabled={disabled || codes.length === 0}
-                      onCheckedChange={() => onChange(toggleAll(codes, selected))}
+                      disabled={editable(codes).length === 0}
+                      onCheckedChange={() => onChange(toggleAll(editable(codes), selected))}
                     />
                   </div>
                 </TableHead>
@@ -110,8 +125,8 @@ function GroupTable({
                   <Checkbox
                     aria-label={`${s.label}: All`}
                     checked={triState(s.actions, selected)}
-                    disabled={disabled}
-                    onCheckedChange={() => onChange(toggleAll(s.actions, selected))}
+                    disabled={editable(s.actions).length === 0}
+                    onCheckedChange={() => onChange(toggleAll(editable(s.actions), selected))}
                   />
                 </div>
               </TableCell>
@@ -124,7 +139,7 @@ function GroupTable({
                         <Checkbox
                           aria-label={`${s.label}: ${a.label}`}
                           checked={selected.has(code)}
-                          disabled={disabled}
+                          disabled={editable([code]).length === 0}
                           onCheckedChange={() => onChange(toggleAll([code], selected))}
                         />
                       )}

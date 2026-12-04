@@ -27,7 +27,7 @@ const fail = (error: unknown, status: number, fallback: string) =>
 const errorText = (e: unknown) => (e instanceof ActionError ? e.message : 'Something went wrong, try again.')
 
 export function RoleDetailPage({ id }: { id: string }) {
-  const { api, permissions, refreshUser } = useAuth()
+  const { api, user, permissions, refreshUser } = useAuth()
   const qc = useQueryClient()
   const navigate = useNavigate()
   const path = { role_id: id }
@@ -60,9 +60,12 @@ export function RoleDetailPage({ id }: { id: string }) {
 
   const isSuperAdmin = role?.name === SUPER_ADMIN
   const canEdit = can(permissions, 'roles.edit') && !isSuperAdmin
+  // Non-superadmins can't change the permissions of a role they hold (the API refuses too).
+  const heldLocked = canEdit && !!role?.held_by_me && !user?.is_superadmin
+  const canEditMatrix = canEdit && !heldLocked
   const canDelete = can(permissions, 'roles.delete') && !!role && !role.is_system
 
-  const matrixDirty = canEdit && !!role && draft !== null && !sameSet(draft, role.permissions)
+  const matrixDirty = canEditMatrix && !!role && draft !== null && !sameSet(draft, role.permissions)
   const detailsDirty =
     canEdit &&
     !!role &&
@@ -172,15 +175,22 @@ export function RoleDetailPage({ id }: { id: string }) {
       )}
 
       <Card className="p-4">
-        <PermissionMatrix catalog={catalog} selected={selected} onChange={setDraft} disabled={!canEdit} />
+        {heldLocked && <p className="mb-3 text-sm text-muted-foreground">You can't edit a role you hold</p>}
+        <PermissionMatrix
+          catalog={catalog}
+          selected={selected}
+          onChange={setDraft}
+          disabled={!canEditMatrix}
+          grantable={user?.is_superadmin ? undefined : permissions}
+        />
       </Card>
 
       <div className="flex items-center justify-end gap-2">
         {matrixDirty && <span className="mr-auto text-sm text-muted-foreground">Unsaved changes</span>}
         <Button type="button" variant="ghost" disabled={savePermissions.isPending} onClick={onLeave}>
-          {canEdit ? 'Cancel' : 'Back'}
+          {canEditMatrix ? 'Cancel' : 'Back'}
         </Button>
-        {canEdit && (
+        {canEditMatrix && (
           <Button
             type="button"
             disabled={!matrixDirty || savePermissions.isPending}

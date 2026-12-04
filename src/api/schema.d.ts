@@ -1564,6 +1564,8 @@ export interface components {
         RoleOut: {
             /** Description */
             description: string | null;
+            /** Held By Me */
+            held_by_me: boolean;
             /**
              * Id
              * Format: uuid

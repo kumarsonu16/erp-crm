@@ -6,7 +6,15 @@ import { PermissionMatrix } from './PermissionMatrix'
 
 let latest = new Set<string>()
 
-function Harness({ initial = [] as string[], disabled = false }) {
+function Harness({
+  initial = [] as string[],
+  disabled = false,
+  grantable,
+}: {
+  initial?: string[]
+  disabled?: boolean
+  grantable?: Set<string>
+}) {
   const [selected, setSelected] = useState(new Set(initial))
   return (
     <PermissionMatrix
@@ -17,6 +25,7 @@ function Harness({ initial = [] as string[], disabled = false }) {
         setSelected(next)
       }}
       disabled={disabled}
+      grantable={grantable}
     />
   )
 }
@@ -92,5 +101,39 @@ describe('PermissionMatrix', () => {
   it('disabled_matrix_has_no_enabled_checkboxes', () => {
     render(<Harness initial={['vendors.view']} disabled />)
     for (const cb of screen.getAllByRole('checkbox')) expect(cb).toBeDisabled()
+  })
+
+  it('cells_for_codes_not_held_are_disabled_but_show_saved_state', () => {
+    render(<Harness initial={['vendors.delete']} grantable={new Set(['vendors.view', 'vendors.edit'])} />)
+    expect(box('Vendors: View')).toBeEnabled()
+    expect(box('Vendors: Edit')).toBeEnabled()
+    expect(box('Vendors: Delete')).toBeDisabled()
+    expect(box('Vendors: Delete')).toBeChecked()
+    expect(box('Vendors: Create')).toBeDisabled()
+    expect(box('Vendors: Create')).not.toBeChecked()
+    // Nothing grantable in Purchases: its row toggle is disabled too.
+    expect(box('Purchases: All')).toBeDisabled()
+  })
+
+  it('row_and_column_toggles_skip_disabled_cells', async () => {
+    const grantable = new Set(['vendors.view', 'vendors.edit', 'purchases.view'])
+    render(<Harness initial={['vendors.delete']} grantable={grantable} />)
+    const user = userEvent.setup()
+    await user.click(box('Vendors: All'))
+    expect([...latest].sort()).toEqual(['vendors.delete', 'vendors.edit', 'vendors.view'])
+    // All grantable codes on: the next click clears only those, keeping the held-back saved one.
+    await user.click(box('Vendors: All'))
+    expect([...latest]).toEqual(['vendors.delete'])
+    await user.click(box('View: all In use sections'))
+    expect([...latest].sort()).toEqual(['purchases.view', 'vendors.delete', 'vendors.view'])
+    expect(box('Delete: all In use sections')).toBeDisabled()
+  })
+
+  it('coming_soon_shows_selected_count', async () => {
+    const { unmount } = render(<Harness initial={['vendors.view']} />)
+    expect(screen.getByRole('button', { name: /Coming soon/ })).not.toHaveTextContent('selected')
+    unmount()
+    render(<Harness initial={['sales.view', 'gst.edit', 'gst.view', 'vendors.view']} />)
+    expect(screen.getByRole('button', { name: /Coming soon/ })).toHaveTextContent('(3 selected)')
   })
 })

@@ -5,14 +5,16 @@ import userEvent from '@testing-library/user-event'
 import { toast } from 'sonner'
 import { vi } from 'vitest'
 import { AuthContext, type AuthState } from '@/auth/AuthProvider'
-import { authValue, json, mockFetch } from '@/test/utils'
+import { adminUser, authValue, json, mockFetch } from '@/test/utils'
 import { RoleDetailPage } from './detail'
-import { catalog, customRole, superAdmin, systemRole } from './fixtures'
+import { allCodes, catalog, customRole, superAdmin, systemRole } from './fixtures'
 
 type Role = typeof customRole
 interface Call { method: string; path: string; body: unknown }
 
-const ALL = ['roles.view', 'roles.create', 'roles.edit', 'roles.delete']
+const ROLE_PERMS = ['roles.view', 'roles.create', 'roles.edit', 'roles.delete']
+// The signed-in user holds every catalog code, so no matrix cell is held back.
+const ALL = [...ROLE_PERMS, ...allCodes]
 
 function serve(role: Role, opts: { put?: () => Response; patch?: () => Response; del?: () => Response } = {}) {
   const calls: Call[] = []
@@ -320,5 +322,37 @@ describe('RoleDetailPage', () => {
     expect(refreshUser).not.toHaveBeenCalled()
     await user.click(saveButton())
     await waitFor(() => expect(refreshUser).toHaveBeenCalledTimes(1))
+  })
+
+  it('held_role_matrix_read_only_for_non_superadmin', async () => {
+    const held = { ...customRole, held_by_me: true }
+    serve(held)
+    renderDetail(held, ALL)
+    await screen.findByRole('checkbox', { name: 'Vendors: View' })
+    expect(screen.getByText("You can't edit a role you hold")).toBeVisible()
+    for (const cb of screen.getAllByRole('checkbox')) expect(cb).toBeDisabled()
+    expect(box('Vendors: View')).toBeChecked()
+    expect(screen.queryByRole('button', { name: 'Save permissions' })).toBeNull()
+  })
+
+  it('held_role_editable_for_superadmin', async () => {
+    const held = { ...customRole, held_by_me: true }
+    serve(held)
+    renderDetail(held, ROLE_PERMS, { user: { ...adminUser, is_superadmin: true, permissions: ROLE_PERMS } })
+    await screen.findByRole('checkbox', { name: 'Vendors: View' })
+    expect(screen.queryByText("You can't edit a role you hold")).toBeNull()
+    // Superadmins can grant anything, even codes outside their listed permissions.
+    expect(box('Vendors: Delete')).toBeEnabled()
+    expect(saveButton()).toBeVisible()
+  })
+
+  it('cells_outside_own_permissions_disabled', async () => {
+    serve(customRole)
+    renderDetail(customRole, [...ROLE_PERMS, 'vendors.view', 'vendors.edit'])
+    await screen.findByRole('checkbox', { name: 'Vendors: View' })
+    expect(box('Vendors: Edit')).toBeEnabled()
+    expect(box('Vendors: View')).toBeEnabled()
+    expect(box('Vendors: Delete')).toBeDisabled()
+    expect(box('Purchases: View')).toBeDisabled()
   })
 })
