@@ -9,7 +9,7 @@ import { authValue, json, mockFetch } from '@/test/utils'
 import { ProductDetailPage } from './detail'
 
 const product = {
-  id: 'p1', name: 'Wireless keyboard', part_code: 'WK-1', hsn: '8471', unit: 'pcs', gst_rate: '18.00', status: 'active',
+  id: 'p1', name: 'Wireless keyboard', part_code: 'WK-1', hsn: { id: 'h1', code: '8471', current_rate: '18.00' }, unit: 'pcs', gst_rate: '18.00', status: 'active',
   on_hand: '7.000', avg_cost: '1510400.5', can_delete: true,
   movements: [
     { created_at: '2026-11-02T10:00:00Z', type: 'purchase_receipt', qty: '10.000', unit_cost: '100', vendor_name: 'Acme Traders', invoice_id: 'i1', invoice_number: 'PUR-0001' },
@@ -80,15 +80,14 @@ describe('ProductDetailPage', () => {
     expect(await screen.findByLabelText('Name')).toBeVisible()
     expect(screen.queryByLabelText(/on hand/i)).not.toBeInTheDocument()
     expect(screen.queryByRole('textbox', { name: /on hand|avg|cost/i })).not.toBeInTheDocument()
-    const hsn = screen.getByLabelText('HSN')
-    await user.clear(hsn)
-    await user.type(hsn, '8472')
+    expect(screen.getByText('8471')).toBeVisible()
+    expect(screen.queryByRole('textbox', { name: 'HSN' })).not.toBeInTheDocument()
     const gst = screen.getByLabelText('GST %')
     await user.clear(gst)
     await user.type(gst, '12')
     await user.click(screen.getByRole('button', { name: 'Save' }))
     await waitFor(() => expect(patches(calls)).toHaveLength(1))
-    expect(patches(calls)[0].body).toEqual({ hsn: '8472', gst_rate: '12' })
+    expect(patches(calls)[0].body).toEqual({ gst_rate: '12' })
   })
 
   it('clearing_part_code_sends_null', async () => {
@@ -200,7 +199,6 @@ describe('ProductDetailPage', () => {
     expect(await screen.findByText('Wireless keyboard')).toBeVisible()
     expect(screen.queryByRole('button', { name: 'Save' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Delete…' })).not.toBeInTheDocument()
-    expect(screen.getByLabelText('HSN')).toBeDisabled()
   })
 
   it('inactive_blocked_product_hides_delete', async () => {

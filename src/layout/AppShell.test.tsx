@@ -47,4 +47,18 @@ describe('AppShell', () => {
     expect(screen.getByRole('link', { name: /vendors/i })).toBeVisible()
     expect(screen.queryByRole('link', { name: /inventory/i })).not.toBeInTheDocument()
   })
+
+  it('masters_nav_by_permission', async () => {
+    renderInRouter(<AppShell />, authValue(['brands.view', 'hsn.view']))
+    expect(await screen.findByText('Masters')).toBeVisible()
+    expect(screen.getByRole('link', { name: 'Brands' })).toHaveAttribute('href', '/masters/brands')
+    expect(screen.getByRole('link', { name: 'HSN / SAC' })).toHaveAttribute('href', '/masters/hsn')
+    expect(screen.queryByRole('link', { name: 'Categories' })).not.toBeInTheDocument()
+  })
+
+  it('masters_group_hidden_without_permission', async () => {
+    renderInRouter(<AppShell />, authValue(['vendors.view']))
+    await screen.findByRole('link', { name: 'Vendors' })
+    expect(screen.queryByText('Masters')).not.toBeInTheDocument()
+  })
 })

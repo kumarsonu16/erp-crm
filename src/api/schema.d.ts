@@ -106,6 +106,85 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/crm/brands": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Brands
+         * @description Brands by name; `total` counts every match.
+         */
+        get: operations["get_brands_api_crm_brands_get"];
+        put?: never;
+        /** Post Brand */
+        post: operations["post_brand_api_crm_brands_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/crm/brands/{brand_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Brand */
+        get: operations["get_brand_api_crm_brands__brand_id__get"];
+        put?: never;
+        post?: never;
+        /** Delete Brand */
+        delete: operations["delete_brand_api_crm_brands__brand_id__delete"];
+        options?: never;
+        head?: never;
+        /** Patch Brand */
+        patch: operations["patch_brand_api_crm_brands__brand_id__patch"];
+        trace?: never;
+    };
+    "/api/crm/categories": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Categories
+         * @description The two-level category tree, each node with its `product_count`.
+         */
+        get: operations["get_categories_api_crm_categories_get"];
+        put?: never;
+        /** Post Category */
+        post: operations["post_category_api_crm_categories_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/crm/categories/{category_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete Category */
+        delete: operations["delete_category_api_crm_categories__category_id__delete"];
+        options?: never;
+        head?: never;
+        /** Patch Category */
+        patch: operations["patch_category_api_crm_categories__category_id__patch"];
+        trace?: never;
+    };
     "/api/crm/customers": {
         parameters: {
             query?: never;
@@ -215,6 +294,81 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/api/crm/hsn": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Codes
+         * @description Codes by number; `q` matches a code prefix or the description.
+         */
+        get: operations["get_codes_api_crm_hsn_get"];
+        put?: never;
+        /** Post Code */
+        post: operations["post_code_api_crm_hsn_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/crm/hsn/{hsn_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Code */
+        get: operations["get_code_api_crm_hsn__hsn_id__get"];
+        put?: never;
+        post?: never;
+        /** Delete Code */
+        delete: operations["delete_code_api_crm_hsn__hsn_id__delete"];
+        options?: never;
+        head?: never;
+        /** Patch Code */
+        patch: operations["patch_code_api_crm_hsn__hsn_id__patch"];
+        trace?: never;
+    };
+    "/api/crm/hsn/{hsn_id}/rates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Post Rate */
+        post: operations["post_rate_api_crm_hsn__hsn_id__rates_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/crm/hsn/{hsn_id}/rates/{rate_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete Rate */
+        delete: operations["delete_rate_api_crm_hsn__hsn_id__rates__rate_id__delete"];
+        options?: never;
+        head?: never;
+        /** Patch Rate */
+        patch: operations["patch_rate_api_crm_hsn__hsn_id__rates__rate_id__patch"];
         trace?: never;
     };
     "/api/crm/journals/{entry_id}": {
@@ -715,6 +869,52 @@ export interface components {
             /** File */
             file: string;
         };
+        /** BrandCreate */
+        BrandCreate: {
+            /** Name */
+            name: string;
+        };
+        /** BrandOut */
+        BrandOut: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /**
+             * Product Count
+             * @default 0
+             */
+            product_count: number;
+            /** Status */
+            status: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /** BrandPage */
+        BrandPage: {
+            /** Items */
+            items: components["schemas"]["BrandOut"][];
+            /** Total */
+            total: number;
+        };
+        /** BrandUpdate */
+        BrandUpdate: {
+            /** Name */
+            name?: string | null;
+            /** Status */
+            status?: string | null;
+        };
         /** CancelRequest */
         CancelRequest: {
             /** Reason */
@@ -737,6 +937,65 @@ export interface components {
             label: string;
             /** Module */
             module: string;
+        };
+        /** CategoryCreate */
+        CategoryCreate: {
+            /** Name */
+            name: string;
+            /** Parent Id */
+            parent_id?: string | null;
+        };
+        /** CategoryNode */
+        CategoryNode: {
+            /**
+             * Children
+             * @default []
+             */
+            children: components["schemas"]["CategoryNode"][];
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /** Product Count */
+            product_count: number;
+            /** Status */
+            status: string;
+        };
+        /** CategoryOut */
+        CategoryOut: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /** Parent Id */
+            parent_id: string | null;
+            /** Status */
+            status: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /** CategoryUpdate */
+        CategoryUpdate: {
+            /** Name */
+            name?: string | null;
+            /** Parent Id */
+            parent_id?: string | null;
+            /** Status */
+            status?: string | null;
         };
         /** CorrectOut */
         CorrectOut: {
@@ -1140,6 +1399,164 @@ export interface components {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
         };
+        /** HsnCreate */
+        HsnCreate: {
+            /** Code */
+            code: string;
+            /** Description */
+            description?: string | null;
+            /** Effective From */
+            effective_from?: string | null;
+            /** Gst Rate */
+            gst_rate?: number | string | null;
+            /** Kind */
+            kind?: string | null;
+        };
+        /** HsnDetail */
+        HsnDetail: {
+            /** Code */
+            code: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Current Rate */
+            current_rate?: string | null;
+            /** Description */
+            description: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Kind */
+            kind: string;
+            /** Needs Review */
+            needs_review: boolean;
+            /**
+             * Rates
+             * @default []
+             */
+            rates: components["schemas"]["HsnRateOut"][];
+            /** Source */
+            source: string;
+            /** Status */
+            status: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /** HsnOut */
+        HsnOut: {
+            /** Code */
+            code: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Current Rate */
+            current_rate?: string | null;
+            /** Description */
+            description: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Kind */
+            kind: string;
+            /** Needs Review */
+            needs_review: boolean;
+            /** Source */
+            source: string;
+            /** Status */
+            status: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /** HsnPage */
+        HsnPage: {
+            /** Items */
+            items: components["schemas"]["HsnOut"][];
+            /** Total */
+            total: number;
+        };
+        /** HsnRateCreate */
+        HsnRateCreate: {
+            /**
+             * Effective From
+             * Format: date
+             */
+            effective_from: string;
+            /** Effective To */
+            effective_to?: string | null;
+            /** Gst Rate */
+            gst_rate: number | string;
+        };
+        /** HsnRateOut */
+        HsnRateOut: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Effective From
+             * Format: date
+             */
+            effective_from: string;
+            /** Effective To */
+            effective_to: string | null;
+            /** Gst Rate */
+            gst_rate: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+        };
+        /** HsnRateUpdate */
+        HsnRateUpdate: {
+            /** Effective From */
+            effective_from?: string | null;
+            /** Effective To */
+            effective_to?: string | null;
+            /** Gst Rate */
+            gst_rate?: number | string | null;
+        };
+        /** HsnRef */
+        HsnRef: {
+            /** Code */
+            code: string;
+            /** Current Rate */
+            current_rate: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+        };
+        /**
+         * HsnUpdate
+         * @description The code itself is immutable: `code` is rejected as an extra field.
+         */
+        HsnUpdate: {
+            /** Description */
+            description?: string | null;
+            /** Kind */
+            kind?: string | null;
+            /** Needs Review */
+            needs_review?: boolean | null;
+            /** Status */
+            status?: string | null;
+        };
         /** InvoiceData */
         "InvoiceData-Input": {
             /** Ack Date */
@@ -1389,6 +1806,10 @@ export interface components {
         };
         /** LineSuggestion */
         LineSuggestion: {
+            /** Hsn Code Id */
+            hsn_code_id?: string | null;
+            /** Hsn In Master */
+            hsn_in_master?: boolean | null;
             /**
              * Inactive
              * @default false
@@ -1445,12 +1866,13 @@ export interface components {
         ProductDetail: {
             /** Avg Cost */
             avg_cost: string;
+            brand: components["schemas"]["Ref"] | null;
             /** Can Delete */
             can_delete: boolean;
+            category: components["schemas"]["Ref"] | null;
             /** Gst Rate */
             gst_rate: string;
-            /** Hsn */
-            hsn: string | null;
+            hsn: components["schemas"]["HsnRef"] | null;
             /**
              * Id
              * Format: uuid
@@ -1466,6 +1888,7 @@ export interface components {
             part_code: string | null;
             /** Status */
             status: string;
+            subcategory: components["schemas"]["Ref"] | null;
             /** Unit */
             unit: string;
         };
@@ -1491,16 +1914,22 @@ export interface components {
         };
         /** ProductUpdate */
         ProductUpdate: {
+            /** Brand Id */
+            brand_id?: string | null;
+            /** Category Id */
+            category_id?: string | null;
             /** Gst Rate */
             gst_rate?: number | string | null;
-            /** Hsn */
-            hsn?: string | null;
+            /** Hsn Code Id */
+            hsn_code_id?: string | null;
             /** Name */
             name?: string | null;
             /** Part Code */
             part_code?: string | null;
             /** Status */
             status?: ("active" | "inactive") | null;
+            /** Subcategory Id */
+            subcategory_id?: string | null;
             /** Unit */
             unit?: string | null;
         };
@@ -1548,6 +1977,16 @@ export interface components {
          * @enum {string}
          */
         Purpose: "invoice_upload" | "document" | "product_image" | "pdf_output";
+        /** Ref */
+        Ref: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+        };
         /** RoleCreate */
         RoleCreate: {
             /**
@@ -1606,6 +2045,10 @@ export interface components {
         StockRow: {
             /** Avg Cost */
             avg_cost: string;
+            /** Brand Name */
+            brand_name: string | null;
+            /** Category Name */
+            category_name: string | null;
             /** Last Vendor Name */
             last_vendor_name: string | null;
             /** Name */
@@ -2037,6 +2480,349 @@ export interface operations {
             };
         };
     };
+    get_brands_api_crm_brands_get: {
+        parameters: {
+            query?: {
+                q?: string | null;
+                status?: "active" | "inactive" | "all";
+                limit?: number;
+                offset?: number;
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BrandPage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    post_brand_api_crm_brands_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BrandCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BrandOut"];
+                };
+            };
+            /** @description A brand with this name already exists */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid input; field errors carry loc ['body', field] */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_brand_api_crm_brands__brand_id__get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                brand_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BrandOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_brand_api_crm_brands__brand_id__delete: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                brand_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: string;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    patch_brand_api_crm_brands__brand_id__patch: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                brand_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BrandUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BrandOut"];
+                };
+            };
+            /** @description A brand with this name already exists */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid input; field errors carry loc ['body', field] */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_categories_api_crm_categories_get: {
+        parameters: {
+            query?: {
+                status?: "active" | "inactive" | "all";
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CategoryNode"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    post_category_api_crm_categories_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CategoryCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CategoryOut"];
+                };
+            };
+            /** @description Duplicate name under the same parent */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid input; field errors carry loc ['body', field] */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    delete_category_api_crm_categories__category_id__delete: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                category_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: string;
+                    };
+                };
+            };
+            /** @description Delete or move its subcategories first */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    patch_category_api_crm_categories__category_id__patch: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                category_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CategoryUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CategoryOut"];
+                };
+            };
+            /** @description Duplicate name under the same parent */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid input; field errors carry loc ['body', field] */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     get_customers_api_crm_customers_get: {
         parameters: {
             query?: {
@@ -2364,6 +3150,316 @@ export interface operations {
                 };
             };
             /** @description Not a valid GSTIN */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_codes_api_crm_hsn_get: {
+        parameters: {
+            query?: {
+                q?: string | null;
+                kind?: ("hsn" | "sac") | null;
+                status?: "active" | "inactive" | "all";
+                needs_review?: boolean | null;
+                limit?: number;
+                offset?: number;
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HsnPage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    post_code_api_crm_hsn_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HsnCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HsnDetail"];
+                };
+            };
+            /** @description This HSN/SAC code already exists */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid input; field errors carry loc ['body', field] */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_code_api_crm_hsn__hsn_id__get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                hsn_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HsnDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_code_api_crm_hsn__hsn_id__delete: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                hsn_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: string;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    patch_code_api_crm_hsn__hsn_id__patch: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                hsn_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HsnUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HsnDetail"];
+                };
+            };
+            /** @description This HSN/SAC code already exists */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid input; field errors carry loc ['body', field] */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    post_rate_api_crm_hsn__hsn_id__rates_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                hsn_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HsnRateCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HsnRateOut"];
+                };
+            };
+            /** @description HSN code or rate not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid rate, or the period overlaps an existing rate */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    delete_rate_api_crm_hsn__hsn_id__rates__rate_id__delete: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                hsn_id: string;
+                rate_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description HSN code or rate not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid rate, or the period overlaps an existing rate */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    patch_rate_api_crm_hsn__hsn_id__rates__rate_id__patch: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                hsn_id: string;
+                rate_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HsnRateUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HsnRateOut"];
+                };
+            };
+            /** @description HSN code or rate not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid rate, or the period overlaps an existing rate */
             422: {
                 headers: {
                     [name: string]: unknown;

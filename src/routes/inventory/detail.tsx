@@ -25,7 +25,6 @@ type Update = components['schemas']['ProductUpdate']
 const schema = z.object({
   name: z.string().trim().min(1, 'Name is required').max(300, 'Name is too long (max 300)'),
   part_code: z.string().max(100, 'Part code is too long (max 100)'),
-  hsn: z.string().max(20, 'HSN is too long (max 20)'),
   unit: z.string().trim().min(1, 'Unit is required').max(20, 'Unit is too long (max 20)'),
   gst_rate: z.string().refine((v) => {
     const t = v.trim()
@@ -37,15 +36,14 @@ const schema = z.object({
 })
 type Values = z.infer<typeof schema>
 
-const TEXT_FIELDS = ['name', 'part_code', 'hsn', 'unit', 'gst_rate'] as const
+const TEXT_FIELDS = ['name', 'part_code', 'unit', 'gst_rate'] as const
 type TextField = (typeof TEXT_FIELDS)[number]
-const LABELS: Record<TextField, string> = { name: 'Name', part_code: 'Part code', hsn: 'HSN', unit: 'Unit', gst_rate: 'GST %' }
-const OPTIONAL: TextField[] = ['part_code', 'hsn']
+const LABELS: Record<TextField, string> = { name: 'Name', part_code: 'Part code', unit: 'Unit', gst_rate: 'GST %' }
+const OPTIONAL: TextField[] = ['part_code']
 
 const toValues = (p: Detail): Values => ({
   name: p.name,
   part_code: p.part_code ?? '',
-  hsn: p.hsn ?? '',
   unit: p.unit,
   gst_rate: p.gst_rate,
   status: p.status === 'inactive' ? 'inactive' : 'active',
@@ -156,6 +154,10 @@ export function ProductDetailPage({ id }: { id: string }) {
                 </div>
               )
             })}
+            <div className="flex flex-col gap-1">
+              <span className="text-sm font-medium">HSN</span>
+              <span className="flex h-8 items-center text-sm">{product.hsn?.code ?? '—'}</span>
+            </div>
             <div className="flex flex-col gap-1">
               <Label htmlFor="p-status">Status</Label>
               <select id="p-status" className="h-8 rounded-md border border-input bg-card px-2 text-sm" {...register('status')}>

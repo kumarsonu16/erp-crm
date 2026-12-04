@@ -1,6 +1,9 @@
 import { Link, Outlet } from '@tanstack/react-router'
 import {
   Boxes,
+  ListTree,
+  Percent,
+  Tags,
   ChevronsLeft,
   ChevronsRight,
   Contact,
@@ -26,7 +29,14 @@ import {
 import { can } from '@/lib/can'
 import { cn } from '@/lib/utils'
 
-const NAV: { to: '/' | '/users' | '/roles' | '/purchases' | '/vendors' | '/inventory' | '/customers'; label: string; icon: LucideIcon; perm?: string }[] = [
+type NavItem = {
+  to: '/' | '/users' | '/roles' | '/purchases' | '/vendors' | '/inventory' | '/customers' | '/masters/brands' | '/masters/categories' | '/masters/hsn'
+  label: string
+  icon: LucideIcon
+  perm?: string
+}
+
+const NAV: NavItem[] = [
   { to: '/', label: 'Dashboard', icon: LayoutDashboard },
   { to: '/customers', label: 'Customers', icon: Contact, perm: 'customers.view' },
   { to: '/purchases', label: 'Purchases', icon: Receipt, perm: 'purchases.view' },
@@ -35,6 +45,14 @@ const NAV: { to: '/' | '/users' | '/roles' | '/purchases' | '/vendors' | '/inven
   { to: '/users', label: 'Users', icon: Users, perm: 'users.view' },
   { to: '/roles', label: 'Roles', icon: ShieldCheck, perm: 'roles.view' },
 ]
+
+const MASTERS: NavItem[] = [
+  { to: '/masters/brands', label: 'Brands', icon: Tags, perm: 'brands.view' },
+  { to: '/masters/categories', label: 'Categories', icon: ListTree, perm: 'categories.view' },
+  { to: '/masters/hsn', label: 'HSN / SAC', icon: Percent, perm: 'hsn.view' },
+]
+
+const ADMIN: NavItem['to'][] = ['/users', '/roles']
 
 const KEY = 'crm.sidebar.collapsed'
 function readCollapsed() {
@@ -60,6 +78,26 @@ export function AppShell() {
     })
   }
 
+  const permitted = (n: NavItem) => !n.perm || can(permissions, n.perm)
+  const mastersShown = MASTERS.filter(permitted)
+  const renderLink = ({ to, label, icon: Icon }: NavItem) => (
+    <Link
+      key={to}
+      to={to}
+      aria-label={label}
+      title={collapsed ? label : undefined}
+      activeOptions={{ exact: to === '/' }}
+      className={cn(
+        'flex h-8 items-center gap-2.5 rounded px-2.5 text-sm hover:bg-sidebar-active hover:text-white',
+        collapsed && 'justify-center px-0',
+      )}
+      activeProps={{ className: 'bg-sidebar-active text-white' }}
+    >
+      <Icon className="h-4 w-4 shrink-0" aria-hidden />
+      {!collapsed && <span>{label}</span>}
+    </Link>
+  )
+
   return (
     <div className="flex min-h-screen">
       <aside
@@ -72,23 +110,14 @@ export function AppShell() {
           {collapsed ? 'E' : 'ERP CRM'}
         </div>
         <nav aria-label="Main" className="flex flex-1 flex-col gap-0.5 px-2 py-2">
-          {NAV.filter((n) => !n.perm || can(permissions, n.perm)).map(({ to, label, icon: Icon }) => (
-            <Link
-              key={to}
-              to={to}
-              aria-label={label}
-              title={collapsed ? label : undefined}
-              activeOptions={{ exact: to === '/' }}
-              className={cn(
-                'flex h-8 items-center gap-2.5 rounded px-2.5 text-sm hover:bg-sidebar-active hover:text-white',
-                collapsed && 'justify-center px-0',
-              )}
-              activeProps={{ className: 'bg-sidebar-active text-white' }}
-            >
-              <Icon className="h-4 w-4 shrink-0" aria-hidden />
-              {!collapsed && <span>{label}</span>}
-            </Link>
-          ))}
+          {NAV.filter(permitted).filter((n) => !ADMIN.includes(n.to)).map(renderLink)}
+          {mastersShown.length > 0 && (
+            <div className={cn('mt-2 px-2.5 pb-0.5 text-xs font-medium uppercase tracking-wide text-sidebar-foreground/60', collapsed && 'sr-only')}>
+              Masters
+            </div>
+          )}
+          {mastersShown.map(renderLink)}
+          {NAV.filter(permitted).filter((n) => ADMIN.includes(n.to)).map(renderLink)}
         </nav>
         <button
           onClick={toggle}

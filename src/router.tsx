@@ -9,6 +9,11 @@ import { validateCustomersSearch } from '@/routes/customers/search'
 import { DashboardPage } from '@/routes/dashboard'
 import { ProductDetailPage } from '@/routes/inventory/detail'
 import { InventoryPage } from '@/routes/inventory/index'
+import { BrandsPage } from '@/routes/masters/brands'
+import { CategoriesPage } from '@/routes/masters/categories'
+import { HsnPage } from '@/routes/masters/hsn'
+import { HsnDetailPage } from '@/routes/masters/hsnDetail'
+import { validateHsnSearch } from '@/routes/masters/search'
 import { PurchasesPage } from '@/routes/purchases/index'
 import { ReviewInvoice } from '@/routes/purchases/review'
 import { validatePurchasesSearch } from '@/routes/purchases/search'
@@ -86,6 +91,22 @@ const productDetail = createRoute({
     return <ProductDetailPage key={id} id={id} />
   },
 })
+const brands = createRoute({ getParentRoute: () => shell, path: '/masters/brands', component: BrandsPage })
+const categories = createRoute({ getParentRoute: () => shell, path: '/masters/categories', component: CategoriesPage })
+const hsn = createRoute({
+  getParentRoute: () => shell,
+  path: '/masters/hsn',
+  component: HsnPage,
+  validateSearch: validateHsnSearch,
+})
+const hsnDetail = createRoute({
+  getParentRoute: () => shell,
+  path: '/masters/hsn/$id',
+  component: function HsnDetailRoute() {
+    const { id } = hsnDetail.useParams()
+    return <HsnDetailPage key={id} id={id} />
+  },
+})
 const stockRedirect = createRoute({
   getParentRoute: () => root,
   path: '/stock',
@@ -110,7 +131,7 @@ const fallback = createRoute({
   },
 })
 
-const routeTree = root.addChildren([login, shell.addChildren([index, users, roles, roleDetail, customers, customerNew, customerDetail, purchases, vendors, vendorDetail, inventory, productDetail, purchaseUpload, purchaseReview]), stockRedirect, fallback])
+const routeTree = root.addChildren([login, shell.addChildren([index, users, roles, roleDetail, customers, customerNew, customerDetail, purchases, vendors, vendorDetail, inventory, productDetail, purchaseUpload, purchaseReview, brands, categories, hsn, hsnDetail]), stockRedirect, fallback])
 export const router = createRouter({ routeTree })
 
 declare module '@tanstack/react-router' {
