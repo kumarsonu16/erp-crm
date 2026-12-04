@@ -1,6 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { useNavigate } from '@tanstack/react-router'
+import { Link, useNavigate } from '@tanstack/react-router'
 import { ExternalLink, FilePen, Paperclip, Plus, RotateCw, Trash2 } from 'lucide-react'
 import { createContext, use, useMemo, useRef, useState, type ReactNode } from 'react'
 import { get, useFieldArray, useForm, useWatch, type UseFormReturn } from 'react-hook-form'
@@ -471,6 +471,16 @@ function IssueSummary({ draft, lineCount }: { draft: DraftOut; lineCount: number
   )
 }
 
+/** A link to another invoice; plain text if its id is unknown. */
+function InvoiceLink({ id, label }: { id: string | null; label: string }) {
+  if (!id) return <>{label}</>
+  return (
+    <Link to="/purchases/$id" params={{ id }} className="font-medium underline underline-offset-2">
+      {label}
+    </Link>
+  )
+}
+
 class ApiFailure extends Error {}
 
 function failure(error: unknown, status: number, fallback: string) {
@@ -623,12 +633,17 @@ function InvoiceForm({
           <p role="status" className="rounded-md border border-destructive/30 bg-destructive/5 px-3 py-2 text-sm">
             Cancelled on {draft.cancelled_at ? formatDate(draft.cancelled_at) : '—'} by {draft.cancelled_by_name ?? '—'}
             {draft.cancel_reason ? `: ${draft.cancel_reason}` : ''}
-            {draft.corrected_by_number ? ` · Corrected by ${draft.corrected_by_number}` : ''}
+            {draft.corrected_by_number && (
+              <>
+                {' · Corrected by '}
+                <InvoiceLink id={draft.corrected_by_id} label={draft.corrected_by_number} />
+              </>
+            )}
           </p>
         )}
         {draft.status === 'draft' && draft.corrects_number && (
           <p role="status" className="rounded-md border border-input bg-muted/40 px-3 py-2 text-sm">
-            Correcting {draft.corrects_number}
+            Correcting <InvoiceLink id={draft.corrects_id} label={draft.corrects_number} />
           </p>
         )}
         {draft.extraction_error && draft.status === 'draft' && (

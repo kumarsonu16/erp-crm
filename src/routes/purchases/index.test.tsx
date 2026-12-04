@@ -481,6 +481,30 @@ describe('PurchasesPage', () => {
       await waitFor(() => expect(router.state.location.pathname).toBe('/purchases/d9'))
     })
 
+    it('cancel_and_correct_double_click_sends_one_post', async () => {
+      let release: () => void = () => {}
+      const gate = new Promise<void>((r) => (release = r))
+      const posts: string[] = []
+      mockFetch(async (req) => {
+        if (req.method === 'GET') return json(page(rows))
+        posts.push(new URL(req.url).pathname)
+        await gate
+        return json(ok)
+      })
+      const router = renderAt(() => <PurchasesPage />, authValue(BOTH))
+      await screen.findByText('PI/26-27/00001')
+      const user = userEvent.setup()
+      const rowBtn = () => within(rowOf('PI/26-27/00001')).getByRole('button', { name: 'Cancel & correct PI/26-27/00001' })
+      await user.click(rowBtn())
+      await user.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Cancel & correct' }))
+      await waitFor(() => expect(rowBtn()).toBeDisabled())
+      await user.click(rowBtn())
+      expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+      release()
+      await waitFor(() => expect(router.state.location.pathname).toBe('/purchases/d9'))
+      expect(posts).toEqual(['/api/crm/purchase-invoices/p1/cancel-and-correct'])
+    })
+
     it('cancel_and_correct_hidden_without_both_permissions', async () => {
       renderAt(() => <PurchasesPage />, authValue(['purchases.view', 'purchases.delete']))
       await screen.findByText('PI/26-27/00001')

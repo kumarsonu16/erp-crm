@@ -608,8 +608,12 @@ export interface components {
             cancelled_at: string | null;
             /** Cancelled By Name */
             cancelled_by_name: string | null;
+            /** Corrected By Id */
+            corrected_by_id: string | null;
             /** Corrected By Number */
             corrected_by_number: string | null;
+            /** Corrects Id */
+            corrects_id: string | null;
             /** Corrects Number */
             corrects_number: string | null;
             data: components["schemas"]["InvoiceData-Output"];

@@ -69,6 +69,8 @@ function draft(over: Partial<DraftOut> = {}): DraftOut {
     file_url: null,
     corrects_number: null,
     corrected_by_number: null,
+    corrects_id: null,
+    corrected_by_id: null,
     ...over,
   }
 }
@@ -794,21 +796,52 @@ describe('ReviewInvoice', () => {
     })
 
     it('cancelled_banner_shows_corrected_by_link', async () => {
-      serve(draft({ status: 'cancelled', number: 'PI/26-27/00001', cancelled_by_name: 'Asha', corrected_by_number: 'PI/26-27/00002' }))
+      serve(draft({ status: 'cancelled', number: 'PI/26-27/00001', cancelled_by_name: 'Asha', corrected_by_number: 'PI/26-27/00002', corrected_by_id: 'd2' }))
       renderReview(BOTH)
       expect(await screen.findByRole('status')).toHaveTextContent('by Asha · Corrected by PI/26-27/00002')
+      expect(screen.getByRole('link', { name: 'PI/26-27/00002' })).toHaveAttribute('href', '/purchases/d2')
     })
 
     it('cancelled_banner_shows_corrected_by_draft', async () => {
-      serve(draft({ status: 'cancelled', number: 'PI/26-27/00001', corrected_by_number: 'Draft' }))
+      serve(draft({ status: 'cancelled', number: 'PI/26-27/00001', corrected_by_number: 'Draft', corrected_by_id: 'd3' }))
       renderReview(BOTH)
       expect(await screen.findByRole('status')).toHaveTextContent(' · Corrected by Draft')
+      expect(screen.getByRole('link', { name: 'Draft' })).toHaveAttribute('href', '/purchases/d3')
     })
 
     it('draft_shows_correcting_banner', async () => {
-      serve(draft({ corrects_number: 'PI/26-27/00001' }))
+      serve(draft({ corrects_number: 'PI/26-27/00001', corrects_id: 'o1' }))
       renderReview(BOTH)
-      expect(await screen.findByText('Correcting PI/26-27/00001')).toBeVisible()
+      expect(await screen.findByText(/^Correcting/)).toHaveTextContent('Correcting PI/26-27/00001')
+      expect(screen.getByRole('link', { name: 'PI/26-27/00001' })).toHaveAttribute('href', '/purchases/o1')
+    })
+
+    it('cancel_and_correct_double_click_sends_one_post', async () => {
+      let release: () => void = () => {}
+      const gate = new Promise<void>((r) => (release = r))
+      const posts: string[] = []
+      const newDraft = draft({ id: 'd2' })
+      mockFetch(async (req) => {
+        const url = new URL(req.url)
+        if (url.pathname.endsWith('/cancel-and-correct')) {
+          posts.push(url.pathname)
+          await gate
+          return json({ cancelled: confirmed(), draft: newDraft })
+        }
+        if (url.pathname.endsWith('/file')) return new Response('x', { headers: { 'content-type': 'image/png' } })
+        return json(confirmed())
+      })
+      const { router } = renderReview(BOTH)
+      const user = userEvent.setup()
+      const btn = await screen.findByRole('button', { name: 'Cancel & correct' })
+      await user.click(btn)
+      await user.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Cancel & correct' }))
+      await waitFor(() => expect(screen.getByRole('button', { name: 'Cancel & correct' })).toBeDisabled())
+      await user.click(screen.getByRole('button', { name: 'Cancel & correct' }))
+      expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+      release()
+      await waitFor(() => expect(router.state.location.pathname).toBe('/purchases/d2'))
+      expect(posts).toHaveLength(1)
     })
 
     it('cancel_and_correct_409_shows_message', async () => {
