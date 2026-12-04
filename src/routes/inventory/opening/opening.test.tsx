@@ -9,9 +9,10 @@ import { NewOpeningStockPage } from './editor'
 import { OpeningStockListPage } from './index'
 import { validateOpeningSearch } from './search'
 
-const stockRows = [
-  { product_id: 'p1', name: 'SSD 1TB', status: 'active', tracking_type: 'serialized', on_hand: '5', avg_cost: '100', serials_pending: 0, part_code: null, brand_name: null, category_name: null, last_vendor_name: null },
-  { product_id: 'p2', name: 'HDMI cable', status: 'active', tracking_type: 'quantity', on_hand: '0', avg_cost: '0', serials_pending: 0, part_code: null, brand_name: null, category_name: null, last_vendor_name: null },
+// Served by GET /api/crm/products?q= (not /stock); includes products with no stock.
+const productHits = [
+  { id: 'p1', name: 'SSD 1TB', part_code: null, tracking_type: 'serialized', status: 'active' },
+  { id: 'p2', name: 'HDMI cable', part_code: 'HD-1', tracking_type: 'quantity', status: 'active' },
 ]
 const vendors = [{ id: 'v1', name: 'Acme Traders', status: 'active' }]
 
@@ -34,7 +35,10 @@ function serve(handlers: Record<string, (c: Calls) => Response> = {}) {
     calls.push(c)
     const h = handlers[`${req.method} ${url.pathname}`]
     if (h) return h(c)
-    if (url.pathname === '/api/crm/stock') return json(stockRows)
+    if (url.pathname === '/api/crm/products' && req.method === 'GET') {
+      const q = url.searchParams.get('q')?.toLowerCase()
+      return json(productHits.filter((p) => !q || p.name.toLowerCase().includes(q)))
+    }
     if (url.pathname === '/api/crm/vendors') return json(vendors)
     return json({ detail: 'unexpected' }, 404)
   })
@@ -96,7 +100,6 @@ describe('opening stock', () => {
     const user = userEvent.setup()
     const router = renderAt(['inventory.view', 'inventory.create'], '/inventory/opening-stock/new')
     await user.click(await screen.findByRole('button', { name: 'Add line' }))
-    await waitFor(() => expect(screen.getByLabelText('Product 1')).toBeEnabled())
     await screen.findByRole('option', { name: 'SSD 1TB' })
     await user.selectOptions(screen.getByLabelText('Product 1'), 'p1')
     await user.type(screen.getByLabelText('Qty 1'), '10')
@@ -122,9 +125,28 @@ describe('opening stock', () => {
     await user.type(within(dialog).getByLabelText('Name'), 'Mouse X')
     await user.click(within(dialog).getByRole('button', { name: 'Create product' }))
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
-    expect(calls.find((c) => c.path === '/api/crm/products')?.body).toMatchObject({ name: 'Mouse X' })
+    expect(calls.find((c) => c.path === '/api/crm/products' && c.method === 'POST')?.body).toMatchObject({ name: 'Mouse X' })
     expect(screen.getByLabelText('Product 1')).toHaveValue('p9')
     expect(screen.getByRole('option', { name: 'Mouse X' })).toBeInTheDocument()
+  })
+
+  it('product_search_finds_product_without_inventory_view', async () => {
+    const calls = serve()
+    const user = userEvent.setup()
+    renderAt(['inventory.create'], '/inventory/opening-stock/new')
+    await user.click(await screen.findByRole('button', { name: 'Add line' }))
+    await user.type(screen.getByLabelText('Search product 1'), 'hdmi')
+    await waitFor(() => expect(screen.queryByRole('option', { name: 'SSD 1TB' })).toBeNull())
+    await screen.findByRole('option', { name: 'HDMI cable' })
+    await user.selectOptions(screen.getByLabelText('Product 1'), 'p2')
+    expect(screen.getByLabelText('Product 1')).toHaveValue('p2')
+    expect(calls.some((c) => c.path === '/api/crm/products' && c.search.get('q') === 'hdmi')).toBe(true)
+    expect(calls.some((c) => c.path === '/api/crm/stock')).toBe(false)
+    // The pick stays selected when the search changes.
+    await user.clear(screen.getByLabelText('Search product 1'))
+    await user.type(screen.getByLabelText('Search product 1'), 'ssd')
+    await waitFor(() => expect(screen.getByRole('option', { name: 'SSD 1TB' })).toBeInTheDocument())
+    expect(screen.getByLabelText('Product 1')).toHaveValue('p2')
   })
 
   it('plus_new_product_hidden_without_permission', async () => {

@@ -4,7 +4,6 @@ import { Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import { type Entry, invalidateOpeningStock, openingEntryKey } from '@/api/openingStock'
-import { stockQueryOptions } from '@/api/stock'
 import { useAuth } from '@/auth/AuthProvider'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
 import { Button } from '@/components/ui/button'
@@ -16,6 +15,7 @@ import { can } from '@/lib/can'
 import { ActionError } from '@/lib/recordDetail'
 import { DECIMAL_RE, formatFixed, mulFixed, parseFixed, sumFixed } from '@/routes/purchases/money'
 import { NewProductDialog } from './NewProductDialog'
+import { ProductPicker } from './ProductPicker'
 
 interface LineState {
   key: number
@@ -51,7 +51,6 @@ export function OpeningStockEditor({ entry }: { entry?: Entry }) {
   const qc = useQueryClient()
   const canEdit = can(permissions, 'inventory.create')
   const canApprove = can(permissions, 'inventory.approve')
-  const canStock = can(permissions, 'inventory.view')
   const [date, setDate] = useState(entry?.entry_date ?? today())
   const [notes, setNotes] = useState(entry?.notes ?? '')
   const [lines, setLines] = useState<LineState[]>(() =>
@@ -64,7 +63,6 @@ export function OpeningStockEditor({ entry }: { entry?: Entry }) {
   const [error, setError] = useState<string | null>(null)
   const [asking, setAsking] = useState<'confirm' | 'delete' | null>(null)
 
-  const stock = useQuery({ ...stockQueryOptions(api), enabled: canStock })
   const vendors = useQuery({
     queryKey: ['vendors'],
     queryFn: async () => {
@@ -75,7 +73,6 @@ export function OpeningStockEditor({ entry }: { entry?: Entry }) {
   })
   const products = new Map<string, string>()
   for (const l of entry?.lines ?? []) products.set(l.product.id, l.product.name)
-  for (const r of stock.data ?? []) products.set(r.product_id, r.name)
   for (const p of extra) products.set(p.id, p.name)
   const vendorOpts = new Map<string, string>()
   for (const l of entry?.lines ?? []) if (l.vendor) vendorOpts.set(l.vendor.id, l.vendor.name)
@@ -205,10 +202,16 @@ export function OpeningStockEditor({ entry }: { entry?: Entry }) {
                   <tr key={l.key} className="border-t align-top">
                     <td className="px-2 py-1.5">{n}</td>
                     <td className="min-w-52 px-2 py-1.5">
-                      <select aria-label={`Product ${n}`} className={SELECT_CLASS} value={l.product_id} disabled={!canEdit} onChange={(e) => patch(l.key, { product_id: e.target.value })}>
-                        <option value="">Select product…</option>
-                        {[...products].map(([id, name]) => <option key={id} value={id}>{name}</option>)}
-                      </select>
+                      <ProductPicker
+                        n={n}
+                        value={l.product_id}
+                        known={products}
+                        disabled={!canEdit}
+                        onPick={(p) => {
+                          if (p) setExtra((e) => (e.some((x) => x.id === p.id) ? e : [...e, p]))
+                          patch(l.key, { product_id: p?.id ?? '' })
+                        }}
+                      />
                       {can(permissions, 'products.create') && (
                         <Button type="button" variant="ghost" size="sm" className="mt-1 h-6 px-1 text-xs" onClick={() => setNewProductFor(l.key)}>+ New product</Button>
                       )}

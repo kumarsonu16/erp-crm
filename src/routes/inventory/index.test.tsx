@@ -27,6 +27,14 @@ function renderAt(value: AuthState, qc = new QueryClient({ defaultOptions: { que
 }
 
 describe('InventoryPage', () => {
+  it('inventory_list_renders_zero_stock_row', async () => {
+    mockFetch(() => json([{ ...row, name: 'Shelf item', on_hand: '0', avg_cost: '0.0000' }]))
+    renderAt(authValue(['inventory.view']))
+    const cell = await screen.findByText('Shelf item')
+    expect(cell.closest('tr')).toHaveTextContent('0')
+    expect(cell.closest('tr')).toHaveTextContent('0.00')
+  })
+
   it('inventory_list_pending_badge_and_links', async () => {
     mockFetch(() => json([row, { ...row, product_id: 'y', name: 'SSD', tracking_type: 'serialized', serials_pending: 4 }]))
     renderAt(authValue(['inventory.view', 'products.create']))

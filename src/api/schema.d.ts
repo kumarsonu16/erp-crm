@@ -512,7 +512,8 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /** Search Products */
+        get: operations["search_products_api_crm_products_get"];
         put?: never;
         /** Post Product */
         post: operations["post_product_api_crm_products_post"];
@@ -2261,6 +2262,22 @@ export interface components {
             unit: string;
             /** Warranty Months */
             warranty_months: number | null;
+        };
+        /** ProductHit */
+        ProductHit: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /** Part Code */
+            part_code: string | null;
+            /** Status */
+            status: string;
+            /** Tracking Type */
+            tracking_type: string;
         };
         /** ProductMovementRow */
         ProductMovementRow: {
@@ -4411,6 +4428,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PermissionCatalog"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    search_products_api_crm_products_get: {
+        parameters: {
+            query?: {
+                q?: string | null;
+                status?: "active" | "inactive" | "all";
+                limit?: number;
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductHit"][];
                 };
             };
             /** @description Validation Error */
