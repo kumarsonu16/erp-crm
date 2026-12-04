@@ -28,6 +28,19 @@ describe('AppShell', () => {
     expect(screen.queryByRole('link', { name: /vendors/i })).not.toBeInTheDocument()
   })
 
+  it('customers_nav_by_permission', async () => {
+    renderInRouter(<AppShell />, authValue(['customers.view']))
+    const link = await screen.findByRole('link', { name: 'Customers' })
+    expect(link).toHaveAttribute('href', '/customers')
+    expect(link.querySelector('svg')).toBeInTheDocument()
+  })
+
+  it('customers_nav_hidden_without_permission', async () => {
+    renderInRouter(<AppShell />, authValue(['vendors.view']))
+    await screen.findByRole('link', { name: 'Vendors' })
+    expect(screen.queryByRole('link', { name: 'Customers' })).not.toBeInTheDocument()
+  })
+
   it('nav_shows_purchases_and_vendors_with_permission', async () => {
     renderInRouter(<AppShell />, authValue(['purchases.view', 'vendors.view']))
     expect(await screen.findByRole('link', { name: /purchases/i })).toBeVisible()

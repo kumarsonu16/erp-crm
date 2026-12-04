@@ -106,6 +106,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/crm/customers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Customers
+         * @description Customers, newest first; `total` counts every match.
+         */
+        get: operations["get_customers_api_crm_customers_get"];
+        put?: never;
+        /** Post Customer */
+        post: operations["post_customer_api_crm_customers_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/crm/customers/{customer_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Customer */
+        get: operations["get_customer_api_crm_customers__customer_id__get"];
+        put?: never;
+        post?: never;
+        /** Delete Customer */
+        delete: operations["delete_customer_api_crm_customers__customer_id__delete"];
+        options?: never;
+        head?: never;
+        /** Patch Customer */
+        patch: operations["patch_customer_api_crm_customers__customer_id__patch"];
+        trace?: never;
+    };
     "/api/crm/files": {
         parameters: {
             query?: never;
@@ -157,6 +197,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/crm/gstin/{gstin}/lookup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Lookup Gstin
+         * @description Details derivable from a GSTIN, plus the customer already holding it.
+         */
+        get: operations["lookup_gstin_api_crm_gstin__gstin__lookup_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/crm/journals/{entry_id}": {
         parameters: {
             query?: never;
@@ -166,6 +226,26 @@ export interface paths {
         };
         /** Get Journal */
         get: operations["get_journal_api_crm_journals__entry_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/crm/meta/states": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List States
+         * @description Indian GST state codes (plus 97 Other Territory), in code order.
+         */
+        get: operations["list_states_api_crm_meta_states_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -527,6 +607,19 @@ export interface components {
             /** Type */
             type: string;
         };
+        /** Address */
+        Address: {
+            /** City */
+            city?: string | null;
+            /** Line1 */
+            line1?: string | null;
+            /** Line2 */
+            line2?: string | null;
+            /** Pincode */
+            pincode?: string | null;
+            /** State Code */
+            state_code?: string | null;
+        };
         /** AuditLogList */
         AuditLogList: {
             /** Items */
@@ -600,6 +693,173 @@ export interface components {
             /** Reason */
             reason?: string | null;
         };
+        /** CustomerCreate */
+        CustomerCreate: {
+            billing_address?: components["schemas"]["Address"] | null;
+            /** Company Email */
+            company_email?: string | null;
+            /** Company Name */
+            company_name?: string | null;
+            /** Company Numbers */
+            company_numbers?: string[];
+            /** Contact Email */
+            contact_email?: string | null;
+            /** Contact Name */
+            contact_name?: string | null;
+            /** Contact Numbers */
+            contact_numbers?: string[];
+            /**
+             * Customer Type
+             * @enum {string}
+             */
+            customer_type: "individual" | "company";
+            /** Gst Registration Type */
+            gst_registration_type?: ("regular" | "composition" | "sez" | "unregistered" | "consumer" | "overseas" | "uin") | null;
+            /** Gst Status */
+            gst_status?: string | null;
+            /** Gstin */
+            gstin?: string | null;
+            /** Legal Name */
+            legal_name?: string | null;
+            /** Other Details */
+            other_details?: string | null;
+            /** Pan */
+            pan?: string | null;
+            /** Place Of Supply */
+            place_of_supply?: string | null;
+            /** Registered State Code */
+            registered_state_code?: string | null;
+            shipping_address?: components["schemas"]["Address"] | null;
+            /**
+             * Shipping Same As Billing
+             * @default false
+             */
+            shipping_same_as_billing: boolean;
+            /** Trade Name */
+            trade_name?: string | null;
+        };
+        /** CustomerOut */
+        CustomerOut: {
+            billing_address: components["schemas"]["Address"] | null;
+            /** Client Id */
+            client_id: string;
+            /** Company Email */
+            company_email: string | null;
+            /** Company Name */
+            company_name: string | null;
+            /** Company Numbers */
+            company_numbers: string[];
+            /** Contact Email */
+            contact_email: string | null;
+            /** Contact Name */
+            contact_name: string | null;
+            /** Contact Numbers */
+            contact_numbers: string[];
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Customer Type */
+            customer_type: string;
+            /** Gst Registration Type */
+            gst_registration_type: string;
+            /** Gst Status */
+            gst_status: string | null;
+            /** Gstin */
+            gstin: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Legal Name */
+            legal_name: string | null;
+            /** Other Details */
+            other_details: string | null;
+            /** Pan */
+            pan: string | null;
+            /** Place Of Supply */
+            place_of_supply: string | null;
+            /** Place Of Supply Manual */
+            place_of_supply_manual: boolean;
+            /** Registered State Code */
+            registered_state_code: string | null;
+            /** Registration Type Manual */
+            registration_type_manual: boolean;
+            shipping_address: components["schemas"]["Address"] | null;
+            /** Shipping Same As Billing */
+            shipping_same_as_billing: boolean;
+            /** Status */
+            status: string;
+            /** Trade Name */
+            trade_name: string | null;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /** CustomerPage */
+        CustomerPage: {
+            /** Items */
+            items: components["schemas"]["CustomerOut"][];
+            /** Total */
+            total: number;
+        };
+        /**
+         * CustomerUpdate
+         * @description Partial update: only fields present in the body are applied.
+         */
+        CustomerUpdate: {
+            billing_address?: components["schemas"]["Address"] | null;
+            /** Company Email */
+            company_email?: string | null;
+            /** Company Name */
+            company_name?: string | null;
+            /** Company Numbers */
+            company_numbers?: string[];
+            /** Contact Email */
+            contact_email?: string | null;
+            /** Contact Name */
+            contact_name?: string | null;
+            /** Contact Numbers */
+            contact_numbers?: string[];
+            /**
+             * Customer Type
+             * @enum {string}
+             */
+            customer_type?: "individual" | "company";
+            /** Gst Registration Type */
+            gst_registration_type?: ("regular" | "composition" | "sez" | "unregistered" | "consumer" | "overseas" | "uin") | null;
+            /** Gst Status */
+            gst_status?: string | null;
+            /** Gstin */
+            gstin?: string | null;
+            /** Legal Name */
+            legal_name?: string | null;
+            /** Other Details */
+            other_details?: string | null;
+            /** Pan */
+            pan?: string | null;
+            /** Place Of Supply */
+            place_of_supply?: string | null;
+            /** Registered State Code */
+            registered_state_code?: string | null;
+            shipping_address?: components["schemas"]["Address"] | null;
+            /**
+             * Shipping Same As Billing
+             * @default false
+             */
+            shipping_same_as_billing: boolean;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status?: "active" | "inactive";
+            /** Trade Name */
+            trade_name?: string | null;
+        };
         /** DraftOut */
         DraftOut: {
             /** Cancel Reason */
@@ -671,6 +931,15 @@ export interface components {
             new_vendor: boolean;
             /** Vendor Id */
             vendor_id?: string | null;
+        };
+        /** ExistingCustomer */
+        ExistingCustomer: {
+            /** Client Id */
+            client_id: string;
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
         };
         /** ExtractedInvoice */
         ExtractedInvoice: {
@@ -782,6 +1051,34 @@ export interface components {
             sha256: string;
             /** Size Bytes */
             size_bytes: number;
+        };
+        /** GstinLookupResult */
+        GstinLookupResult: {
+            existing_customer?: components["schemas"]["ExistingCustomer"] | null;
+            /** Fetched */
+            fetched: boolean;
+            /** Gst Status */
+            gst_status: string | null;
+            /** Gstin */
+            gstin: string;
+            /** Legal Name */
+            legal_name: string | null;
+            /** Message */
+            message: string | null;
+            /** Pan */
+            pan: string | null;
+            /** Place Of Supply */
+            place_of_supply: string | null;
+            /** State Code */
+            state_code: string | null;
+            /** State Name */
+            state_name: string | null;
+            /** Suggested Registration Type */
+            suggested_registration_type: string | null;
+            /** Trade Name */
+            trade_name: string | null;
+            /** Valid */
+            valid: boolean;
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -1209,6 +1506,13 @@ export interface components {
         RolePermissionsIn: {
             /** Codes */
             codes: string[];
+        };
+        /** StateOut */
+        StateOut: {
+            /** Code */
+            code: string;
+            /** Name */
+            name: string;
         };
         /** StockRow */
         StockRow: {
@@ -1645,6 +1949,193 @@ export interface operations {
             };
         };
     };
+    get_customers_api_crm_customers_get: {
+        parameters: {
+            query?: {
+                q?: string | null;
+                type?: "individual" | "company" | "all";
+                status?: "active" | "inactive" | "all";
+                limit?: number;
+                offset?: number;
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerPage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    post_customer_api_crm_customers_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CustomerCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerOut"];
+                };
+            };
+            /** @description A customer with this GSTIN already exists (CL-…) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid input; field errors carry loc ['body', field] */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_customer_api_crm_customers__customer_id__get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                customer_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_customer_api_crm_customers__customer_id__delete: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                customer_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: string;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    patch_customer_api_crm_customers__customer_id__patch: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                customer_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CustomerUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerOut"];
+                };
+            };
+            /** @description A customer with this GSTIN already exists (CL-…) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid input; field errors carry loc ['body', field] */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     upload_api_crm_files_post: {
         parameters: {
             query?: never;
@@ -1762,6 +2253,37 @@ export interface operations {
             };
         };
     };
+    lookup_gstin_api_crm_gstin__gstin__lookup_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                gstin: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstinLookupResult"];
+                };
+            };
+            /** @description Not a valid GSTIN */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     get_journal_api_crm_journals__entry_id__get: {
         parameters: {
             query?: never;
@@ -1782,6 +2304,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["JournalEntryOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_states_api_crm_meta_states_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StateOut"][];
                 };
             };
             /** @description Validation Error */

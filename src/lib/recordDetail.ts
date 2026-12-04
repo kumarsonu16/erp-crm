@@ -60,7 +60,7 @@ interface Options<Body> {
   detailKey: QueryKey
   /** Prefix keys of other cached views showing this record. */
   relatedKeys: QueryKey[]
-  listPath: '/vendors' | '/inventory'
+  listPath: '/vendors' | '/inventory' | '/customers'
   doSave: (body: Body) => Promise<ApiResult>
   doDelete: () => Promise<ApiResult & { data?: { result?: string } }>
 }

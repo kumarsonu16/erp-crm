@@ -2,6 +2,10 @@ import { createRootRoute, createRoute, createRouter, Navigate, Outlet, redirect 
 import { useAuth } from '@/auth/AuthProvider'
 import { LoginPage } from '@/auth/LoginPage'
 import { AppShell } from '@/layout/AppShell'
+import { CustomerDetailPage } from '@/routes/customers/detail'
+import { CustomersPage } from '@/routes/customers/index'
+import { NewCustomerPage } from '@/routes/customers/new'
+import { validateCustomersSearch } from '@/routes/customers/search'
 import { DashboardPage } from '@/routes/dashboard'
 import { ProductDetailPage } from '@/routes/inventory/detail'
 import { InventoryPage } from '@/routes/inventory/index'
@@ -39,6 +43,21 @@ const purchases = createRoute({
   path: '/purchases',
   component: PurchasesPage,
   validateSearch: validatePurchasesSearch,
+})
+const customers = createRoute({
+  getParentRoute: () => shell,
+  path: '/customers',
+  component: CustomersPage,
+  validateSearch: validateCustomersSearch,
+})
+const customerNew = createRoute({ getParentRoute: () => shell, path: '/customers/new', component: NewCustomerPage })
+const customerDetail = createRoute({
+  getParentRoute: () => shell,
+  path: '/customers/$id',
+  component: function CustomerDetailRoute() {
+    const { id } = customerDetail.useParams()
+    return <CustomerDetailPage key={id} id={id} />
+  },
 })
 const vendors = createRoute({ getParentRoute: () => shell, path: '/vendors', component: VendorsPage })
 const vendorDetail = createRoute({
@@ -82,7 +101,7 @@ const fallback = createRoute({
   },
 })
 
-const routeTree = root.addChildren([login, shell.addChildren([index, users, roles, purchases, vendors, vendorDetail, inventory, productDetail, purchaseUpload, purchaseReview]), stockRedirect, fallback])
+const routeTree = root.addChildren([login, shell.addChildren([index, users, roles, customers, customerNew, customerDetail, purchases, vendors, vendorDetail, inventory, productDetail, purchaseUpload, purchaseReview]), stockRedirect, fallback])
 export const router = createRouter({ routeTree })
 
 declare module '@tanstack/react-router' {

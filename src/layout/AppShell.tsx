@@ -3,6 +3,7 @@ import {
   Boxes,
   ChevronsLeft,
   ChevronsRight,
+  Contact,
   LayoutDashboard,
   LogOut,
   Receipt,
@@ -25,8 +26,9 @@ import {
 import { can } from '@/lib/can'
 import { cn } from '@/lib/utils'
 
-const NAV: { to: '/' | '/users' | '/roles' | '/purchases' | '/vendors' | '/inventory'; label: string; icon: LucideIcon; perm?: string }[] = [
+const NAV: { to: '/' | '/users' | '/roles' | '/purchases' | '/vendors' | '/inventory' | '/customers'; label: string; icon: LucideIcon; perm?: string }[] = [
   { to: '/', label: 'Dashboard', icon: LayoutDashboard },
+  { to: '/customers', label: 'Customers', icon: Contact, perm: 'customers.view' },
   { to: '/purchases', label: 'Purchases', icon: Receipt, perm: 'purchases.view' },
   { to: '/vendors', label: 'Vendors', icon: Store, perm: 'vendors.view' },
   { to: '/inventory', label: 'Inventory', icon: Boxes, perm: 'inventory.view' },
