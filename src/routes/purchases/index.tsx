@@ -1,6 +1,6 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate, useSearch } from '@tanstack/react-router'
-import { Ban, ExternalLink, Eye, FileUp, PencilLine, Search, Trash2 } from 'lucide-react'
+import { Ban, ExternalLink, Eye, FilePen, FileUp, PencilLine, Search, Trash2 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
 import type { components } from '@/api/schema'
@@ -15,6 +15,8 @@ import { formatApiError } from '@/lib/apiError'
 import { Can, can } from '@/lib/can'
 import { formatDate } from '@/lib/date'
 import { type DateRange, rangeToDates } from '@/lib/dateRange'
+import { CancelAndCorrectDialog } from './CancelAndCorrectDialog'
+import { useCancelAndCorrect, useCanCorrect } from './useCancelAndCorrect'
 import { formatMoney } from './money'
 import { type PurchasesSearch, type StatusFilter, validatePurchasesSearch } from './search'
 import { StatusBadge } from './StatusBadge'
@@ -55,6 +57,9 @@ export function PurchasesPage() {
   const navigate = useNavigate()
   const qc = useQueryClient()
   const canDelete = can(permissions, 'purchases.delete')
+  const canCorrect = useCanCorrect()
+  const [correcting, setCorrecting] = useState<Row | null>(null)
+  const correct = useCancelAndCorrect()
   const [pending, setPending] = useState<Pending>(null)
   const [reason, setReason] = useState('')
 
@@ -167,7 +172,7 @@ export function PurchasesPage() {
     setPending({ kind, row })
   }
   const close = (o: boolean) => !o && setPending(null)
-  const busyId = action.isPending ? action.variables?.row.id : undefined
+  const busyId = action.isPending ? action.variables?.row.id : correct.isPending ? correct.variables?.id : undefined
 
   return (
     <div className="flex flex-col gap-4">
@@ -280,9 +285,11 @@ export function PurchasesPage() {
                   <RowActions
                     row={r}
                     canDelete={canDelete}
+                    canCorrect={canCorrect}
                     busy={busyId === r.id}
                     onView={() => open(r.id)}
                     onAsk={(kind) => ask(kind, r)}
+                    onCorrect={() => setCorrecting(r)}
                   />
                 </TableCell>
               </TableRow>
@@ -331,23 +338,31 @@ export function PurchasesPage() {
           />
         </div>
       </ConfirmDialog>
+      <CancelAndCorrectDialog
+        target={correcting}
+        onClose={() => setCorrecting(null)}
+        onConfirm={(id, reason) => correct.mutate({ id, reason })}
+      />
     </div>
   )
 }
 
 const ICON = 'h-3.5 w-3.5'
 
-function RowActions({ row, canDelete, busy, onView, onAsk }: {
+function RowActions({ row, canDelete, canCorrect, busy, onView, onAsk, onCorrect }: {
   row: Row
   canDelete: boolean
+  canCorrect: boolean
   busy: boolean
   onView: () => void
   onAsk: (kind: 'delete' | 'cancel') => void
+  onCorrect: () => void
 }) {
   const label = rowLabel(row)
   const viewLabel = `View ${label}`
   const deleteLabel = `Delete ${label}`
   const cancelLabel = `Cancel ${label}`
+  const correctLabel = `Cancel & correct ${label}`
   const driveLabel = `Open in Google Drive (${label})`
   return (
     <div className="flex justify-end gap-1">
@@ -362,6 +377,11 @@ function RowActions({ row, canDelete, busy, onView, onAsk }: {
       {canDelete && row.status === 'confirmed' && (
         <Button variant="ghost" size="sm" className="text-destructive" aria-label={cancelLabel} title={cancelLabel} disabled={busy} onClick={() => onAsk('cancel')}>
           <Ban className={ICON} aria-hidden /> Cancel
+        </Button>
+      )}
+      {canDelete && canCorrect && row.status === 'confirmed' && (
+        <Button variant="ghost" size="sm" aria-label={correctLabel} title={correctLabel} disabled={busy} onClick={onCorrect}>
+          <FilePen className={ICON} aria-hidden /> Cancel &amp; correct
         </Button>
       )}
       {row.file_url && (

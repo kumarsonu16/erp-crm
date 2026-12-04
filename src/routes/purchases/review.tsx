@@ -1,7 +1,7 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
-import { ExternalLink, Paperclip, Plus, RotateCw, Trash2 } from 'lucide-react'
+import { ExternalLink, FilePen, Paperclip, Plus, RotateCw, Trash2 } from 'lucide-react'
 import { createContext, use, useMemo, useRef, useState, type ReactNode } from 'react'
 import { get, useFieldArray, useForm, useWatch, type UseFormReturn } from 'react-hook-form'
 import { toast } from 'sonner'
@@ -39,6 +39,8 @@ import {
   type DraftOut,
   type FormValues,
 } from './draftForm'
+import { CancelAndCorrectDialog } from './CancelAndCorrectDialog'
+import { useCancelAndCorrect, useCanCorrect } from './useCancelAndCorrect'
 import { InvoicePreview } from './InvoicePreview'
 import { issuesFor, type Issue } from './issues'
 import { formatFixed, formatMoney, ONE_RUPEE } from './money'
@@ -495,6 +497,9 @@ function InvoiceForm({
   const [busy, setBusy] = useState(false)
   const [askRetry, setAskRetry] = useState(false)
   const [askDiscard, setAskDiscard] = useState(false)
+  const [askCorrect, setAskCorrect] = useState(false)
+  const correct = useCancelAndCorrect()
+  const canCorrect = useCanCorrect()
   const navigate = useNavigate()
   const leave = () => void navigate({ to: '/purchases' })
   // Leaving never saves; unsaved edits are only dropped after the admin agrees.
@@ -618,6 +623,12 @@ function InvoiceForm({
           <p role="status" className="rounded-md border border-destructive/30 bg-destructive/5 px-3 py-2 text-sm">
             Cancelled on {draft.cancelled_at ? formatDate(draft.cancelled_at) : '—'} by {draft.cancelled_by_name ?? '—'}
             {draft.cancel_reason ? `: ${draft.cancel_reason}` : ''}
+            {draft.corrected_by_number ? ` · Corrected by ${draft.corrected_by_number}` : ''}
+          </p>
+        )}
+        {draft.status === 'draft' && draft.corrects_number && (
+          <p role="status" className="rounded-md border border-input bg-muted/40 px-3 py-2 text-sm">
+            Correcting {draft.corrects_number}
           </p>
         )}
         {draft.extraction_error && draft.status === 'draft' && (
@@ -651,6 +662,11 @@ function InvoiceForm({
           <Button type="button" variant="ghost" disabled={busy} onClick={onLeave}>
             {editable ? 'Cancel' : 'Back'}
           </Button>
+          {draft.status === 'confirmed' && canCorrect && (
+            <Button type="button" variant="outline" disabled={busy || correct.isPending} onClick={() => setAskCorrect(true)}>
+              <FilePen className="h-4 w-4" aria-hidden /> Cancel &amp; correct
+            </Button>
+          )}
           {draft.status === 'draft' && (
             <>
               {editable && <Button type="submit" variant="outline" disabled={busy}>Save</Button>}
@@ -663,6 +679,12 @@ function InvoiceForm({
           )}
         </div>
       </form>
+
+      <CancelAndCorrectDialog
+        target={askCorrect ? { id: draft.id, number: draft.number } : null}
+        onClose={() => setAskCorrect(false)}
+        onConfirm={(id, reason) => correct.mutate({ id, reason })}
+      />
 
       <ConfirmDialog
         open={askDiscard}

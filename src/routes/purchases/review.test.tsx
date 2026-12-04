@@ -83,12 +83,13 @@ interface Call {
 /** Routes requests; records every non-GET call in order. */
 function serve(
   initial: DraftOut,
-  handlers: Partial<Record<'PUT' | 'confirm' | 'extract' | 'stock', (body: unknown) => Response>> = {},
+  handlers: Partial<Record<'PUT' | 'confirm' | 'extract' | 'stock' | 'correct', (body: unknown) => Response>> = {},
 ) {
   const calls: Call[] = []
   mockFetch(async (req) => {
     const url = new URL(req.url)
-    const body = req.method === 'GET' || req.method === 'POST' ? undefined : await req.json()
+    const isCorrect = new URL(req.url).pathname.endsWith('/cancel-and-correct')
+    const body = req.method === 'GET' || (req.method === 'POST' && !isCorrect) ? undefined : await req.json()
     if (req.method !== 'GET') calls.push({ method: req.method, path: url.pathname, search: url.search, body })
     if (url.pathname.endsWith('/file')) {
       return new Response('png-bytes', { headers: { 'content-type': 'image/png' } })
@@ -100,6 +101,7 @@ function serve(
       ])
     }
     if (req.method === 'PUT') return handlers.PUT?.(body) ?? json(initial)
+    if (isCorrect) return handlers.correct?.(body) ?? json({ cancelled: initial, draft: initial })
     if (url.pathname.endsWith('/confirm')) return handlers.confirm?.(body) ?? json(initial)
     if (url.pathname.endsWith('/extract')) return handlers.extract?.(body) ?? json(initial)
     return json(initial)
@@ -117,13 +119,14 @@ function renderReview(perms = PERMS) {
     history: createMemoryHistory({ initialEntries: ['/purchases/d1'] }),
   })
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  return render(
+  const view = render(
     <QueryClientProvider client={qc}>
       <AuthContext.Provider value={authValue(perms)}>
         <RouterProvider router={router} />
       </AuthContext.Provider>
     </QueryClientProvider>,
   )
+  return { ...view, router }
 }
 
 beforeEach(() => {
@@ -748,5 +751,77 @@ describe('ReviewInvoice', () => {
     renderReview()
     await screen.findByText('PI/26-27/00001')
     expect(screen.queryByRole('button', { name: 'Attach bill' })).not.toBeInTheDocument()
+  })
+
+  describe('cancel and correct', () => {
+    const BOTH = [...PERMS, 'purchases.delete']
+    const confirmed = () => draft({ status: 'confirmed', number: 'PI/26-27/00001' })
+
+    it('cancel_and_correct_from_review', async () => {
+      const newDraft = draft({ id: 'd2', corrects_number: 'PI/26-27/00001' })
+      const calls = serve(confirmed(), { correct: () => json({ cancelled: confirmed(), draft: newDraft }) })
+      const { router } = renderReview(BOTH)
+      const user = userEvent.setup()
+      await user.click(await screen.findByRole('button', { name: 'Cancel & correct' }))
+      const dialog = await screen.findByRole('alertdialog', { name: 'Cancel and correct PI/26-27/00001?' })
+      expect(dialog).toHaveTextContent('This cancels the invoice (its stock is taken back out) and opens a copy you can fix and confirm again.')
+      await user.click(within(dialog).getByRole('button', { name: 'Cancel & correct' }))
+      await waitFor(() =>
+        expect(calls).toEqual([
+          { method: 'POST', path: '/api/crm/purchase-invoices/d1/cancel-and-correct', search: '', body: { reason: null } },
+        ]),
+      )
+      await waitFor(() => expect(router.state.location.pathname).toBe('/purchases/d2'))
+    })
+
+    it('cancel_and_correct_hidden_without_both_permissions', async () => {
+      serve(confirmed())
+      const { unmount } = renderReview(PERMS) // no purchases.delete
+      await screen.findByText('PI/26-27/00001')
+      expect(screen.queryByRole('button', { name: 'Cancel & correct' })).not.toBeInTheDocument()
+      unmount()
+      serve(confirmed())
+      renderReview(['invoice_ai.view', 'purchases.delete', 'purchases.create']) // no invoice_ai.create
+      await screen.findByText('PI/26-27/00001')
+      expect(screen.queryByRole('button', { name: 'Cancel & correct' })).not.toBeInTheDocument()
+    })
+
+    it('cancel_and_correct_hidden_for_draft_and_cancelled', async () => {
+      serve(draft({ status: 'cancelled', number: 'PI/26-27/00001' }))
+      renderReview(BOTH)
+      await screen.findByText(/^Cancelled on/)
+      expect(screen.queryByRole('button', { name: 'Cancel & correct' })).not.toBeInTheDocument()
+    })
+
+    it('cancelled_banner_shows_corrected_by_link', async () => {
+      serve(draft({ status: 'cancelled', number: 'PI/26-27/00001', cancelled_by_name: 'Asha', corrected_by_number: 'PI/26-27/00002' }))
+      renderReview(BOTH)
+      expect(await screen.findByRole('status')).toHaveTextContent('by Asha · Corrected by PI/26-27/00002')
+    })
+
+    it('cancelled_banner_shows_corrected_by_draft', async () => {
+      serve(draft({ status: 'cancelled', number: 'PI/26-27/00001', corrected_by_number: 'Draft' }))
+      renderReview(BOTH)
+      expect(await screen.findByRole('status')).toHaveTextContent(' · Corrected by Draft')
+    })
+
+    it('draft_shows_correcting_banner', async () => {
+      serve(draft({ corrects_number: 'PI/26-27/00001' }))
+      renderReview(BOTH)
+      expect(await screen.findByText('Correcting PI/26-27/00001')).toBeVisible()
+    })
+
+    it('cancel_and_correct_409_shows_message', async () => {
+      const err = vi.spyOn(toast, 'error').mockImplementation(() => '' as never)
+      const detail = 'Cannot cancel: stock for Wireless keyboard is lower than this invoice added'
+      serve(confirmed(), { correct: () => json({ detail }, 409) })
+      const { router } = renderReview(BOTH)
+      const user = userEvent.setup()
+      await user.click(await screen.findByRole('button', { name: 'Cancel & correct' }))
+      await user.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Cancel & correct' }))
+      await waitFor(() => expect(err).toHaveBeenCalledWith(detail))
+      expect(router.state.location.pathname).toBe('/purchases/d1')
+      err.mockRestore()
+    })
   })
 })

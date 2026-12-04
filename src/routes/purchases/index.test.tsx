@@ -208,8 +208,8 @@ describe('PurchasesPage', () => {
     renderAt(() => <PurchasesPage />, authValue(DELETE_PERMS))
     await screen.findByText('PI/26-27/00001')
     const user = userEvent.setup()
-    expect(within(draftRow()).queryByRole('button', { name: /cancel/i })).not.toBeInTheDocument()
-    await user.click(within(rowOf('PI/26-27/00001')).getByRole('button', { name: /cancel/i }))
+    expect(within(draftRow()).queryByRole('button', { name: /^Cancel (PI|draft)/ })).not.toBeInTheDocument()
+    await user.click(within(rowOf('PI/26-27/00001')).getByRole('button', { name: /^Cancel (PI|draft)/ }))
     const dialog = await screen.findByRole('alertdialog', { name: 'Cancel invoice PI/26-27/00001?' })
     expect(dialog).toHaveTextContent('This takes the stock it added back out. The invoice stays in the list as Cancelled.')
     await user.type(within(dialog).getByLabelText('Reason'), 'wrong bill')
@@ -226,7 +226,7 @@ describe('PurchasesPage', () => {
     renderAt(() => <PurchasesPage />, authValue(DELETE_PERMS))
     await screen.findByText('PI/26-27/00001')
     const user = userEvent.setup()
-    await user.click(within(rowOf('PI/26-27/00001')).getByRole('button', { name: /cancel/i }))
+    await user.click(within(rowOf('PI/26-27/00001')).getByRole('button', { name: /^Cancel (PI|draft)/ }))
     await user.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Cancel invoice' }))
     await waitFor(() => expect(calls[0]?.body).toEqual({ reason: null }))
   })
@@ -238,7 +238,7 @@ describe('PurchasesPage', () => {
     renderAt(() => <PurchasesPage />, authValue(DELETE_PERMS))
     await screen.findByText('PI/26-27/00001')
     const user = userEvent.setup()
-    await user.click(within(rowOf('PI/26-27/00001')).getByRole('button', { name: /cancel/i }))
+    await user.click(within(rowOf('PI/26-27/00001')).getByRole('button', { name: /^Cancel (PI|draft)/ }))
     await user.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Cancel invoice' }))
     await waitFor(() => expect(err).toHaveBeenCalledWith(detail))
     expect(within(rowOf('PI/26-27/00001')).getByText('Confirmed')).toBeVisible()
@@ -249,7 +249,7 @@ describe('PurchasesPage', () => {
     renderAt(() => <PurchasesPage />, authValue(['purchases.view']))
     await screen.findByText('PI/26-27/00001')
     expect(screen.queryByRole('button', { name: /delete/i })).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: /cancel/i })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /^Cancel (PI|draft)/ })).not.toBeInTheDocument()
     expect(within(table()).getAllByRole('button', { name: /^View/ })).toHaveLength(3)
   })
 
@@ -455,5 +455,57 @@ describe('PurchasesPage', () => {
     renderAt(() => <PurchasesPage />, authValue(['purchases.view']))
     await screen.findByText('PI/26-27/00001')
     expect(screen.queryByRole('button', { name: 'Enter manually' })).not.toBeInTheDocument()
+  })
+
+  describe('cancel and correct', () => {
+    const BOTH = ['purchases.view', 'purchases.delete', 'invoice_ai.create']
+    const ok = { cancelled: { ...rows[0], status: 'cancelled' }, draft: { ...rows[1], id: 'd9' } }
+
+    it('cancel_and_correct_from_list_navigates_to_new_draft', async () => {
+      const calls = serveList({ onCancel: () => json(ok) })
+      const router = renderAt(() => <PurchasesPage />, authValue(BOTH))
+      await screen.findByText('PI/26-27/00001')
+      const user = userEvent.setup()
+      const btn = within(rowOf('PI/26-27/00001')).getByRole('button', { name: 'Cancel & correct PI/26-27/00001' })
+      expect(btn.querySelector('svg')).toBeInTheDocument()
+      expect(within(draftRow()).queryByRole('button', { name: /Cancel & correct/ })).not.toBeInTheDocument()
+      expect(within(rowOf('PI/26-27/00003')).queryByRole('button', { name: /Cancel & correct/ })).not.toBeInTheDocument()
+      await user.click(btn)
+      const dialog = await screen.findByRole('alertdialog', { name: 'Cancel and correct PI/26-27/00001?' })
+      expect(dialog).toHaveTextContent('This cancels the invoice (its stock is taken back out) and opens a copy you can fix and confirm again.')
+      await user.type(within(dialog).getByLabelText('Reason'), 'wrong qty')
+      await user.click(within(dialog).getByRole('button', { name: 'Cancel & correct' }))
+      await waitFor(() =>
+        expect(calls).toEqual([{ method: 'POST', path: '/api/crm/purchase-invoices/p1/cancel-and-correct', body: { reason: 'wrong qty' } }]),
+      )
+      await waitFor(() => expect(router.state.location.pathname).toBe('/purchases/d9'))
+    })
+
+    it('cancel_and_correct_hidden_without_both_permissions', async () => {
+      renderAt(() => <PurchasesPage />, authValue(['purchases.view', 'purchases.delete']))
+      await screen.findByText('PI/26-27/00001')
+      expect(screen.queryByRole('button', { name: /Cancel & correct/ })).not.toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Cancel PI/26-27/00001' })).toBeVisible()
+    })
+
+    it('cancel_and_correct_hidden_without_purchases_delete', async () => {
+      renderAt(() => <PurchasesPage />, authValue(['purchases.view', 'invoice_ai.create']))
+      await screen.findByText('PI/26-27/00001')
+      expect(screen.queryByRole('button', { name: /Cancel & correct/ })).not.toBeInTheDocument()
+    })
+
+    it('cancel_and_correct_409_shows_message', async () => {
+      const err = vi.spyOn(toast, 'error').mockImplementation(() => '' as never)
+      const detail = 'Cannot cancel: stock for Wireless keyboard is lower than this invoice added'
+      serveList({ onCancel: () => json({ detail }, 409) })
+      const router = renderAt(() => <PurchasesPage />, authValue(BOTH))
+      await screen.findByText('PI/26-27/00001')
+      const user = userEvent.setup()
+      await user.click(within(rowOf('PI/26-27/00001')).getByRole('button', { name: /Cancel & correct/ }))
+      await user.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Cancel & correct' }))
+      await waitFor(() => expect(err).toHaveBeenCalledWith(detail))
+      expect(router.state.location.pathname).toBe('/purchases')
+      err.mockRestore()
+    })
   })
 })
