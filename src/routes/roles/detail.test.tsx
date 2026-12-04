@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { createMemoryHistory, createRootRoute, createRoute, createRouter, Outlet, RouterProvider } from '@tanstack/react-router'
+import { createMemoryHistory, createRootRoute, createRoute, createRouter, Link, Outlet, RouterProvider } from '@tanstack/react-router'
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { toast } from 'sonner'
@@ -42,7 +42,15 @@ function serve(role: Role, opts: { put?: () => Response; patch?: () => Response;
 }
 
 function renderDetail(role: Role, perms: string[], over: Partial<AuthState> = {}) {
-  const root = createRootRoute({ component: Outlet })
+  const root = createRootRoute({
+    component: () => (
+      <>
+        <Link to="/users">Users nav</Link>
+        <Outlet />
+      </>
+    ),
+  })
+  const users = createRoute({ getParentRoute: () => root, path: '/users', component: () => <p>users screen</p> })
   const detail = createRoute({
     getParentRoute: () => root,
     path: '/roles/$id',
@@ -50,7 +58,7 @@ function renderDetail(role: Role, perms: string[], over: Partial<AuthState> = {}
   })
   const list = createRoute({ getParentRoute: () => root, path: '/roles', component: () => <p>roles list screen</p> })
   const router = createRouter({
-    routeTree: root.addChildren([detail, list]),
+    routeTree: root.addChildren([detail, list, users]),
     history: createMemoryHistory({ initialEntries: [`/roles/${role.id}`] }),
   })
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
@@ -221,6 +229,86 @@ describe('RoleDetailPage', () => {
     renderDetail(customRole, ALL)
     await userEvent.setup().click(await screen.findByRole('button', { name: 'Cancel' }))
     expect(await screen.findByText('roles list screen')).toBeVisible()
+  })
+
+  it('nav_link_blocked_with_unsaved_changes', async () => {
+    serve(customRole)
+    renderDetail(customRole, ALL)
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole('checkbox', { name: 'Vendors: Edit' }))
+    await user.click(screen.getByRole('link', { name: 'Users nav' }))
+    const dialog = await screen.findByRole('alertdialog')
+    expect(within(dialog).getByText('Discard unsaved changes?')).toBeVisible()
+    await user.click(within(dialog).getByRole('button', { name: 'Keep editing' }))
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull())
+    expect(screen.queryByText('users screen')).toBeNull()
+    expect(box('Vendors: Edit')).toBeChecked()
+    await user.click(screen.getByRole('link', { name: 'Users nav' }))
+    await user.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Discard' }))
+    expect(await screen.findByText('users screen')).toBeVisible()
+  })
+
+  it('nav_link_without_changes_proceeds', async () => {
+    serve(customRole)
+    renderDetail(customRole, ALL)
+    const user = userEvent.setup()
+    await screen.findByRole('checkbox', { name: 'Vendors: Edit' })
+    await user.click(screen.getByRole('link', { name: 'Users nav' }))
+    expect(await screen.findByText('users screen')).toBeVisible()
+    expect(screen.queryByRole('alertdialog')).toBeNull()
+  })
+
+  it('nav_after_save_is_not_blocked', async () => {
+    serve(customRole)
+    vi.spyOn(toast, 'success').mockImplementation(() => '' as never)
+    renderDetail(customRole, ALL)
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole('checkbox', { name: 'Vendors: Edit' }))
+    await user.click(saveButton())
+    await waitFor(() => expect(saveButton()).toBeDisabled())
+    await user.click(screen.getByRole('link', { name: 'Users nav' }))
+    expect(await screen.findByText('users screen')).toBeVisible()
+    expect(screen.queryByRole('alertdialog')).toBeNull()
+    vi.restoreAllMocks()
+  })
+
+  it('unsaved_details_block_navigation', async () => {
+    serve(customRole)
+    renderDetail(customRole, ALL)
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole('button', { name: 'Edit details' }))
+    await user.type(screen.getByLabelText('Description'), ' and tax')
+    await user.click(screen.getByRole('link', { name: 'Users nav' }))
+    expect(within(await screen.findByRole('alertdialog')).getByText('Discard unsaved changes?')).toBeVisible()
+  })
+
+  it('delete_does_not_refetch_deleted_role', async () => {
+    const calls = serve(customRole)
+    vi.spyOn(toast, 'success').mockImplementation(() => '' as never)
+    renderDetail(customRole, ALL)
+    const user = userEvent.setup()
+    // Unsaved edits don't stop the redirect after a delete.
+    await user.click(await screen.findByRole('checkbox', { name: 'Vendors: Edit' }))
+    await user.click(screen.getByRole('button', { name: 'Delete…' }))
+    await user.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Delete' }))
+    expect(await screen.findByText('roles list screen')).toBeVisible()
+    await new Promise((r) => setTimeout(r, 50))
+    const del = calls.findIndex((c) => c.method === 'DELETE')
+    const after = calls.slice(del + 1).filter((c) => c.method === 'GET' && c.path === '/api/crm/roles/r-custom')
+    expect(after).toEqual([])
+    vi.restoreAllMocks()
+  })
+
+  it('clearing_description_sends_empty_string', async () => {
+    // PATCH treats null as "leave unchanged" (erp-api update_role), so clearing must send "".
+    const calls = serve(customRole)
+    renderDetail(customRole, ALL)
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole('button', { name: 'Edit details' }))
+    await user.clear(screen.getByLabelText('Description'))
+    await user.click(screen.getByRole('button', { name: 'Save details' }))
+    await waitFor(() => expect(calls.some((c) => c.method === 'PATCH')).toBe(true))
+    expect(calls.find((c) => c.method === 'PATCH')!.body).toEqual({ description: '' })
   })
 
   it('saving_own_role_refreshes_permissions', async () => {

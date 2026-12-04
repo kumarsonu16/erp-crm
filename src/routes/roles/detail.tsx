@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useNavigate } from '@tanstack/react-router'
+import { useBlocker, useNavigate } from '@tanstack/react-router'
 import { Pencil } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { toast } from 'sonner'
@@ -17,6 +17,7 @@ import { ActionError, LoadError, loadErrorMessage } from '@/lib/recordDetail'
 import { PermissionMatrix } from './PermissionMatrix'
 
 type Role = components['schemas']['RoleOut']
+type Details = { name: string; description: string }
 
 const SUPER_ADMIN = 'Super Admin'
 
@@ -52,13 +53,25 @@ export function RoleDetailPage({ id }: { id: string }) {
 
   // null = no local edits; the matrix shows the saved permissions.
   const [draft, setDraft] = useState<Set<string> | null>(null)
-  const [editingDetails, setEditingDetails] = useState(false)
+  // null = the details form is closed.
+  const [details, setDetails] = useState<Details | null>(null)
+  const editingDetails = details !== null
   const [askDelete, setAskDelete] = useState(false)
-  const [askDiscard, setAskDiscard] = useState(false)
 
   const isSuperAdmin = role?.name === SUPER_ADMIN
   const canEdit = can(permissions, 'roles.edit') && !isSuperAdmin
   const canDelete = can(permissions, 'roles.delete') && !!role && !role.is_system
+
+  const matrixDirty = canEdit && !!role && draft !== null && !sameSet(draft, role.permissions)
+  const detailsDirty =
+    canEdit &&
+    !!role &&
+    details !== null &&
+    ((!role.is_system && details.name.trim() !== role.name) || details.description.trim() !== (role.description ?? ''))
+  const dirty = matrixDirty || detailsDirty
+  // Every in-app route change (sidebar, breadcrumb, Cancel, browser back) asks before dropping unsaved edits;
+  // closing or reloading the tab gets the browser's own prompt.
+  const blocker = useBlocker({ shouldBlockFn: () => dirty, enableBeforeUnload: () => dirty, withResolver: true })
 
   const stored = (r: Role) => {
     qc.setQueryData(['role', id], r)
@@ -89,10 +102,11 @@ export function RoleDetailPage({ id }: { id: string }) {
       const { error, response } = await api.DELETE('/api/crm/roles/{role_id}', { params: { path } })
       if (!response.ok) throw fail(error, response.status, 'Could not delete the role.')
     },
-    onSuccess: () => {
+    onSuccess: async () => {
       toast.success('Role deleted')
-      // Navigate first so the detail query is not refetched for a role that is gone.
-      void navigate({ to: '/roles' })
+      // Leave first (the role is gone, so unsaved edits don't matter); dropping the cached role while
+      // this page is still mounted would refetch it and 404.
+      await navigate({ to: '/roles', ignoreBlocker: true })
       qc.removeQueries({ queryKey: ['role', id] })
       void qc.invalidateQueries({ queryKey: ['roles'] })
     },
@@ -108,11 +122,9 @@ export function RoleDetailPage({ id }: { id: string }) {
 
   const allCodes = catalog.sections.flatMap((s) => s.actions)
   const selected = isSuperAdmin ? new Set(allCodes) : (draft ?? new Set(role.permissions))
-  const dirty = canEdit && draft !== null && !sameSet(draft, role.permissions)
 
-  const leave = () => void navigate({ to: '/roles' })
-  // Leaving never saves; unsaved edits are only dropped after the admin agrees.
-  const onLeave = () => (dirty ? setAskDiscard(true) : leave())
+  // Leaving never saves; the blocker asks before unsaved edits are dropped.
+  const onLeave = () => void navigate({ to: '/roles' })
 
   return (
     <div className="flex flex-col gap-4">
@@ -134,7 +146,7 @@ export function RoleDetailPage({ id }: { id: string }) {
         </div>
         <div className="flex items-center gap-1">
           {canEdit && !editingDetails && (
-            <Button variant="ghost" size="sm" onClick={() => setEditingDetails(true)}>
+            <Button variant="ghost" size="sm" onClick={() => setDetails({ name: role.name, description: role.description ?? '' })}>
               <Pencil className="h-4 w-4" aria-hidden /> Edit details
             </Button>
           )}
@@ -146,13 +158,15 @@ export function RoleDetailPage({ id }: { id: string }) {
         </div>
       </div>
 
-      {editingDetails && canEdit && (
+      {details && canEdit && (
         <DetailsForm
           role={role}
-          onCancel={() => setEditingDetails(false)}
+          values={details}
+          onChange={setDetails}
+          onCancel={() => setDetails(null)}
           onSaved={(r) => {
             stored(r)
-            setEditingDetails(false)
+            setDetails(null)
           }}
         />
       )}
@@ -162,14 +176,14 @@ export function RoleDetailPage({ id }: { id: string }) {
       </Card>
 
       <div className="flex items-center justify-end gap-2">
-        {dirty && <span className="mr-auto text-sm text-muted-foreground">Unsaved changes</span>}
+        {matrixDirty && <span className="mr-auto text-sm text-muted-foreground">Unsaved changes</span>}
         <Button type="button" variant="ghost" disabled={savePermissions.isPending} onClick={onLeave}>
           {canEdit ? 'Cancel' : 'Back'}
         </Button>
         {canEdit && (
           <Button
             type="button"
-            disabled={!dirty || savePermissions.isPending}
+            disabled={!matrixDirty || savePermissions.isPending}
             onClick={() => draft && savePermissions.mutate([...draft].sort())}
           >
             Save permissions
@@ -187,23 +201,37 @@ export function RoleDetailPage({ id }: { id: string }) {
         onConfirm={() => remove.mutate()}
       />
       <ConfirmDialog
-        open={askDiscard}
-        onOpenChange={setAskDiscard}
+        open={blocker.status === 'blocked'}
+        onOpenChange={(open) => {
+          if (!open && blocker.status === 'blocked') blocker.reset()
+        }}
         title="Discard unsaved changes?"
-        description="Your permission changes to this role have not been saved."
+        description="Your changes to this role have not been saved."
         confirmLabel="Discard"
         cancelLabel="Keep editing"
         destructive
-        onConfirm={leave}
+        onConfirm={() => blocker.status === 'blocked' && blocker.proceed()}
       />
     </div>
   )
 }
 
-function DetailsForm({ role, onCancel, onSaved }: { role: Role; onCancel: () => void; onSaved: (r: Role) => void }) {
+function DetailsForm({
+  role,
+  values: { name, description },
+  onChange,
+  onCancel,
+  onSaved,
+}: {
+  role: Role
+  values: Details
+  onChange: (v: Details) => void
+  onCancel: () => void
+  onSaved: (r: Role) => void
+}) {
   const { api } = useAuth()
-  const [name, setName] = useState(role.name)
-  const [description, setDescription] = useState(role.description ?? '')
+  const setName = (v: string) => onChange({ name: v, description })
+  const setDescription = (v: string) => onChange({ name, description: v })
   const [error, setError] = useState<string | null>(null)
 
   const save = useMutation({
