@@ -23,14 +23,15 @@ function setup(batch: () => Response, props: Partial<Parameters<typeof AddSerial
     return json({})
   })
   const onDone = vi.fn()
+  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   render(
-    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+    <QueryClientProvider client={qc}>
       <AuthContext.Provider value={authValue(['inventory.edit'])}>
         <AddSerialsDialog productId="p1" open onOpenChange={() => {}} onDone={onDone} {...props} />
       </AuthContext.Provider>
     </QueryClientProvider>,
   )
-  return { posts, onDone }
+  return { posts, onDone, qc }
 }
 
 describe('AddSerialsDialog', () => {
@@ -93,5 +94,47 @@ describe('AddSerialsDialog', () => {
     await user.click(screen.getByRole('button', { name: 'Add serials' }))
     await waitFor(() => expect(posts).toHaveLength(1))
     expect(posts[0]).toEqual({ source: { opening_stock_line_id: 'l9' }, units: [{ serial: 'Z1' }] })
+  })
+
+  it('clash_list_keeps_commas_inside_product_names', async () => {
+    setup(() => json({ detail: 'Already on file: ABC123 (SSD, 1TB), XYZ9 (Cable, 2m, black), Q1' }, 409), {
+      source: { source: { opening_stock_line_id: 'l9' }, entered: 0, qty: 4 },
+    })
+    const user = userEvent.setup()
+    await user.type(screen.getByLabelText('Serials'), 'abc123')
+    await user.click(screen.getByRole('button', { name: 'Add serials' }))
+    const alert = await screen.findByRole('alert')
+    expect(within(alert).getAllByRole('listitem').map((li) => li.textContent)).toEqual([
+      'ABC123 (SSD, 1TB)', 'XYZ9 (Cable, 2m, black)', 'Q1',
+    ])
+  })
+
+  it('textarea_is_scanner_friendly_focused_and_shows_pending', async () => {
+    setup(() => json([], 201), { source: { source: { purchase_invoice_line_id: 'l1' }, entered: 1, qty: 4 } })
+    const box = screen.getByLabelText('Serials')
+    expect(box).toHaveAttribute('autocapitalize', 'off')
+    expect(box).toHaveAttribute('autocomplete', 'off')
+    expect(box).toHaveAttribute('spellcheck', 'false')
+    await waitFor(() => expect(box).toHaveFocus())
+    expect(screen.getByText('3 serials pending')).toBeVisible()
+  })
+
+  it('product_pending_shown_until_a_line_is_picked', async () => {
+    setup(() => json([], 201), { pending: 5 })
+    const user = userEvent.setup()
+    expect(await screen.findByText('5 serials pending')).toBeVisible()
+    const select = await screen.findByLabelText('Source line')
+    await waitFor(() => expect(within(select).getAllByRole('option')).toHaveLength(4))
+    await user.selectOptions(select, 'purchase_invoice:l1')
+    expect(screen.getByText('3 serials pending')).toBeVisible()
+  })
+
+  it('success_invalidates_purchase_invoice_views', async () => {
+    const { qc } = setup(() => json([{ id: 'u1' }], 201), { source: { source: { purchase_invoice_line_id: 'l1' }, entered: 0, qty: 4 } })
+    qc.setQueryData(['purchase-invoice', 'i1'], { id: 'i1' })
+    const user = userEvent.setup()
+    await user.type(screen.getByLabelText('Serials'), 'S1')
+    await user.click(screen.getByRole('button', { name: 'Add serials' }))
+    await waitFor(() => expect(qc.getQueryState(['purchase-invoice', 'i1'])?.isInvalidated).toBe(true))
   })
 })

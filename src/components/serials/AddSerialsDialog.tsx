@@ -30,6 +30,8 @@ interface Props {
   open: boolean
   onOpenChange: (open: boolean) => void
   onDone?: () => void
+  /** The product's pending count, shown until a line is chosen (the product page has no fixed line). */
+  pending?: number
 }
 
 const isWhole = (qty: string) => Number.isInteger(Number(qty))
@@ -45,7 +47,26 @@ const lineLabel = (l: SourceLine) => {
 
 const CLASH = 'Already on file:'
 
-export function AddSerialsDialog({ productId, source, open, onOpenChange, onDone }: Props) {
+/** Splits "ABC123 (SSD, 1TB), XYZ9" on top-level commas only; null when the brackets do not balance. */
+function splitClashes(text: string): string[] | null {
+  const out: string[] = []
+  let depth = 0
+  let cur = ''
+  for (const ch of text) {
+    if (ch === '(') depth++
+    else if (ch === ')') depth--
+    if (depth < 0) return null
+    if (ch === ',' && depth === 0) {
+      out.push(cur.trim())
+      cur = ''
+    } else cur += ch
+  }
+  if (depth !== 0) return null
+  out.push(cur.trim())
+  return out.filter(Boolean)
+}
+
+export function AddSerialsDialog({ productId, source, open, onOpenChange, onDone, pending }: Props) {
   const { api } = useAuth()
   const qc = useQueryClient()
   const [text, setText] = useState('')
@@ -61,6 +82,7 @@ export function AddSerialsDialog({ productId, source, open, onOpenChange, onDone
   const qty = source ? source.qty : line ? Number(line.qty) : undefined
   const room = entered != null && qty != null ? Math.max(0, qty - entered) : undefined
   const over = room != null && parsed.length > room
+  const pendingNow = room ?? pending
 
   const chosen: Source | null = source ? source.source : line ? toSource(line) : null
 
@@ -85,7 +107,7 @@ export function AddSerialsDialog({ productId, source, open, onOpenChange, onDone
     onError: (e) => setError(e instanceof Error ? e.message : 'Something went wrong, try again.'),
   })
 
-  const clashes = error?.startsWith(CLASH) ? error.slice(CLASH.length).split(',').map((s) => s.trim()).filter(Boolean) : null
+  const clashes = error?.startsWith(CLASH) ? splitClashes(error.slice(CLASH.length)) : null
 
   return (
     <Dialog open={open} onOpenChange={(o) => { if (!o) setError(null); onOpenChange(o) }}>
@@ -95,6 +117,9 @@ export function AddSerialsDialog({ productId, source, open, onOpenChange, onDone
           <DialogDescription>One unit per line: SERIAL, IMEI (IMEI optional). Paste or scan.</DialogDescription>
         </DialogHeader>
         <div className="flex flex-col gap-3">
+          {pendingNow != null && (
+            <p className="text-sm font-medium">{pendingNow} {pendingNow === 1 ? 'serial' : 'serials'} pending</p>
+          )}
           {source ? (
             source.label && <p className="text-sm">{source.label}</p>
           ) : (
@@ -122,6 +147,10 @@ export function AddSerialsDialog({ productId, source, open, onOpenChange, onDone
             <textarea
               id="serial-text"
               rows={8}
+              autoFocus
+              autoCapitalize="off"
+              autoComplete="off"
+              spellCheck={false}
               className="rounded-md border border-input bg-card px-2 py-1 font-mono text-sm"
               value={text}
               onChange={(e) => setText(e.target.value)}

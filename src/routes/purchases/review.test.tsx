@@ -45,6 +45,8 @@ const data = {
   lines: [line],
 }
 
+let sourceLines: unknown[] = []
+
 function draft(over: Partial<DraftOut> = {}): DraftOut {
   return {
     id: 'd1',
@@ -91,11 +93,14 @@ function serve(
   mockFetch(async (req) => {
     const url = new URL(req.url)
     const isCorrect = new URL(req.url).pathname.endsWith('/cancel-and-correct')
-    const body = req.method === 'GET' || (req.method === 'POST' && !isCorrect) ? undefined : await req.json()
+    const isBatch = url.pathname === '/api/crm/serials/batch'
+    const body = req.method === 'GET' || (req.method === 'POST' && !isCorrect && !isBatch) ? undefined : await req.json()
     if (req.method !== 'GET') calls.push({ method: req.method, path: url.pathname, search: url.search, body })
     if (url.pathname.endsWith('/file')) {
       return new Response('png-bytes', { headers: { 'content-type': 'image/png' } })
     }
+    if (url.pathname === '/api/crm/serials/source-lines') return json(sourceLines)
+    if (isBatch) return json([{ id: 'u1' }], 201)
     if (url.pathname === '/api/crm/stock') {
       if (handlers.stock) return handlers.stock(undefined)
       return json([
@@ -132,6 +137,7 @@ function renderReview(perms = PERMS) {
 }
 
 beforeEach(() => {
+  sourceLines = []
   URL.createObjectURL = vi.fn(() => 'blob:mock')
   URL.revokeObjectURL = vi.fn()
 })
@@ -877,6 +883,84 @@ describe('ReviewInvoice', () => {
       await waitFor(() => expect(err).toHaveBeenCalledWith(detail))
       expect(router.state.location.pathname).toBe('/purchases/d1')
       err.mockRestore()
+    })
+  })
+
+  describe('serials on a confirmed invoice', () => {
+    const SERIAL_PERMS = [...PERMS, 'inventory.edit']
+    const serialLine = (over: Record<string, unknown> = {}) => ({
+      product_id: 'p1', product_name: 'Wireless keyboard', matched_by: 'chosen', inactive: false,
+      serialized: true, serials_entered: 2, serials_pending: 3, ...over,
+    })
+    const confirmedWith = (lines: unknown[]) => draft({ status: 'confirmed', number: 'PI/26-27/00001', lines: lines as DraftOut['lines'] })
+    const srcLine = { type: 'purchase_invoice', id: 'd1', line_id: 'L1', line_no: 1, number: 'PI/26-27/00001', date: '2026-11-28', vendor: 'Digit', qty: '5.000', entered: 2 }
+
+    it('confirmed_invoice_shows_x_of_y_serials_and_add', async () => {
+      sourceLines = [srcLine]
+      serve(confirmedWith([serialLine()]))
+      renderReview(SERIAL_PERMS)
+      expect(await screen.findByText('2 of 5 serials')).toBeVisible()
+      const add = screen.getByRole('button', { name: 'Add serials' })
+      await waitFor(() => expect(add).toBeEnabled())
+    })
+
+    it('quantity_tracked_and_complete_lines_have_no_add_button', async () => {
+      serve(confirmedWith([serialLine({ serialized: false, serials_entered: 0, serials_pending: 0 })]))
+      renderReview(SERIAL_PERMS)
+      await screen.findByText('PI/26-27/00001')
+      expect(screen.queryByText(/serials$/)).not.toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: 'Add serials' })).not.toBeInTheDocument()
+    })
+
+    it('complete_line_shows_count_without_add', async () => {
+      serve(confirmedWith([serialLine({ serials_entered: 5, serials_pending: 0 })]))
+      renderReview(SERIAL_PERMS)
+      expect(await screen.findByText('5 of 5 serials')).toBeVisible()
+      expect(screen.queryByRole('button', { name: 'Add serials' })).not.toBeInTheDocument()
+    })
+
+    it('add_hidden_without_inventory_edit', async () => {
+      serve(confirmedWith([serialLine()]))
+      renderReview(PERMS)
+      expect(await screen.findByText('2 of 5 serials')).toBeVisible()
+      expect(screen.queryByRole('button', { name: 'Add serials' })).not.toBeInTheDocument()
+    })
+
+    it('fixed_source_add_serials', async () => {
+      sourceLines = [srcLine]
+      const calls = serve(confirmedWith([serialLine()]))
+      renderReview(SERIAL_PERMS)
+      const user = userEvent.setup()
+      const add = await screen.findByRole('button', { name: 'Add serials' })
+      await waitFor(() => expect(add).toBeEnabled())
+      await user.click(add)
+      const dialog = await screen.findByRole('dialog')
+      expect(within(dialog).queryByLabelText('Source line')).not.toBeInTheDocument()
+      expect(within(dialog).getByText('3 serials pending')).toBeVisible()
+      await user.type(within(dialog).getByLabelText('Serials'), 'SN1\nSN2')
+      await user.click(within(dialog).getByRole('button', { name: 'Add serials' }))
+      await waitFor(() => expect(calls.some((c) => c.path === '/api/crm/serials/batch')).toBe(true))
+      expect(calls.find((c) => c.path === '/api/crm/serials/batch')?.body).toEqual({
+        source: { purchase_invoice_line_id: 'L1' },
+        units: [{ serial: 'SN1' }, { serial: 'SN2' }],
+      })
+    })
+
+    it('cancel_and_correct_warns_serials_removed', async () => {
+      serve(confirmedWith([serialLine({ serials_entered: 2 }), serialLine({ serials_entered: 3 }), serialLine({ serialized: false, serials_entered: 0 })]))
+      renderReview([...SERIAL_PERMS, 'purchases.delete'])
+      const user = userEvent.setup()
+      await user.click(await screen.findByRole('button', { name: 'Cancel & correct' }))
+      const dialog = await screen.findByRole('alertdialog')
+      expect(within(dialog).getByText('5 serials will be removed')).toBeVisible()
+    })
+
+    it('cancel_and_correct_has_no_warning_without_serials', async () => {
+      serve(confirmedWith([serialLine({ serialized: false, serials_entered: 0, serials_pending: 0 })]))
+      renderReview([...SERIAL_PERMS, 'purchases.delete'])
+      const user = userEvent.setup()
+      await user.click(await screen.findByRole('button', { name: 'Cancel & correct' }))
+      expect(await screen.findByRole('alertdialog')).not.toHaveTextContent('will be removed')
     })
   })
 })

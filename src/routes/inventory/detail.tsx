@@ -1,7 +1,7 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useQuery } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { toast } from 'sonner'
 import type { components } from '@/api/schema'
@@ -35,6 +35,7 @@ export function ProductDetailPage({ id }: { id: string }) {
   const canEdit = can(permissions, 'products.edit')
   const canDelete = can(permissions, 'products.delete')
   const canSerials = can(permissions, 'inventory.edit')
+  const canSeeSerials = can(permissions, 'inventory.view')
   const [confirmOpen, setConfirmOpen] = useState(false)
   const [addOpen, setAddOpen] = useState(false)
 
@@ -50,9 +51,17 @@ export function ProductDetailPage({ id }: { id: string }) {
 
   const form = useForm<ProductValues>({ resolver: zodResolver(productSchema), defaultValues: product ? productToValues(product) : undefined })
   const { register, handleSubmit, reset } = form
+  const { isDirty } = form.formState
+  // Refetches (e.g. after a serial is added) must not discard unsaved edits: reset only when the
+  // form is clean or the product changed; our own save resets the form itself.
+  const shownId = useRef<string | null>(null)
   useEffect(() => {
-    if (product) reset(productToValues(product))
-  }, [product, reset])
+    if (!product) return
+    if (!isDirty || shownId.current !== product.id) {
+      reset(productToValues(product))
+      shownId.current = product.id
+    }
+  }, [product, isDirty, reset])
 
   const { save, remove, saveError, clearSaveError } = useRecordMutations<Update>({
     noun: 'product',
@@ -72,7 +81,7 @@ export function ProductDetailPage({ id }: { id: string }) {
       return
     }
     clearSaveError()
-    save.mutate(body)
+    save.mutate(body, { onSuccess: () => reset(values) })
   }
 
   if (query.isLoading) return <p className="text-sm text-muted-foreground">Loading product…</p>
@@ -135,8 +144,10 @@ export function ProductDetailPage({ id }: { id: string }) {
             </h2>
             {canSerials && <Button size="sm" onClick={() => setAddOpen(true)}>Add serials</Button>}
           </div>
-          <SerialTable productId={product.id} />
-          <AddSerialsDialog productId={product.id} open={addOpen} onOpenChange={setAddOpen} />
+          {canSeeSerials && <SerialTable productId={product.id} />}
+          {canSerials && (
+            <AddSerialsDialog productId={product.id} open={addOpen} onOpenChange={setAddOpen} pending={product.serials_pending} />
+          )}
         </section>
       )}
 

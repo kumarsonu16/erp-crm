@@ -10,6 +10,8 @@ import { DashboardPage } from '@/routes/dashboard'
 import { ProductDetailPage } from '@/routes/inventory/detail'
 import { InventoryPage } from '@/routes/inventory/index'
 import { NewProductPage } from '@/routes/inventory/new'
+import { validateSerialsSearch } from '@/routes/inventory/serialSearch'
+import { SerialLookupPage } from '@/routes/inventory/serials'
 import { BrandsPage } from '@/routes/masters/brands'
 import { CategoriesPage } from '@/routes/masters/categories'
 import { HsnPage } from '@/routes/masters/hsn'
@@ -85,9 +87,14 @@ const vendorDetail = createRoute({
 })
 const inventory = createRoute({ getParentRoute: () => shell, path: '/inventory', component: InventoryPage })
 const productNew = createRoute({ getParentRoute: () => shell, path: '/inventory/new', component: NewProductPage })
-// Placeholders until the opening stock and serial lookup screens land.
+// Placeholder until the opening stock screens land.
 const openingStock = createRoute({ getParentRoute: () => shell, path: '/inventory/opening-stock', component: () => <p>Coming soon</p> })
-const serialLookup = createRoute({ getParentRoute: () => shell, path: '/inventory/serials', component: () => <p>Coming soon</p> })
+const serialLookup = createRoute({
+  getParentRoute: () => shell,
+  path: '/inventory/serials',
+  component: SerialLookupPage,
+  validateSearch: validateSerialsSearch,
+})
 const productDetail = createRoute({
   getParentRoute: () => shell,
   path: '/inventory/$id',

@@ -41,6 +41,7 @@ import {
 } from './draftForm'
 import { CancelAndCorrectDialog } from './CancelAndCorrectDialog'
 import { useCancelAndCorrect, useCanCorrect } from './useCancelAndCorrect'
+import { LineSerials } from './LineSerials'
 import { InvoicePreview } from './InvoicePreview'
 import { issuesFor, type Issue } from './issues'
 import { formatFixed, formatMoney, ONE_RUPEE } from './money'
@@ -287,7 +288,14 @@ function ProductCell({ index, stock }: { index: number; stock: StockRow[] | unde
   const current = useWatch({ control: form.control, name: `lines.${index}.product` })
 
   if (!editable) {
-    if (draft.status !== 'draft') return <span>{s?.product_name ?? '—'}</span>
+    if (draft.status !== 'draft') {
+      return (
+        <div className="flex flex-col gap-1">
+          <span>{s?.product_name ?? '—'}</span>
+          {s?.serialized && s.product_id && <LineSerials invoiceId={draft.id} lineNo={index + 1} productId={s.product_id} entered={s.serials_entered} pending={s.serials_pending} />}
+        </div>
+      )
+    }
     return s?.product_id ? <Badge>Existing: {s.product_name}</Badge> : <Badge variant="muted">New product</Badge>
   }
 

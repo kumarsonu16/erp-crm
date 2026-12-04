@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { createMemoryHistory, createRootRoute, createRoute, createRouter, Outlet, RouterProvider } from '@tanstack/react-router'
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { toast } from 'sonner'
 import { vi } from 'vitest'
@@ -411,5 +411,49 @@ describe('ProductDetailPage', () => {
     mockFetch(() => json({}, 500))
     renderDetail(ALL)
     expect(await screen.findByText('Could not load product. Refresh to try again.')).toBeVisible()
+  })
+
+  it('unsaved_edits_survive_a_serial_refetch', async () => {
+    serve({ tracking_type: 'serialized' })
+    renderDetail(ALL)
+    const user = userEvent.setup()
+    const name = await screen.findByLabelText('Name')
+    await user.clear(name)
+    await user.type(name, 'Edited name')
+    // A serial change refetches the product with new counts; the typed name must survive.
+    act(() => lastQc.setQueryData(['product', 'p1'], { ...product, tracking_type: 'serialized', serial_count: 3 }))
+    await screen.findByText('(3)')
+    expect(screen.getByLabelText('Name')).toHaveValue('Edited name')
+  })
+
+  it('form_resets_to_server_values_after_own_save', async () => {
+    serve()
+    const info = vi.spyOn(toast, 'info').mockImplementation(() => '' as never)
+    renderDetail(ALL)
+    const user = userEvent.setup()
+    const gst = await screen.findByLabelText('GST %')
+    await user.clear(gst)
+    await user.type(gst, '12')
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(lastQc.isFetching()).toBe(0))
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(info).toHaveBeenCalledWith('No changes to save'))
+    info.mockRestore()
+  })
+
+  it('serial_table_and_add_gated_on_inventory_permissions', async () => {
+    serve({ tracking_type: 'serialized', serial_count: 2, serials_pending: 1 })
+    const { unmount } = renderDetail(['products.view', 'products.edit'])
+    await screen.findByRole('heading', { name: /Serial numbers/ })
+    expect(screen.queryByText(/Could not load serials/)).not.toBeInTheDocument()
+    expect(screen.queryByRole('columnheader', { name: 'Serial' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Add serials' })).not.toBeInTheDocument()
+    unmount()
+    units = [unit()]
+    serve({ tracking_type: 'serialized', serial_count: 1 })
+    renderDetail(['products.view', 'inventory.view'])
+    expect(await screen.findByText('SN001')).toBeVisible()
+    expect(screen.queryByRole('button', { name: 'Add serials' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Edit SN001' })).not.toBeInTheDocument()
   })
 })

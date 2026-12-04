@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
 import { Label } from '@/components/ui/label'
+import { SerialsRemovedNote } from './SerialsRemovedNote'
 
 /** Confirmation with an optional reason; `target` is the invoice being corrected, or null when closed. */
 export function CancelAndCorrectDialog({ target, onClose, onConfirm }: {
@@ -24,6 +25,7 @@ export function CancelAndCorrectDialog({ target, onClose, onConfirm }: {
       destructive
       onConfirm={() => target && onConfirm(target.id, reason)}
     >
+      {target && <SerialsRemovedNote invoiceId={target.id} />}
       <div className="flex flex-col gap-1">
         <Label htmlFor="correct-reason">Reason</Label>
         <textarea

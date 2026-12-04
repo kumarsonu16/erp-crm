@@ -16,6 +16,7 @@ import { Can, can } from '@/lib/can'
 import { formatDate } from '@/lib/date'
 import { type DateRange, rangeToDates } from '@/lib/dateRange'
 import { CancelAndCorrectDialog } from './CancelAndCorrectDialog'
+import { SerialsRemovedNote } from './SerialsRemovedNote'
 import { useCancelAndCorrect, useCanCorrect } from './useCancelAndCorrect'
 import { formatMoney } from './money'
 import { type PurchasesSearch, type StatusFilter, validatePurchasesSearch } from './search'
@@ -326,6 +327,7 @@ export function PurchasesPage() {
         destructive
         onConfirm={() => pending && action.mutate({ ...pending, reason })}
       >
+        {pending?.kind === 'cancel' && <SerialsRemovedNote invoiceId={pending.row.id} />}
         <div className="flex flex-col gap-1">
           <Label htmlFor="cancel-reason">Reason</Label>
           <textarea

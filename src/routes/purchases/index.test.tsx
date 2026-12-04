@@ -74,6 +74,7 @@ function recordGets(respond: (params: URLSearchParams) => unknown = () => page(r
   return { gets, last }
 }
 
+const lastFetchCount = () => (globalThis.fetch as unknown as { mock: { calls: unknown[] } }).mock.calls.length
 const table = () => screen.getByRole('table')
 const rowOf = (text: string) => within(table()).getByText(text).closest('tr')!
 const draftRow = () => within(table()).getByText('Draft').closest('tr')!
@@ -219,6 +220,37 @@ describe('PurchasesPage', () => {
     )
     await waitFor(() => expect(within(rowOf('PI/26-27/00001')).getByText('Cancelled')).toBeVisible())
     expect(screen.queryByText('review screen')).not.toBeInTheDocument()
+  })
+
+  it('cancel_dialog_warns_serials_removed', async () => {
+    const serials = new Map([['p1', [2, 3, 0]]])
+    mockFetch((req) => {
+      const path = new URL(req.url).pathname
+      const m = /^\/api\/crm\/purchase-invoices\/(.+)$/.exec(path)
+      if (m) return json({ id: m[1], lines: (serials.get(m[1]) ?? []).map((n) => ({ serials_entered: n })) })
+      return json(page(rows))
+    })
+    renderAt(() => <PurchasesPage />, authValue(DELETE_PERMS))
+    await screen.findByText('PI/26-27/00001')
+    const user = userEvent.setup()
+    await user.click(within(rowOf('PI/26-27/00001')).getByRole('button', { name: /^Cancel (PI|draft)/ }))
+    const dialog = await screen.findByRole('alertdialog', { name: 'Cancel invoice PI/26-27/00001?' })
+    expect(await within(dialog).findByText('5 serials will be removed')).toBeVisible()
+  })
+
+  it('cancel_dialog_has_no_serial_warning_when_none_entered', async () => {
+    mockFetch((req) => {
+      const path = new URL(req.url).pathname
+      if (path.endsWith('/p1')) return json({ id: 'p1', lines: [{ serials_entered: 0 }] })
+      return json(page(rows))
+    })
+    renderAt(() => <PurchasesPage />, authValue(DELETE_PERMS))
+    await screen.findByText('PI/26-27/00001')
+    const user = userEvent.setup()
+    await user.click(within(rowOf('PI/26-27/00001')).getByRole('button', { name: /^Cancel (PI|draft)/ }))
+    const dialog = await screen.findByRole('alertdialog')
+    await waitFor(() => expect(lastFetchCount()).toBeGreaterThan(1))
+    expect(dialog).not.toHaveTextContent('will be removed')
   })
 
   it('cancel_without_reason_sends_null', async () => {
