@@ -226,7 +226,7 @@ describe('ReviewInvoice', () => {
     renderReview()
     expect(await screen.findByText(/AI extraction is turned off/)).toBeVisible()
     expect(screen.getByText('At least one line is required')).toBeVisible()
-    await userEvent.setup().click(screen.getByRole('button', { name: /read again/i }))
+    await userEvent.setup().click(screen.getByRole('button', { name: /read with ai/i }))
     await waitFor(() => expect(calls.some((c) => c.path.endsWith('/extract'))).toBe(true))
     const call = calls.find((c) => c.path.endsWith('/extract'))!
     expect(call.method).toBe('POST')
@@ -239,7 +239,7 @@ describe('ReviewInvoice', () => {
     const calls = serve(edited)
     renderReview()
     const user = userEvent.setup()
-    await user.click(await screen.findByRole('button', { name: /read again/i }))
+    await user.click(await screen.findByRole('button', { name: /read with ai/i }))
     const dialog = await screen.findByRole('alertdialog')
     expect(calls.some((c) => c.path.endsWith('/extract'))).toBe(false)
     await user.click(within(dialog).getByRole('button', { name: /discard corrections/i }))
@@ -252,7 +252,7 @@ describe('ReviewInvoice', () => {
     const calls = serve(edited)
     renderReview()
     const user = userEvent.setup()
-    await user.click(await screen.findByRole('button', { name: /read again/i }))
+    await user.click(await screen.findByRole('button', { name: /read with ai/i }))
     await user.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: /keep my corrections/i }))
     await waitFor(() => expect(calls.some((c) => c.path.endsWith('/extract'))).toBe(true))
     expect(calls.find((c) => c.path.endsWith('/extract'))!.search).toBe('')
@@ -451,7 +451,7 @@ describe('ReviewInvoice', () => {
     renderReview()
     const user = userEvent.setup()
     await user.type(await screen.findByLabelText('Invoice number'), 'X')
-    await user.click(screen.getByRole('button', { name: /read again/i }))
+    await user.click(screen.getByRole('button', { name: /read with ai/i }))
     await waitFor(() => expect(calls.some((c) => c.path.endsWith('/extract'))).toBe(true))
     expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
     expect(calls.map((c) => c.method)).toEqual(['PUT', 'POST'])
@@ -474,7 +474,7 @@ describe('ReviewInvoice', () => {
     expect(screen.queryAllByRole('combobox')).toHaveLength(0)
     expect(screen.queryByRole('button', { name: 'Confirm' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Save' })).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: /read again/i })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /read with ai/i })).not.toBeInTheDocument()
     expect(screen.queryByText(/New vendor|Existing vendor|matched by/)).not.toBeInTheDocument()
   })
 
@@ -609,7 +609,7 @@ describe('ReviewInvoice', () => {
     expect(screen.getByText('Cancelled')).toBeVisible()
     expect(screen.queryAllByRole('textbox')).toHaveLength(0)
     expect(screen.queryByRole('button', { name: 'Confirm' })).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: /read again/i })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /read with ai/i })).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Back' })).toBeVisible()
   })
 
@@ -633,5 +633,67 @@ describe('ReviewInvoice', () => {
     expect(img).toHaveAttribute('src', 'blob:mock')
     unmount()
     expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:mock')
+  })
+
+  it('no_file_shows_placeholder_and_attach', async () => {
+    const calls: string[] = []
+    mockFetch((req) => {
+      calls.push(`${req.method} ${new URL(req.url).pathname}`)
+      return json(draft({ has_file: false, file_id: null }))
+    })
+    renderReview()
+    expect(await screen.findByText('No bill attached')).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Attach bill' })).toBeVisible()
+    expect(calls.some((c) => c.endsWith('/file'))).toBe(false)
+  })
+
+  it('attach_bill_uploads_and_shows_preview', async () => {
+    let attached = false
+    const calls: Call[] = []
+    mockFetch(async (req) => {
+      const url = new URL(req.url)
+      if (req.method !== 'GET') calls.push({ method: req.method, path: url.pathname, search: '', body: undefined })
+      if (req.method === 'POST' && url.pathname.endsWith('/file')) {
+        expect(req.headers.get('content-type')).toMatch(/multipart\/form-data/)
+        attached = true
+        return json(draft())
+      }
+      if (url.pathname.endsWith('/file')) return new Response('png', { headers: { 'content-type': 'image/png' } })
+      if (url.pathname.endsWith('/extract')) return json(draft())
+      if (url.pathname === '/api/crm/stock') return json([])
+      return json(attached ? draft() : draft({ has_file: false, file_id: null }))
+    })
+    renderReview()
+    const user = userEvent.setup()
+    expect(screen.queryByRole('button', { name: /read with ai/i })).not.toBeInTheDocument()
+    await screen.findByText('No bill attached')
+    await user.upload(screen.getByLabelText('Bill file'), new File(['x'], 'bill.png', { type: 'image/png' }))
+    expect(await screen.findByRole('img', { name: /invoice/i })).toBeVisible()
+    await user.click(screen.getByRole('button', { name: /read with ai/i }))
+    await waitFor(() => expect(calls.some((c) => c.path.endsWith('/extract'))).toBe(true))
+    expect(calls[0].path.endsWith('/file')).toBe(true)
+  })
+
+  it('read_with_ai_hidden_without_file', async () => {
+    serve(draft({ has_file: false, file_id: null }))
+    renderReview()
+    await screen.findByText('No bill attached')
+    expect(screen.queryByRole('button', { name: /read with ai/i })).not.toBeInTheDocument()
+  })
+
+  it('open_in_drive_link_when_file_url', async () => {
+    serve(draft({ file_url: 'https://drive.google.com/file/d/abc/view' }))
+    renderReview()
+    const a = await screen.findByRole('link', { name: 'Open in Google Drive' })
+    expect(a).toHaveAttribute('href', 'https://drive.google.com/file/d/abc/view')
+    expect(a).toHaveAttribute('target', '_blank')
+    expect(a).toHaveAttribute('rel', 'noopener noreferrer')
+  })
+
+  it('attach_hidden_for_confirmed', async () => {
+    serve(draft({ status: 'confirmed', number: 'PI/26-27/00001' }))
+    renderReview()
+    await screen.findByText('PI/26-27/00001')
+    expect(screen.queryByRole('button', { name: 'Attach bill' })).not.toBeInTheDocument()
   })
 })

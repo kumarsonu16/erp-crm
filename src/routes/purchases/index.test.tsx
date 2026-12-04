@@ -434,4 +434,26 @@ describe('PurchasesPage', () => {
     expect(router.state.location.search).toEqual({})
     expect(screen.getByRole('searchbox', { name: 'Search purchases' })).toHaveValue('')
   })
+
+  it('enter_manually_creates_and_opens_review', async () => {
+    const posts: string[] = []
+    mockFetch((req) => {
+      const url = new URL(req.url)
+      if (req.method === 'POST') {
+        posts.push(url.pathname)
+        return json({ id: 'new1', status: 'draft' }, 201)
+      }
+      return json(page(rows))
+    })
+    renderAt(() => <PurchasesPage />, authValue(['purchases.view', 'invoice_ai.create']))
+    await userEvent.click(await screen.findByRole('button', { name: 'Enter manually' }))
+    expect(await screen.findByText('review screen')).toBeVisible()
+    expect(posts).toEqual(['/api/crm/purchase-invoices/manual'])
+  })
+
+  it('enter_manually_hidden_without_invoice_ai_create', async () => {
+    renderAt(() => <PurchasesPage />, authValue(['purchases.view']))
+    await screen.findByText('PI/26-27/00001')
+    expect(screen.queryByRole('button', { name: 'Enter manually' })).not.toBeInTheDocument()
+  })
 })

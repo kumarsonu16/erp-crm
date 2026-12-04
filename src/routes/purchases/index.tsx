@@ -1,6 +1,6 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate, useSearch } from '@tanstack/react-router'
-import { Ban, ExternalLink, Eye, FileUp, Search, Trash2 } from 'lucide-react'
+import { Ban, ExternalLink, Eye, FileUp, PencilLine, Search, Trash2 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
 import type { components } from '@/api/schema'
@@ -126,6 +126,20 @@ export function PurchasesPage() {
     })
   }, [pastEnd, lastPage, navigate])
 
+  const manual = useMutation({
+    mutationFn: async () => {
+      const { data, error, response } = await api.POST('/api/crm/purchase-invoices/manual')
+      if (!data) throw new ActionError(formatApiError(error, response.status, 'Could not start a manual invoice.').message)
+      return data
+    },
+    onSuccess: (d) => {
+      qc.setQueryData(['purchase-invoice', d.id], d)
+      void qc.invalidateQueries({ queryKey: ['purchase-invoices'] })
+      open(d.id)
+    },
+    onError: (e) => toast.error(e.message),
+  })
+
   const action = useMutation({
     mutationFn: async ({ kind, row, reason }: NonNullable<Pending> & { reason: string }) => {
       const path = { invoice_id: row.id }
@@ -160,9 +174,14 @@ export function PurchasesPage() {
       <div className="flex items-center justify-between gap-3">
         <h1 className="text-xl font-semibold">Purchases</h1>
         <Can code="invoice_ai.create">
-          <Link to="/purchases/upload" className="inline-flex h-8 items-center justify-center gap-1.5 whitespace-nowrap rounded-md bg-primary px-3 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90">
-            <FileUp className="h-4 w-4" aria-hidden /> Upload invoice
-          </Link>
+          <div className="flex items-center gap-2">
+            <Button type="button" variant="outline" size="sm" disabled={manual.isPending} onClick={() => manual.mutate()}>
+              <PencilLine className="h-4 w-4" aria-hidden /> Enter manually
+            </Button>
+            <Link to="/purchases/upload" className="inline-flex h-8 items-center justify-center gap-1.5 whitespace-nowrap rounded-md bg-primary px-3 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90">
+              <FileUp className="h-4 w-4" aria-hidden /> Upload invoice
+            </Link>
+          </div>
         </Can>
       </div>
       <div className="flex flex-wrap items-center gap-2">

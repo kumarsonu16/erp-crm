@@ -3,12 +3,13 @@ import { useAuth } from '@/auth/AuthProvider'
 
 type State = { status: 'loading' } | { status: 'error' } | { status: 'ready'; url: string; type: string }
 
-/** Shows the uploaded invoice; bytes come through the authenticated client. Key it by `id`. */
-export function InvoicePreview({ id }: { id: string }) {
+/** Shows the uploaded invoice; bytes come through the authenticated client. Key it by `id` and file. */
+export function InvoicePreview({ id, hasFile = true }: { id: string; hasFile?: boolean }) {
   const { api } = useAuth()
   const [state, setState] = useState<State>({ status: 'loading' })
 
   useEffect(() => {
+    if (!hasFile) return
     let cancelled = false
     let url: string | null = null
     void (async () => {
@@ -30,8 +31,9 @@ export function InvoicePreview({ id }: { id: string }) {
       cancelled = true
       if (url) URL.revokeObjectURL(url)
     }
-  }, [api, id])
+  }, [api, id, hasFile])
 
+  if (!hasFile) return <p className="p-4 text-sm text-muted-foreground">No bill attached</p>
   if (state.status === 'loading') return <p className="p-4 text-sm text-muted-foreground">Loading invoice…</p>
   if (state.status === 'error') return <p className="p-4 text-sm text-destructive">Could not load the invoice file.</p>
   if (state.type.startsWith('application/pdf')) {

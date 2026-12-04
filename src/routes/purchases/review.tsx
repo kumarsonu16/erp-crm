@@ -1,8 +1,8 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
-import { Plus, RotateCw, Trash2 } from 'lucide-react'
-import { createContext, use, useMemo, useState, type ReactNode } from 'react'
+import { ExternalLink, Paperclip, Plus, RotateCw, Trash2 } from 'lucide-react'
+import { createContext, use, useMemo, useRef, useState, type ReactNode } from 'react'
 import { get, useFieldArray, useForm, useWatch, type UseFormReturn } from 'react-hook-form'
 import { toast } from 'sonner'
 import { StockError, stockQueryOptions } from '@/api/stock'
@@ -593,9 +593,9 @@ function InvoiceForm({
     )()
   }
 
-  const retryButton = editable && (
+  const retryButton = editable && draft.has_file && (
     <Button type="button" variant="outline" size="sm" disabled={busy} onClick={onRetry}>
-      <RotateCw className="h-4 w-4" aria-hidden /> Read again
+      <RotateCw className="h-4 w-4" aria-hidden /> Read with AI
     </Button>
   )
 
@@ -696,6 +696,58 @@ function InvoiceForm({
   )
 }
 
+const BILL_ACCEPT = '.pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png'
+
+/** Attaches (or replaces) the bill on a draft; does not read it. */
+function AttachBill({ draft, onAttached }: { draft: DraftOut; onAttached: (d: DraftOut) => void }) {
+  const { api } = useAuth()
+  const qc = useQueryClient()
+  const input = useRef<HTMLInputElement>(null)
+  const [busy, setBusy] = useState(false)
+
+  const attach = async (f: File) => {
+    setBusy(true)
+    try {
+      const { data, error, response } = await api.POST('/api/crm/purchase-invoices/{invoice_id}/file', {
+        params: { path: { invoice_id: draft.id } },
+        body: { file: f as unknown as string },
+        bodySerializer: (b) => {
+          const fd = new FormData()
+          fd.append('file', b.file as unknown as Blob)
+          return fd
+        },
+      })
+      if (!data) throw failure(error, response.status, 'Could not attach the bill.')
+      onAttached(data)
+      void qc.invalidateQueries({ queryKey: ['purchase-invoices'] })
+    } catch (e) {
+      toast.error(e instanceof ApiFailure ? e.message : 'Something went wrong, try again.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <>
+      <Button type="button" variant="outline" size="sm" disabled={busy} onClick={() => input.current?.click()}>
+        <Paperclip className="h-4 w-4" aria-hidden /> Attach bill
+      </Button>
+      <input
+        ref={input}
+        type="file"
+        aria-label="Bill file"
+        accept={BILL_ACCEPT}
+        className="sr-only"
+        onChange={(e) => {
+          const f = e.target.files?.[0]
+          e.target.value = ''
+          if (f) void attach(f)
+        }}
+      />
+    </>
+  )
+}
+
 /** Review screen for one purchase invoice draft; read-only once confirmed. */
 export function ReviewInvoice({ id }: { id: string }) {
   const { api, permissions } = useAuth()
@@ -720,8 +772,23 @@ export function ReviewInvoice({ id }: { id: string }) {
   const editable = draft.status === 'draft' && can(permissions, 'invoice_ai.create')
   return (
     <div className="grid gap-4 xl:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
-      <Card className="self-start p-2 xl:sticky xl:top-4">
-        <InvoicePreview key={id} id={id} />
+      <Card className="flex flex-col gap-2 self-start p-2 xl:sticky xl:top-4">
+        {(editable || draft.file_url) && (
+          <div className="flex flex-wrap items-center gap-2 px-2 pt-1">
+            {editable && <AttachBill draft={draft} onAttached={(d) => qc.setQueryData(key, d)} />}
+            {draft.file_url && (
+              <a
+                href={draft.file_url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex h-8 items-center gap-1.5 rounded-md border border-input bg-card px-3 text-sm font-medium hover:bg-accent"
+              >
+                <ExternalLink className="h-4 w-4" aria-hidden /> Open in Google Drive
+              </a>
+            )}
+          </div>
+        )}
+        <InvoicePreview key={`${id}-${draft.file_id ?? ''}`} id={id} hasFile={draft.has_file} />
       </Card>
       <Card className="p-4">
         <InvoiceForm
