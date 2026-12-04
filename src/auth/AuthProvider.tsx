@@ -14,6 +14,8 @@ export interface AuthState {
   loading: boolean
   login: (email: string, password: string) => Promise<void>
   logout: () => Promise<void>
+  /** Re-fetches the signed-in user (e.g. after their role's permissions change). */
+  refreshUser: () => Promise<void>
   api: ApiClient
 }
 
@@ -135,9 +137,17 @@ export function AuthProvider({ children, baseUrl = DEFAULT_BASE }: { children: R
     clearSession()
   }, [plain, clearSession])
 
+  const refreshUser = useCallback(async () => {
+    try {
+      await loadMe()
+    } catch {
+      // Keep the current profile; the next page load picks up the change.
+    }
+  }, [loadMe])
+
   const value = useMemo<AuthState>(
-    () => ({ user, permissions: new Set(user?.permissions ?? []), loading, login, logout, api }),
-    [user, loading, login, logout, api],
+    () => ({ user, permissions: new Set(user?.permissions ?? []), loading, login, logout, refreshUser, api }),
+    [user, loading, login, logout, refreshUser, api],
   )
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
 }

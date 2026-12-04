@@ -46,6 +46,7 @@ export function authValue(perms: string[], over: Partial<AuthState> = {}): AuthS
     loading: false,
     login: vi.fn(),
     logout: vi.fn(),
+    refreshUser: vi.fn(async () => {}),
     api: createApiClient({
       baseUrl: BASE,
       getToken: () => 'tok',
