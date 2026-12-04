@@ -1,15 +1,16 @@
 import { useQuery } from '@tanstack/react-query'
-import { useNavigate } from '@tanstack/react-router'
+import { Link, useNavigate } from '@tanstack/react-router'
 import { useState } from 'react'
 import { stockQueryOptions } from '@/api/stock'
 import { useAuth } from '@/auth/AuthProvider'
+import { can } from '@/lib/can'
 import { Badge } from '@/components/ui/badge'
 import { Card } from '@/components/ui/card'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { formatMoney } from '@/routes/purchases/money'
 
 export function InventoryPage() {
-  const { api } = useAuth()
+  const { api, permissions } = useAuth()
   const navigate = useNavigate()
   const [includeInactive, setIncludeInactive] = useState(false)
   const list = useQuery(stockQueryOptions(api, includeInactive))
@@ -18,10 +19,19 @@ export function InventoryPage() {
     <div className="flex flex-col gap-4">
       <div className="flex items-center justify-between gap-3">
         <h1 className="text-xl font-semibold">Inventory</h1>
-        <label className="flex items-center gap-2 text-sm">
-          <input type="checkbox" checked={includeInactive} onChange={(e) => setIncludeInactive(e.target.checked)} />
-          Show inactive
-        </label>
+        <div className="flex items-center gap-4">
+          <label className="flex items-center gap-2 text-sm">
+            <input type="checkbox" checked={includeInactive} onChange={(e) => setIncludeInactive(e.target.checked)} />
+            Show inactive
+          </label>
+          <Link to="/inventory/opening-stock" className="text-sm hover:underline">Opening stock</Link>
+          <Link to="/inventory/serials" className="text-sm hover:underline">Serial lookup</Link>
+          {can(permissions, 'products.create') && (
+            <Link to="/inventory/new" className="inline-flex h-8 items-center rounded-md bg-primary px-3 text-sm font-medium text-primary-foreground hover:bg-primary/90">
+              + New product
+            </Link>
+          )}
+        </div>
       </div>
       <Card className="overflow-hidden">
         <Table>
@@ -57,6 +67,9 @@ export function InventoryPage() {
                 <TableCell>
                   {r.name}
                   {r.status === 'inactive' && <Badge variant="muted" className="ml-2">Inactive</Badge>}
+                  {r.tracking_type === 'serialized' && r.serials_pending > 0 && (
+                    <Badge variant="muted" className="ml-2">Serials pending: {r.serials_pending}</Badge>
+                  )}
                 </TableCell>
                 <TableCell>{r.part_code ?? '—'}</TableCell>
                 <TableCell>{r.brand_name ?? '—'}</TableCell>

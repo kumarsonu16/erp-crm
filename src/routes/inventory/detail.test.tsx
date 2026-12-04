@@ -11,6 +11,7 @@ import { ProductDetailPage } from './detail'
 const product = {
   id: 'p1', name: 'Wireless keyboard', part_code: 'WK-1', hsn: { id: 'h1', code: '8471', current_rate: '18.00' }, unit: 'pcs', gst_rate: '18.00', status: 'active',
   on_hand: '7.000', avg_cost: '1510400.5', can_delete: true,
+  tracking_type: 'quantity', warranty_months: null, serials_pending: 0, serial_count: 0,
   movements: [
     { created_at: '2026-11-02T10:00:00Z', type: 'purchase_receipt', qty: '10.000', unit_cost: '100', vendor_name: 'Acme Traders', invoice_id: 'i1', invoice_number: 'PUR-0001' },
     { created_at: '2026-11-05T10:00:00Z', type: 'purchase_return', qty: '-3.000', unit_cost: '100', vendor_name: 'Acme Traders', invoice_id: 'i1', invoice_number: 'PUR-0001' },
@@ -33,10 +34,17 @@ const hsnList = {
 const withMasters = {
   brand: { id: 'b1', name: 'Logi' }, category: { id: 'c1', name: 'Peripherals' }, subcategory: { id: 's1', name: 'Keyboards' },
 }
-const ALL = ['inventory.view', 'products.view', 'products.edit', 'products.delete']
+const ALL = ['inventory.view', 'inventory.edit', 'products.view', 'products.edit', 'products.delete']
+const unit = (over: Record<string, unknown> = {}) => ({
+  id: 'u1', serial: 'SN001', imei: null, notes: null, customer_id: null, sold_at: null, created_at: '2026-11-02T10:00:00Z',
+  product: { id: 'p1', name: 'Wireless keyboard' }, status: 'in_stock', vendor_id: 'v1', vendor_name: 'Acme Traders',
+  purchase_date: '2026-11-02', vendor_warranty_until: '2027-11-02', warranty_active: true,
+  source: { type: 'purchase_invoice', id: 'i1', line_id: 'l1', line_no: 2, number: 'PUR-0001' }, ...over,
+})
+let units: unknown[] = []
 
 interface Call { method: string; path: string; body: unknown }
-const patches = (c: Call[]) => c.filter((x) => x.method === 'PATCH')
+const patches = (c: Call[]) => c.filter((x) => x.method === 'PATCH' && x.path === '/api/crm/products/p1')
 
 function serve(over: Record<string, unknown> = {}, opts: { patch?: () => Response; del?: () => Response } = {}) {
   const calls: Call[] = []
@@ -47,6 +55,7 @@ function serve(over: Record<string, unknown> = {}, opts: { patch?: () => Respons
     if (req.method === 'GET') {
       if (url.pathname === '/api/crm/brands') return json(brandsList)
       if (url.pathname === '/api/crm/categories') return json(tree)
+      if (url.pathname === '/api/crm/serials') return json({ items: units, total: units.length })
       if (url.pathname === '/api/crm/hsn') {
         const q = url.searchParams.get('q')
         return json(q ? { ...hsnList, items: hsnList.items.filter((h) => h.code.includes(q)) } : hsnList)
@@ -55,6 +64,7 @@ function serve(over: Record<string, unknown> = {}, opts: { patch?: () => Respons
     }
     const text = await req.text()
     calls[calls.length - 1].body = text ? JSON.parse(text) : undefined
+    if (url.pathname.startsWith('/api/crm/serials/')) return req.method === 'PATCH' ? json(unit()) : json({ result: 'deleted' })
     if (req.method === 'PATCH') {
       const res = opts.patch?.()
       if (res) return res
@@ -85,6 +95,75 @@ function renderDetail(perms: string[]) {
 }
 
 describe('ProductDetailPage', () => {
+  beforeEach(() => { units = [] })
+
+  it('tracking_switch_and_warranty_patch', async () => {
+    const calls = serve()
+    renderDetail(ALL)
+    const user = userEvent.setup()
+    await user.selectOptions(await screen.findByLabelText('Tracking'), 'serialized')
+    await user.type(screen.getByLabelText('Warranty (months)'), '24')
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(patches(calls)).toHaveLength(1))
+    expect(patches(calls)[0].body).toEqual({ tracking_type: 'serialized', warranty_months: 24 })
+  })
+
+  it('switch_back_409_message_shown', async () => {
+    serve({ tracking_type: 'serialized', serial_count: 2 }, { patch: () => json({ detail: "Remove this product's serial numbers first" }, 409) })
+    renderDetail(ALL)
+    const user = userEvent.setup()
+    await user.selectOptions(await screen.findByLabelText('Tracking'), 'quantity')
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent("Remove this product's serial numbers first")
+  })
+
+  it('serials_section_lists_units_with_warranty_marker', async () => {
+    units = [unit(), unit({ id: 'u2', serial: 'SN002', warranty_active: false, vendor_warranty_until: '2026-01-01' })]
+    serve({ tracking_type: 'serialized', serial_count: 2, serials_pending: 3 })
+    renderDetail(ALL)
+    expect(await screen.findByText('SN001')).toBeVisible()
+    expect(screen.getByText('SN002')).toBeVisible()
+    expect(screen.getByText('In warranty')).toBeVisible()
+    expect(screen.getByText('Expired')).toBeVisible()
+    expect(screen.getByText('02-11-2027')).toBeVisible()
+    expect(screen.getByText('Serials pending: 3')).toBeVisible()
+    expect(screen.getAllByText('PUR-0001 · line 2')).toHaveLength(2)
+    expect(screen.getByRole('button', { name: 'Add serials' })).toBeVisible()
+  })
+
+  it('no_serials_section_for_quantity_product', async () => {
+    serve()
+    renderDetail(ALL)
+    await screen.findByLabelText('Name')
+    expect(screen.queryByRole('heading', { name: /Serial numbers/ })).not.toBeInTheDocument()
+  })
+
+  it('edit_unit_status_defective', async () => {
+    units = [unit()]
+    const calls = serve({ tracking_type: 'serialized', serial_count: 1 })
+    renderDetail(ALL)
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole('button', { name: 'Edit SN001' }))
+    await user.selectOptions(screen.getByLabelText('Unit status'), 'defective')
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(calls.some((c) => c.method === 'PATCH' && c.path === '/api/crm/serials/u1')).toBe(true))
+    expect(calls.find((c) => c.path === '/api/crm/serials/u1')?.body).toEqual({ status: 'defective' })
+  })
+
+  it('delete_unit_confirm', async () => {
+    units = [unit(), unit({ id: 'u3', serial: 'SOLD1', status: 'sold', customer_id: 'c1' })]
+    const calls = serve({ tracking_type: 'serialized', serial_count: 2 })
+    renderDetail(ALL)
+    const user = userEvent.setup()
+    await screen.findByText('SOLD1')
+    expect(screen.queryByRole('button', { name: 'Delete SOLD1' })).not.toBeInTheDocument()
+    await user.click(await screen.findByRole('button', { name: 'Delete SN001' }))
+    expect(screen.getByText('Delete serial SN001?')).toBeVisible()
+    expect(calls.some((c) => c.method === 'DELETE')).toBe(false)
+    await user.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Delete' }))
+    await waitFor(() => expect(calls.some((c) => c.method === 'DELETE' && c.path === '/api/crm/serials/u1')).toBe(true))
+  })
+
   it('detail_shows_movements', async () => {
     serve()
     renderDetail(ALL)

@@ -1,0 +1,158 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useState } from 'react'
+import { toast } from 'sonner'
+import { invalidateSerialViews, sourceLinesQueryOptions } from '@/api/serials'
+import type { components } from '@/api/schema'
+import { useAuth } from '@/auth/AuthProvider'
+import { Button } from '@/components/ui/button'
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { Label } from '@/components/ui/label'
+import { formatApiError } from '@/lib/apiError'
+import { formatDate } from '@/lib/date'
+import { parseSerials } from './parseSerials'
+
+type Source = components['schemas']['SerialSource']
+type SourceLine = components['schemas']['SourceLineOut']
+
+/** A fixed source: when given, the dialog does not offer the source select. */
+export interface FixedSource {
+  source: Source
+  /** Shown instead of the select, e.g. "PUR-0001 · line 2". */
+  label?: string
+  /** Units already entered / line quantity, for the "x of y serials" count. */
+  entered?: number
+  qty?: number
+}
+
+interface Props {
+  productId: string
+  source?: FixedSource
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  onDone?: () => void
+}
+
+const isWhole = (qty: string) => Number.isInteger(Number(qty))
+const toSource = (l: SourceLine): Source =>
+  l.type === 'purchase_invoice' ? { purchase_invoice_line_id: l.line_id } : { opening_stock_line_id: l.line_id }
+const lineKey = (l: SourceLine) => `${l.type}:${l.line_id}`
+const lineLabel = (l: SourceLine) => {
+  const base = `${l.type === 'opening_stock' ? 'Opening' : 'Purchase'} ${l.number ?? 'draft'} · line ${l.line_no}`
+  const meta = [l.vendor, l.date ? formatDate(l.date) : null].filter(Boolean).join(' · ')
+  const used = `${l.entered} of ${l.qty} entered`
+  return isWhole(l.qty) ? `${base}${meta ? ` · ${meta}` : ''} · ${used}` : `${base} · quantity not whole`
+}
+
+const CLASH = 'Already on file:'
+
+export function AddSerialsDialog({ productId, source, open, onOpenChange, onDone }: Props) {
+  const { api } = useAuth()
+  const qc = useQueryClient()
+  const [text, setText] = useState('')
+  const [picked, setPicked] = useState('')
+  const [error, setError] = useState<string | null>(null)
+
+  const lines = useQuery(sourceLinesQueryOptions(api, productId, open && !source))
+  const options = lines.data ?? []
+  const line = options.find((l) => lineKey(l) === picked)
+  const parsed = parseSerials(text)
+
+  const entered = source ? source.entered : line?.entered
+  const qty = source ? source.qty : line ? Number(line.qty) : undefined
+  const room = entered != null && qty != null ? Math.max(0, qty - entered) : undefined
+  const over = room != null && parsed.length > room
+
+  const chosen: Source | null = source ? source.source : line ? toSource(line) : null
+
+  const post = useMutation({
+    mutationFn: async () => {
+      if (!chosen) throw new Error('no source')
+      const { data, error: err, response } = await api.POST('/api/crm/serials/batch', {
+        body: { source: chosen, units: parsed },
+      })
+      if (!response.ok || !data) throw new Error(formatApiError(err, response.status, 'Could not add the serials.').message)
+      return data
+    },
+    onSuccess: (data) => {
+      toast.success(`${data.length} ${data.length === 1 ? 'serial' : 'serials'} added`)
+      invalidateSerialViews(qc)
+      setText('')
+      setPicked('')
+      setError(null)
+      onOpenChange(false)
+      onDone?.()
+    },
+    onError: (e) => setError(e instanceof Error ? e.message : 'Something went wrong, try again.'),
+  })
+
+  const clashes = error?.startsWith(CLASH) ? error.slice(CLASH.length).split(',').map((s) => s.trim()).filter(Boolean) : null
+
+  return (
+    <Dialog open={open} onOpenChange={(o) => { if (!o) setError(null); onOpenChange(o) }}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Add serials</DialogTitle>
+          <DialogDescription>One unit per line: SERIAL, IMEI (IMEI optional). Paste or scan.</DialogDescription>
+        </DialogHeader>
+        <div className="flex flex-col gap-3">
+          {source ? (
+            source.label && <p className="text-sm">{source.label}</p>
+          ) : (
+            <div className="flex flex-col gap-1">
+              <Label htmlFor="serial-source">Source line</Label>
+              <select
+                id="serial-source"
+                className="h-8 rounded-md border border-input bg-card px-2 text-sm"
+                value={picked}
+                onChange={(e) => setPicked(e.target.value)}
+              >
+                <option value="">Select a purchase or opening stock line</option>
+                {options.map((l) => (
+                  <option key={lineKey(l)} value={lineKey(l)} disabled={!isWhole(l.qty)}>{lineLabel(l)}</option>
+                ))}
+              </select>
+              {lines.isSuccess && options.length === 0 && (
+                <p className="text-xs text-muted-foreground">No confirmed purchase or opening stock lines have room for serials.</p>
+              )}
+              {lines.isError && <p className="text-xs text-destructive">Could not load source lines.</p>}
+            </div>
+          )}
+          <div className="flex flex-col gap-1">
+            <Label htmlFor="serial-text">Serials</Label>
+            <textarea
+              id="serial-text"
+              rows={8}
+              className="rounded-md border border-input bg-card px-2 py-1 font-mono text-sm"
+              value={text}
+              onChange={(e) => setText(e.target.value)}
+            />
+            <p className={over ? 'text-xs text-destructive' : 'text-xs text-muted-foreground'} aria-live="polite">
+              {room != null ? `${parsed.length} of ${room} serials` : `${parsed.length} serials`}
+              {over && ' (more than the line has room for)'}
+            </p>
+          </div>
+          {error && (
+            <div role="alert" className="text-sm text-destructive">
+              {clashes ? (
+                <>
+                  <p>{CLASH}</p>
+                  <ul className="list-disc pl-5">
+                    {clashes.map((c) => <li key={c}>{c}</li>)}
+                  </ul>
+                </>
+              ) : (
+                error
+              )}
+            </div>
+          )}
+        </div>
+        <DialogFooter>
+          <Button variant="outline" onClick={() => onOpenChange(false)}>Cancel</Button>
+          <Button disabled={!chosen || parsed.length === 0 || over || post.isPending} onClick={() => { setError(null); post.mutate() }}>
+            Add serials
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  )
+}

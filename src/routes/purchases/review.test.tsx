@@ -56,7 +56,7 @@ function draft(over: Partial<DraftOut> = {}): DraftOut {
     data,
     extracted: data,
     vendor: { vendor_id: null, name: null, matched_by: null, gstin_differs: false, inactive: false, name_matches: [] },
-    lines: [{ product_id: null, product_name: null, matched_by: null, inactive: false }],
+    lines: [{ product_id: null, product_name: null, matched_by: null, inactive: false, serialized: false, serials_entered: 0, serials_pending: 0 }],
     errors: [],
     warnings: [],
     has_corrections: false,
@@ -189,13 +189,13 @@ describe('ReviewInvoice', () => {
   })
 
   it('inactive_product_badge', async () => {
-    serve(draft({ lines: [{ product_id: 'p1', product_name: 'Wireless keyboard', matched_by: 'part_code', inactive: true }] }))
+    serve(draft({ lines: [{ product_id: 'p1', product_name: 'Wireless keyboard', matched_by: 'part_code', inactive: true, serialized: false, serials_entered: 0, serials_pending: 0 }] }))
     renderReview()
     expect(await screen.findByText('Inactive product')).toBeVisible()
   })
 
   it('active_product_has_no_inactive_badge', async () => {
-    serve(draft({ lines: [{ product_id: 'p1', product_name: 'Wireless keyboard', matched_by: 'part_code', inactive: false }] }))
+    serve(draft({ lines: [{ product_id: 'p1', product_name: 'Wireless keyboard', matched_by: 'part_code', inactive: false, serialized: false, serials_entered: 0, serials_pending: 0 }] }))
     renderReview()
     await screen.findByText('Existing: Wireless keyboard')
     expect(screen.queryByText('Inactive product')).not.toBeInTheDocument()
@@ -220,14 +220,14 @@ describe('ReviewInvoice', () => {
   })
 
   it('hsn_new_tag_when_not_in_master', async () => {
-    serve(draft({ lines: [{ product_id: null, product_name: null, matched_by: null, inactive: false, hsn_in_master: false }] }))
+    serve(draft({ lines: [{ product_id: null, product_name: null, matched_by: null, inactive: false, hsn_in_master: false, serialized: false, serials_entered: 0, serials_pending: 0 }] }))
     renderReview()
     await screen.findByLabelText('Line 1 HSN')
     expect(screen.getByText('new')).toBeVisible()
   })
 
   it('no_hsn_tag_when_in_master_or_unknown', async () => {
-    serve(draft({ lines: [{ product_id: null, product_name: null, matched_by: null, inactive: false, hsn_in_master: true }] }))
+    serve(draft({ lines: [{ product_id: null, product_name: null, matched_by: null, inactive: false, hsn_in_master: true, serialized: false, serials_entered: 0, serials_pending: 0 }] }))
     renderReview()
     await screen.findByLabelText('Line 1 HSN')
     expect(screen.queryByText('new')).not.toBeInTheDocument()
@@ -491,7 +491,7 @@ describe('ReviewInvoice', () => {
         status: 'confirmed',
         number: 'PI/26-27/00001',
         vendor: { vendor_id: 'v1', name: 'Digit Computers Pvt Ltd', matched_by: 'chosen', gstin_differs: false, inactive: false, name_matches: [] },
-        lines: [{ product_id: 'p1', product_name: 'Wireless keyboard', matched_by: 'chosen', inactive: false }],
+        lines: [{ product_id: 'p1', product_name: 'Wireless keyboard', matched_by: 'chosen', inactive: false, serialized: false, serials_entered: 0, serials_pending: 0 }],
       }),
     )
     renderReview()
@@ -565,7 +565,7 @@ describe('ReviewInvoice', () => {
         status: 'confirmed',
         number: 'PI/26-27/00001',
         data: { ...data, lines: [{ ...line, cess: '12.75' }] },
-        lines: [{ product_id: 'p1', product_name: 'Wireless keyboard', matched_by: 'chosen', inactive: false }],
+        lines: [{ product_id: 'p1', product_name: 'Wireless keyboard', matched_by: 'chosen', inactive: false, serialized: false, serials_entered: 0, serials_pending: 0 }],
       }),
     )
     renderReview()

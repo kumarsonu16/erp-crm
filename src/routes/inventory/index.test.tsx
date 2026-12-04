@@ -8,7 +8,7 @@ import { router as appRouter } from '@/router'
 import { authValue, json, mockFetch } from '@/test/utils'
 import { InventoryPage } from './index'
 
-const row = { product_id: 'x', name: 'Bolt', part_code: 'B-1', brand_name: 'Logi', category_name: 'Fasteners', on_hand: '12.000', avg_cost: '1234.5', last_vendor_name: null, status: 'active' }
+const row = { product_id: 'x', name: 'Bolt', part_code: 'B-1', brand_name: 'Logi', category_name: 'Fasteners', on_hand: '12.000', avg_cost: '1234.5', last_vendor_name: null, status: 'active', tracking_type: 'quantity', serials_pending: 0 }
 
 let lastQc: QueryClient
 function renderAt(value: AuthState, qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })) {
@@ -27,6 +27,24 @@ function renderAt(value: AuthState, qc = new QueryClient({ defaultOptions: { que
 }
 
 describe('InventoryPage', () => {
+  it('inventory_list_pending_badge_and_links', async () => {
+    mockFetch(() => json([row, { ...row, product_id: 'y', name: 'SSD', tracking_type: 'serialized', serials_pending: 4 }]))
+    renderAt(authValue(['inventory.view', 'products.create']))
+    await screen.findByText('SSD')
+    expect(screen.getByText('Serials pending: 4')).toBeVisible()
+    expect(screen.getAllByText(/Serials pending/)).toHaveLength(1)
+    expect(screen.getByRole('link', { name: '+ New product' })).toHaveAttribute('href', '/inventory/new')
+    expect(screen.getByRole('link', { name: 'Opening stock' })).toHaveAttribute('href', '/inventory/opening-stock')
+    expect(screen.getByRole('link', { name: 'Serial lookup' })).toHaveAttribute('href', '/inventory/serials')
+  })
+
+  it('new_product_link_hidden_without_permission', async () => {
+    mockFetch(() => json([row]))
+    renderAt(authValue(['inventory.view']))
+    await screen.findByText('Bolt')
+    expect(screen.queryByRole('link', { name: '+ New product' })).not.toBeInTheDocument()
+  })
+
   it('lists_stock_with_money_format', async () => {
     mockFetch(() => json([row]))
     renderAt(authValue(['inventory.view']))

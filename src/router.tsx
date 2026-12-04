@@ -9,6 +9,7 @@ import { validateCustomersSearch } from '@/routes/customers/search'
 import { DashboardPage } from '@/routes/dashboard'
 import { ProductDetailPage } from '@/routes/inventory/detail'
 import { InventoryPage } from '@/routes/inventory/index'
+import { NewProductPage } from '@/routes/inventory/new'
 import { BrandsPage } from '@/routes/masters/brands'
 import { CategoriesPage } from '@/routes/masters/categories'
 import { HsnPage } from '@/routes/masters/hsn'
@@ -83,6 +84,10 @@ const vendorDetail = createRoute({
   },
 })
 const inventory = createRoute({ getParentRoute: () => shell, path: '/inventory', component: InventoryPage })
+const productNew = createRoute({ getParentRoute: () => shell, path: '/inventory/new', component: NewProductPage })
+// Placeholders until the opening stock and serial lookup screens land.
+const openingStock = createRoute({ getParentRoute: () => shell, path: '/inventory/opening-stock', component: () => <p>Coming soon</p> })
+const serialLookup = createRoute({ getParentRoute: () => shell, path: '/inventory/serials', component: () => <p>Coming soon</p> })
 const productDetail = createRoute({
   getParentRoute: () => shell,
   path: '/inventory/$id',
@@ -131,7 +136,7 @@ const fallback = createRoute({
   },
 })
 
-const routeTree = root.addChildren([login, shell.addChildren([index, users, roles, roleDetail, customers, customerNew, customerDetail, purchases, vendors, vendorDetail, inventory, productDetail, purchaseUpload, purchaseReview, brands, categories, hsn, hsnDetail]), stockRedirect, fallback])
+const routeTree = root.addChildren([login, shell.addChildren([index, users, roles, roleDetail, customers, customerNew, customerDetail, purchases, vendors, vendorDetail, inventory, productNew, openingStock, serialLookup, productDetail, purchaseUpload, purchaseReview, brands, categories, hsn, hsnDetail]), stockRedirect, fallback])
 export const router = createRouter({ routeTree })
 
 declare module '@tanstack/react-router' {

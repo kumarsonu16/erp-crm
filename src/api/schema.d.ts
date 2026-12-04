@@ -408,6 +408,86 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/crm/opening-stock": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Entries */
+        get: operations["get_entries_api_crm_opening_stock_get"];
+        put?: never;
+        /** Post Entry */
+        post: operations["post_entry_api_crm_opening_stock_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/crm/opening-stock/{entry_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get One */
+        get: operations["get_one_api_crm_opening_stock__entry_id__get"];
+        /**
+         * Put Entry
+         * @description Replace the date, notes and all lines of a draft.
+         */
+        put: operations["put_entry_api_crm_opening_stock__entry_id__put"];
+        post?: never;
+        /** Delete Entry */
+        delete: operations["delete_entry_api_crm_opening_stock__entry_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/crm/opening-stock/{entry_id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancel
+         * @description Reverse the entry's stock and remove its serial numbers.
+         */
+        post: operations["cancel_api_crm_opening_stock__entry_id__cancel_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/crm/opening-stock/{entry_id}/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Confirm
+         * @description Number the entry and post its stock as opening_stock movements.
+         */
+        post: operations["confirm_api_crm_opening_stock__entry_id__confirm_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/crm/permissions/catalog": {
         parameters: {
             query?: never;
@@ -419,6 +499,23 @@ export interface paths {
         get: operations["permission_catalog_api_crm_permissions_catalog_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/crm/products": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Post Product */
+        post: operations["post_product_api_crm_products_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -661,6 +758,92 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/api/crm/serials": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Serials
+         * @description Serial lookup. `q` matches serial or IMEI by prefix (case-insensitive).
+         */
+        get: operations["get_serials_api_crm_serials_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/crm/serials/batch": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Post Serial Batch
+         * @description Add serials to one source line, all or nothing. Blank serials are skipped.
+         */
+        post: operations["post_serial_batch_api_crm_serials_batch_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/crm/serials/source-lines": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Source Lines
+         * @description A serialized product's confirmed purchase / opening stock lines that
+         *     still take serials (entered < qty); empty for quantity-tracked products.
+         */
+        get: operations["get_source_lines_api_crm_serials_source_lines_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/crm/serials/{unit_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Serial */
+        get: operations["get_serial_api_crm_serials__unit_id__get"];
+        put?: never;
+        post?: never;
+        /**
+         * Delete Serial
+         * @description Hard delete an in-stock/defective unit not sold to a customer.
+         */
+        delete: operations["delete_serial_api_crm_serials__unit_id__delete"];
+        options?: never;
+        head?: never;
+        /**
+         * Patch Serial
+         * @description Edit serial, IMEI, warranty or notes; status only in_stock <-> defective.
+         */
+        patch: operations["patch_serial_api_crm_serials__unit_id__patch"];
         trace?: never;
     };
     "/api/crm/stock": {
@@ -914,6 +1097,11 @@ export interface components {
             name?: string | null;
             /** Status */
             status?: string | null;
+        };
+        /** CancelIn */
+        CancelIn: {
+            /** Reason */
+            reason?: string | null;
         };
         /** CancelRequest */
         CancelRequest: {
@@ -1245,6 +1433,100 @@ export interface components {
             new_vendor: boolean;
             /** Vendor Id */
             vendor_id?: string | null;
+        };
+        /**
+         * EntryIn
+         * @description POST body and PUT body (the PUT replaces all lines).
+         */
+        EntryIn: {
+            /** Entry Date */
+            entry_date?: string | null;
+            /**
+             * Lines
+             * @default []
+             */
+            lines: components["schemas"]["LineIn"][];
+            /** Notes */
+            notes?: string | null;
+        };
+        /** EntryOut */
+        EntryOut: {
+            /** Cancel Reason */
+            cancel_reason: string | null;
+            /** Cancelled At */
+            cancelled_at: string | null;
+            /** Confirmed At */
+            confirmed_at: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Entry Date
+             * Format: date
+             */
+            entry_date: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Line Count */
+            line_count: number;
+            /** Lines */
+            lines: components["schemas"]["LineOut"][];
+            /** Notes */
+            notes: string | null;
+            /** Number */
+            number: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "draft" | "confirmed" | "cancelled";
+            /** Value */
+            value: string;
+            /** Warnings */
+            warnings: components["schemas"]["Warning"][];
+        };
+        /** EntryPage */
+        EntryPage: {
+            /** Items */
+            items: components["schemas"]["EntryRow"][];
+            /** Total */
+            total: number;
+        };
+        /** EntryRow */
+        EntryRow: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Entry Date
+             * Format: date
+             */
+            entry_date: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Line Count */
+            line_count: number;
+            /** Notes */
+            notes: string | null;
+            /** Number */
+            number: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "draft" | "confirmed" | "cancelled";
+            /** Value */
+            value: string;
         };
         /** ExistingCustomer */
         ExistingCustomer: {
@@ -1804,6 +2086,44 @@ export interface components {
             /** Party Type */
             party_type: string | null;
         };
+        /** LineIn */
+        LineIn: {
+            /** Notes */
+            notes?: string | null;
+            /**
+             * Product Id
+             * Format: uuid
+             */
+            product_id: string;
+            /** Qty */
+            qty: number | string;
+            /** Unit Cost */
+            unit_cost: number | string;
+            /** Vendor Id */
+            vendor_id?: string | null;
+        };
+        /** LineOut */
+        LineOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Line No */
+            line_no: number;
+            /** Notes */
+            notes: string | null;
+            product: components["schemas"]["ProductRef"];
+            /** Qty */
+            qty: string;
+            /** Serials Entered */
+            serials_entered: number | null;
+            /** Serials Pending */
+            serials_pending: number | null;
+            /** Unit Cost */
+            unit_cost: string;
+            vendor: components["schemas"]["VendorRef"] | null;
+        };
         /** LineSuggestion */
         LineSuggestion: {
             /** Hsn Code Id */
@@ -1821,6 +2141,21 @@ export interface components {
             product_id?: string | null;
             /** Product Name */
             product_name?: string | null;
+            /**
+             * Serialized
+             * @default false
+             */
+            serialized: boolean;
+            /**
+             * Serials Entered
+             * @default 0
+             */
+            serials_entered: number;
+            /**
+             * Serials Pending
+             * @default 0
+             */
+            serials_pending: number;
         };
         /** LoginRequest */
         LoginRequest: {
@@ -1862,6 +2197,33 @@ export interface components {
             /** Sections */
             sections: components["schemas"]["CatalogSection"][];
         };
+        /** ProductCreate */
+        ProductCreate: {
+            /** Brand Id */
+            brand_id?: string | null;
+            /** Category Id */
+            category_id?: string | null;
+            /** Gst Rate */
+            gst_rate: number | string;
+            /** Hsn Code Id */
+            hsn_code_id?: string | null;
+            /** Name */
+            name: string;
+            /** Part Code */
+            part_code?: string | null;
+            /** Subcategory Id */
+            subcategory_id?: string | null;
+            /**
+             * Tracking Type
+             * @default quantity
+             * @enum {string}
+             */
+            tracking_type: "quantity" | "serialized";
+            /** Unit */
+            unit: string;
+            /** Warranty Months */
+            warranty_months?: number | null;
+        };
         /** ProductDetail */
         ProductDetail: {
             /** Avg Cost */
@@ -1886,11 +2248,19 @@ export interface components {
             on_hand: string;
             /** Part Code */
             part_code: string | null;
+            /** Serial Count */
+            serial_count: number;
+            /** Serials Pending */
+            serials_pending: number;
             /** Status */
             status: string;
             subcategory: components["schemas"]["Ref"] | null;
+            /** Tracking Type */
+            tracking_type: string;
             /** Unit */
             unit: string;
+            /** Warranty Months */
+            warranty_months: number | null;
         };
         /** ProductMovementRow */
         ProductMovementRow: {
@@ -1912,6 +2282,18 @@ export interface components {
             /** Vendor Name */
             vendor_name: string | null;
         };
+        /** ProductRef */
+        ProductRef: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /** Tracking Type */
+            tracking_type: string;
+        };
         /** ProductUpdate */
         ProductUpdate: {
             /** Brand Id */
@@ -1930,8 +2312,12 @@ export interface components {
             status?: ("active" | "inactive") | null;
             /** Subcategory Id */
             subcategory_id?: string | null;
+            /** Tracking Type */
+            tracking_type?: ("quantity" | "serialized") | null;
             /** Unit */
             unit?: string | null;
+            /** Warranty Months */
+            warranty_months?: number | null;
         };
         /** PurchaseInvoicePage */
         PurchaseInvoicePage: {
@@ -2034,6 +2420,134 @@ export interface components {
             /** Name */
             name?: string | null;
         };
+        /** SerialBatchIn */
+        SerialBatchIn: {
+            source: components["schemas"]["SerialSource"];
+            /** Units */
+            units: components["schemas"]["UnitIn"][];
+        };
+        /** SerialOut */
+        SerialOut: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Customer Id */
+            customer_id: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Imei */
+            imei: string | null;
+            /** Notes */
+            notes: string | null;
+            product: components["schemas"]["Ref"];
+            /** Purchase Date */
+            purchase_date: string | null;
+            /** Serial */
+            serial: string;
+            /** Sold At */
+            sold_at: string | null;
+            source: components["schemas"]["SourceRef"];
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "in_stock" | "sold" | "returned" | "defective";
+            /** Vendor Id */
+            vendor_id: string | null;
+            /** Vendor Name */
+            vendor_name: string | null;
+            /** Vendor Warranty Until */
+            vendor_warranty_until: string | null;
+            /** Warranty Active */
+            warranty_active: boolean;
+        };
+        /** SerialPage */
+        SerialPage: {
+            /** Items */
+            items: components["schemas"]["SerialOut"][];
+            /** Total */
+            total: number;
+        };
+        /** SerialSource */
+        SerialSource: {
+            /** Opening Stock Line Id */
+            opening_stock_line_id?: string | null;
+            /** Purchase Invoice Line Id */
+            purchase_invoice_line_id?: string | null;
+        };
+        /**
+         * SerialUpdate
+         * @description Only the fields sent are changed; imei, notes and warranty accept null.
+         */
+        SerialUpdate: {
+            /** Imei */
+            imei?: string | null;
+            /** Notes */
+            notes?: string | null;
+            /** Serial */
+            serial?: string | null;
+            /** Status */
+            status?: ("in_stock" | "defective") | null;
+            /** Vendor Warranty Until */
+            vendor_warranty_until?: string | null;
+        };
+        /** SourceLineOut */
+        SourceLineOut: {
+            /** Date */
+            date: string | null;
+            /** Entered */
+            entered: number;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Line Id
+             * Format: uuid
+             */
+            line_id: string;
+            /** Line No */
+            line_no: number;
+            /** Number */
+            number: string | null;
+            /** Qty */
+            qty: string;
+            /**
+             * Type
+             * @enum {string}
+             */
+            type: "purchase_invoice" | "opening_stock";
+            /** Vendor */
+            vendor: string | null;
+        };
+        /** SourceRef */
+        SourceRef: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Line Id
+             * Format: uuid
+             */
+            line_id: string;
+            /** Line No */
+            line_no: number;
+            /** Number */
+            number: string | null;
+            /**
+             * Type
+             * @enum {string}
+             */
+            type: "purchase_invoice" | "opening_stock";
+        };
         /** StateOut */
         StateOut: {
             /** Code */
@@ -2062,8 +2576,12 @@ export interface components {
              * Format: uuid
              */
             product_id: string;
+            /** Serials Pending */
+            serials_pending: number;
             /** Status */
             status: string;
+            /** Tracking Type */
+            tracking_type: string;
         };
         /** TokenResponse */
         TokenResponse: {
@@ -2074,6 +2592,19 @@ export interface components {
              * @default bearer
              */
             token_type: string;
+        };
+        /** UnitIn */
+        UnitIn: {
+            /** Imei */
+            imei?: string | null;
+            /** Notes */
+            notes?: string | null;
+            /** Serial */
+            serial?: string | null;
+            /** Vendor Id */
+            vendor_id?: string | null;
+            /** Vendor Warranty Until */
+            vendor_warranty_until?: string | null;
         };
         /** UserCreate */
         UserCreate: {
@@ -2228,6 +2759,16 @@ export interface components {
             /** Status */
             status: string;
         };
+        /** VendorRef */
+        VendorRef: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+        };
         /** VendorSuggestion */
         VendorSuggestion: {
             /**
@@ -2278,6 +2819,15 @@ export interface components {
             state_code?: string | null;
             /** Status */
             status?: ("active" | "inactive") | null;
+        };
+        /** Warning */
+        Warning: {
+            /** Code */
+            code: string;
+            /** Line No */
+            line_no: number;
+            /** Message */
+            message: string;
         };
     };
     responses: never;
@@ -3532,6 +4082,317 @@ export interface operations {
             };
         };
     };
+    get_entries_api_crm_opening_stock_get: {
+        parameters: {
+            query?: {
+                status?: ("draft" | "confirmed" | "cancelled") | null;
+                q?: string | null;
+                limit?: number;
+                offset?: number;
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EntryPage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    post_entry_api_crm_opening_stock_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EntryIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EntryOut"];
+                };
+            };
+            /** @description Opening stock entry not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Wrong status, or stock/serials block the change */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid lines */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_one_api_crm_opening_stock__entry_id__get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                entry_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EntryOut"];
+                };
+            };
+            /** @description Opening stock entry not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    put_entry_api_crm_opening_stock__entry_id__put: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                entry_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EntryIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EntryOut"];
+                };
+            };
+            /** @description Opening stock entry not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Wrong status, or stock/serials block the change */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid lines */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    delete_entry_api_crm_opening_stock__entry_id__delete: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                entry_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Opening stock entry not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Wrong status, or stock/serials block the change */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    cancel_api_crm_opening_stock__entry_id__cancel_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                entry_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["CancelIn"] | null;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EntryOut"];
+                };
+            };
+            /** @description Opening stock entry not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Wrong status, or stock/serials block the change */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid lines */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    confirm_api_crm_opening_stock__entry_id__confirm_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                entry_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EntryOut"];
+                };
+            };
+            /** @description Opening stock entry not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Wrong status, or stock/serials block the change */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid lines */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     permission_catalog_api_crm_permissions_catalog_get: {
         parameters: {
             query?: never;
@@ -3550,6 +4411,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PermissionCatalog"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    post_product_api_crm_products_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProductCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductDetail"];
                 };
             };
             /** @description Validation Error */
@@ -4431,6 +5327,258 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
+            };
+        };
+    };
+    get_serials_api_crm_serials_get: {
+        parameters: {
+            query?: {
+                q?: string | null;
+                product_id?: string | null;
+                status?: ("in_stock" | "sold" | "returned" | "defective") | null;
+                source_type?: ("purchase_invoice" | "opening_stock") | null;
+                limit?: number;
+                offset?: number;
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SerialPage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    post_serial_batch_api_crm_serials_batch_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SerialBatchIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SerialOut"][];
+                };
+            };
+            /** @description Serial or source line not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Duplicate serial/IMEI, or the unit's status forbids it */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid input, source not confirmed, or no room */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_source_lines_api_crm_serials_source_lines_get: {
+        parameters: {
+            query: {
+                product_id: string;
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SourceLineOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_serial_api_crm_serials__unit_id__get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                unit_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SerialOut"];
+                };
+            };
+            /** @description Serial or source line not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_serial_api_crm_serials__unit_id__delete: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                unit_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Serial or source line not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Duplicate serial/IMEI, or the unit's status forbids it */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    patch_serial_api_crm_serials__unit_id__patch: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                unit_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SerialUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SerialOut"];
+                };
+            };
+            /** @description Serial or source line not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Duplicate serial/IMEI, or the unit's status forbids it */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid input, source not confirmed, or no room */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
