@@ -285,6 +285,54 @@ describe('PurchasesPage', () => {
     expect(router.state.location.search).toMatchObject({ q: 'acme' })
   })
 
+  it('search_keeps_trailing_space_across_debounce', async () => {
+    const { last } = recordGets()
+    renderAt(() => <PurchasesPage />, authValue(['purchases.view']))
+    await screen.findByText('PI/26-27/00001')
+    const box = screen.getByRole('searchbox', { name: 'Search purchases' })
+    await userEvent.type(box, 'ac ')
+    await waitFor(() => expect(last().q).toBe('ac'))
+    // The URL sync after the debounce must not trim what the user is typing.
+    expect(box).toHaveValue('ac ')
+    await userEvent.type(box, 'me')
+    await waitFor(() => expect(last().q).toBe('ac me'))
+    expect(box).toHaveValue('ac me')
+  })
+
+  it('stale_page_beyond_end_goes_to_last_page', async () => {
+    const ten = Array.from({ length: 10 }, (_, i) => ({ ...rows[0], id: `y${i}`, number: `PI/26-27/${String(i + 51).padStart(5, '0')}` }))
+    const { last } = recordGets((p) => (p.get('offset') === '50' ? page(ten, 60) : page([], 60)))
+    const router = renderAt(() => <PurchasesPage />, authValue(['purchases.view']), '/purchases?status=draft&page=9')
+    expect(await screen.findByText('Showing 51–60 of 60')).toBeVisible()
+    expect(last()).toMatchObject({ status: 'draft', offset: '50' })
+    expect(router.state.location.search).toEqual({ status: 'draft', page: 2 })
+  })
+
+  it('deleting_only_row_on_last_page_goes_back_a_page', async () => {
+    const fifty = Array.from({ length: 50 }, (_, i) => ({ ...rows[0], id: `x${i}`, number: `PI/26-27/${String(i + 1).padStart(5, '0')}` }))
+    let lastOnPage2 = [rows[1]]
+    const gets: URLSearchParams[] = []
+    mockFetch((req) => {
+      const url = new URL(req.url)
+      if (req.method === 'DELETE') {
+        lastOnPage2 = []
+        return json(null, 204)
+      }
+      gets.push(url.searchParams)
+      const total = 50 + lastOnPage2.length
+      return json(url.searchParams.get('offset') === '50' ? page(lastOnPage2, total) : page(fifty, total))
+    })
+    const router = renderAt(() => <PurchasesPage />, authValue(DELETE_PERMS), '/purchases?status=draft&page=2')
+    expect(await screen.findByText('Showing 51–51 of 51')).toBeVisible()
+    const user = userEvent.setup()
+    await user.click(within(draftRow()).getByRole('button', { name: /delete/i }))
+    await user.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Delete' }))
+    expect(await screen.findByText('Showing 1–50 of 50')).toBeVisible()
+    expect(router.state.location.search).toEqual({ status: 'draft' })
+    expect(gets[gets.length - 1].get('status')).toBe('draft')
+    expect(screen.queryByText('No invoices match these filters')).not.toBeInTheDocument()
+  })
+
   it('status_select_sends_status', async () => {
     const { last } = recordGets()
     const router = renderAt(() => <PurchasesPage />, authValue(['purchases.view']))

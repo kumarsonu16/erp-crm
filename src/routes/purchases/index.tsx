@@ -76,9 +76,10 @@ export function PurchasesPage() {
   const [qInput, setQInput] = useState(q)
   const [syncedQ, setSyncedQ] = useState(q)
   if (q !== syncedQ) {
-    // The URL changed from elsewhere (Clear filters, back button): show it.
     setSyncedQ(q)
-    setQInput(q)
+    // The URL changed from elsewhere (Clear filters, back button): show it.
+    // Skip when it is just our own debounced push, so spaces being typed survive.
+    if (q !== qInput.trim()) setQInput(q)
   }
   useEffect(() => {
     if (qInput.trim() === q) return
@@ -112,6 +113,18 @@ export function PurchasesPage() {
   const rows = list.data?.items ?? []
   const total = list.data?.total ?? 0
   const shownTo = offset + rows.length
+
+  // A page past the end (stale link, or its last row was deleted): go to the last real page.
+  const lastPage = Math.max(1, Math.ceil(total / PAGE_SIZE))
+  const pastEnd = !!list.data && !list.isPlaceholderData && rows.length === 0 && total > 0 && pageNo > lastPage
+  useEffect(() => {
+    if (!pastEnd) return
+    void navigate({
+      to: '/purchases',
+      search: (prev) => validatePurchasesSearch({ ...prev, page: lastPage }),
+      replace: true,
+    })
+  }, [pastEnd, lastPage, navigate])
 
   const action = useMutation({
     mutationFn: async ({ kind, row, reason }: NonNullable<Pending> & { reason: string }) => {
@@ -217,7 +230,7 @@ export function PurchasesPage() {
             {list.isError && (
               <TableRow><TableCell colSpan={COLS} className="text-destructive">Could not load purchases. Refresh to try again.</TableCell></TableRow>
             )}
-            {list.data && rows.length === 0 && (
+            {list.data && rows.length === 0 && !pastEnd && (
               <TableRow>
                 <TableCell colSpan={COLS} className="text-muted-foreground">
                   <div className="flex items-center gap-3">
