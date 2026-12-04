@@ -65,6 +65,10 @@ function draft(over: Partial<DraftOut> = {}): DraftOut {
     cancelled_at: null,
     cancelled_by_name: null,
     cancel_reason: null,
+    has_file: true,
+    file_url: null,
+    corrects_number: null,
+    corrected_by_number: null,
     ...over,
   }
 }

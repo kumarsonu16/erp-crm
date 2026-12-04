@@ -36,6 +36,7 @@ export function UploadPage() {
     },
     onSuccess: (d: DraftOut) => {
       qc.setQueryData(['purchase-invoice', d.id], d)
+      void qc.invalidateQueries({ queryKey: ['purchase-invoices'] })
       void navigate({ to: '/purchases/$id', params: { id: d.id } })
     },
     onError: (e) => toast.error(e.message),

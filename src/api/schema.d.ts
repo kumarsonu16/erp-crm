@@ -202,12 +202,32 @@ export interface paths {
         };
         /**
          * List Purchase Invoices
-         * @description Purchase invoices (drafts, confirmed and cancelled), newest first.
+         * @description Purchase invoices, newest first. `active` = draft + confirmed.
          */
         get: operations["list_purchase_invoices_api_crm_purchase_invoices_get"];
         put?: never;
         /** Upload Invoice */
         post: operations["upload_invoice_api_crm_purchase_invoices_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/crm/purchase-invoices/manual": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create Manual Invoice
+         * @description Start a draft with no bill, to type the invoice in by hand.
+         */
+        post: operations["create_manual_invoice_api_crm_purchase_invoices_manual_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -250,6 +270,27 @@ export interface paths {
          * @description Reverse a confirmed invoice's stock and mark it cancelled. Idempotent.
          */
         post: operations["cancel_purchase_invoice_api_crm_purchase_invoices__invoice_id__cancel_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/crm/purchase-invoices/{invoice_id}/cancel-and-correct": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancel And Correct Invoice
+         * @description Cancel a confirmed invoice and open a pre-filled draft (with a copy of
+         *     its bill) to fix and confirm again.
+         */
+        post: operations["cancel_and_correct_invoice_api_crm_purchase_invoices__invoice_id__cancel_and_correct_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -306,7 +347,11 @@ export interface paths {
         /** Get Invoice File */
         get: operations["get_invoice_file_api_crm_purchase_invoices__invoice_id__file_get"];
         put?: never;
-        post?: never;
+        /**
+         * Attach Invoice File
+         * @description Attach or replace the bill on a draft. Does not run extraction.
+         */
+        post: operations["attach_invoice_file_api_crm_purchase_invoices__invoice_id__file_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -442,7 +487,13 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Health */
+        /**
+         * Health
+         * @description Liveness plus storage reachability ("ok" | "drive_disconnected").
+         *
+         *     Drive is probed with a cheap ``about.get`` (no retries, 3 s timeout),
+         *     cached for 60 s; any probe failure is reported as disconnected.
+         */
         get: operations["health_api_health_get"];
         put?: never;
         post?: never;
@@ -518,6 +569,11 @@ export interface components {
             /** Ip */
             ip: string | null;
         };
+        /** Body_attach_invoice_file_api_crm_purchase_invoices__invoice_id__file_post */
+        Body_attach_invoice_file_api_crm_purchase_invoices__invoice_id__file_post: {
+            /** File */
+            file: string;
+        };
         /** Body_upload_api_crm_files_post */
         Body_upload_api_crm_files_post: {
             /** File */
@@ -534,6 +590,16 @@ export interface components {
             /** Reason */
             reason?: string | null;
         };
+        /** CorrectOut */
+        CorrectOut: {
+            cancelled: components["schemas"]["DraftOut"];
+            draft: components["schemas"]["DraftOut"];
+        };
+        /** CorrectRequest */
+        CorrectRequest: {
+            /** Reason */
+            reason?: string | null;
+        };
         /** DraftOut */
         DraftOut: {
             /** Cancel Reason */
@@ -542,6 +608,10 @@ export interface components {
             cancelled_at: string | null;
             /** Cancelled By Name */
             cancelled_by_name: string | null;
+            /** Corrected By Number */
+            corrected_by_number: string | null;
+            /** Corrects Number */
+            corrects_number: string | null;
             data: components["schemas"]["InvoiceData-Output"];
             /** Duplicate Of */
             duplicate_of: string | null;
@@ -550,13 +620,14 @@ export interface components {
             extracted: components["schemas"]["ExtractedInvoice"] | null;
             /** Extraction Error */
             extraction_error: string | null;
-            /**
-             * File Id
-             * Format: uuid
-             */
-            file_id: string;
+            /** File Id */
+            file_id: string | null;
+            /** File Url */
+            file_url: string | null;
             /** Has Corrections */
             has_corrections: boolean;
+            /** Has File */
+            has_file: boolean;
             /**
              * Id
              * Format: uuid
@@ -1070,6 +1141,13 @@ export interface components {
             /** Unit */
             unit?: string | null;
         };
+        /** PurchaseInvoicePage */
+        PurchaseInvoicePage: {
+            /** Items */
+            items: components["schemas"]["PurchaseInvoiceRow"][];
+            /** Total */
+            total: number;
+        };
         /** PurchaseInvoiceRow */
         PurchaseInvoiceRow: {
             /**
@@ -1077,8 +1155,12 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+            /** File Url */
+            file_url: string | null;
             /** Grand Total */
             grand_total: string | null;
+            /** Has File */
+            has_file: boolean;
             /**
              * Id
              * Format: uuid
@@ -1803,6 +1885,10 @@ export interface operations {
     list_purchase_invoices_api_crm_purchase_invoices_get: {
         parameters: {
             query?: {
+                status?: "active" | "draft" | "confirmed" | "cancelled" | "all";
+                q?: string | null;
+                date_from?: string | null;
+                date_to?: string | null;
                 limit?: number;
                 offset?: number;
             };
@@ -1820,7 +1906,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["PurchaseInvoiceRow"][];
+                    "application/json": components["schemas"]["PurchaseInvoicePage"];
                 };
             };
             /** @description Validation Error */
@@ -1848,6 +1934,51 @@ export interface operations {
                 "multipart/form-data": components["schemas"]["Body_upload_invoice_api_crm_purchase_invoices_post"];
             };
         };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DraftOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Couldn't save the bill to Google Drive, please try again */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Google Drive is disconnected — ask an admin to run scripts/gdrive_connect.py */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    create_manual_invoice_api_crm_purchase_invoices_manual_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
             /** @description Successful Response */
             201: {
@@ -2035,6 +2166,71 @@ export interface operations {
             };
         };
     };
+    cancel_and_correct_invoice_api_crm_purchase_invoices__invoice_id__cancel_and_correct_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                invoice_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["CorrectRequest"] | null;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CorrectOut"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not confirmed, or stock is lower than it added */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Couldn't save the bill to Google Drive, please try again */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Google Drive is disconnected — ask an admin to run scripts/gdrive_connect.py */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     confirm_invoice_api_crm_purchase_invoices__invoice_id__confirm_post: {
         parameters: {
             query?: never;
@@ -2097,6 +2293,13 @@ export interface operations {
                     "application/json": components["schemas"]["DraftOut"];
                 };
             };
+            /** @description Not a draft, or no bill attached */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Validation Error */
             422: {
                 headers: {
@@ -2138,6 +2341,71 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
+            };
+        };
+    };
+    attach_invoice_file_api_crm_purchase_invoices__invoice_id__file_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                invoice_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_attach_invoice_file_api_crm_purchase_invoices__invoice_id__file_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DraftOut"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not a draft */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Couldn't save the bill to Google Drive, please try again */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Google Drive is disconnected — ask an admin to run scripts/gdrive_connect.py */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

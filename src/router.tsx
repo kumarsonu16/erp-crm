@@ -7,6 +7,7 @@ import { ProductDetailPage } from '@/routes/inventory/detail'
 import { InventoryPage } from '@/routes/inventory/index'
 import { PurchasesPage } from '@/routes/purchases/index'
 import { ReviewInvoice } from '@/routes/purchases/review'
+import { validatePurchasesSearch } from '@/routes/purchases/search'
 import { UploadPage } from '@/routes/purchases/upload'
 import { RolesPage } from '@/routes/roles'
 import { UsersPage } from '@/routes/users'
@@ -33,7 +34,12 @@ const shell = createRoute({ getParentRoute: () => root, id: 'shell', component: 
 const index = createRoute({ getParentRoute: () => shell, path: '/', component: DashboardPage })
 const users = createRoute({ getParentRoute: () => shell, path: '/users', component: UsersPage })
 const roles = createRoute({ getParentRoute: () => shell, path: '/roles', component: RolesPage })
-const purchases = createRoute({ getParentRoute: () => shell, path: '/purchases', component: PurchasesPage })
+const purchases = createRoute({
+  getParentRoute: () => shell,
+  path: '/purchases',
+  component: PurchasesPage,
+  validateSearch: validatePurchasesSearch,
+})
 const vendors = createRoute({ getParentRoute: () => shell, path: '/vendors', component: VendorsPage })
 const vendorDetail = createRoute({
   getParentRoute: () => shell,

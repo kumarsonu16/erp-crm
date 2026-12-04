@@ -5,14 +5,30 @@ import userEvent from '@testing-library/user-event'
 import { toast } from 'sonner'
 import { vi } from 'vitest'
 import { PurchasesPage } from './index'
+import { validatePurchasesSearch } from './search'
 import { AuthContext, type AuthState } from '@/auth/AuthProvider'
 import { authValue, json, mockFetch } from '@/test/utils'
 
-const rows = [
-  { id: 'p1', number: 'PUR-0001', status: 'confirmed', vendor_name: 'Acme Traders', vendor_invoice_no: 'A-1', invoice_date: '2026-11-01', grand_total: '1510400.5', created_at: '2026-11-02T00:00:00Z' },
-  { id: 'p2', number: null, status: 'draft', vendor_name: null, vendor_invoice_no: null, invoice_date: null, grand_total: null, created_at: '2026-11-03T00:00:00Z' },
-  { id: 'p3', number: 'PUR-0003', status: 'cancelled', vendor_name: 'Zeta Supplies', vendor_invoice_no: 'Z-9', invoice_date: '2026-11-04', grand_total: '100', created_at: '2026-11-05T00:00:00Z' },
+type TestRow = {
+  id: string
+  number: string | null
+  status: string
+  vendor_name: string | null
+  vendor_invoice_no: string | null
+  invoice_date: string | null
+  grand_total: string | null
+  created_at: string
+  has_file: boolean
+  file_url: string | null
+}
+
+const DRIVE = 'https://drive.google.com/file/d/abc/view'
+const rows: TestRow[] = [
+  { id: 'p1', number: 'PI/26-27/00001', status: 'confirmed', vendor_name: 'Acme Traders', vendor_invoice_no: 'A-1', invoice_date: '2026-11-01', grand_total: '1510400.5', created_at: '2026-11-02T00:00:00Z', has_file: true, file_url: DRIVE },
+  { id: 'p2', number: null, status: 'draft', vendor_name: null, vendor_invoice_no: null, invoice_date: null, grand_total: null, created_at: '2026-11-03T00:00:00Z', has_file: true, file_url: null },
+  { id: 'p3', number: 'PI/26-27/00003', status: 'cancelled', vendor_name: 'Zeta Supplies', vendor_invoice_no: 'Z-9', invoice_date: '2026-11-04', grand_total: '100', created_at: '2026-11-05T00:00:00Z', has_file: false, file_url: null },
 ]
+const page = (items: TestRow[], total = items.length) => ({ items, total })
 
 interface Call {
   method: string
@@ -26,7 +42,7 @@ function serveList(opts: { onDelete?: () => Response; onCancel?: () => Response 
   let current = [...rows]
   mockFetch(async (req) => {
     const url = new URL(req.url)
-    if (req.method === 'GET') return json(current)
+    if (req.method === 'GET') return json(page(current))
     const text = await req.text()
     calls.push({ method: req.method, path: url.pathname, body: text ? JSON.parse(text) : undefined })
     const id = url.pathname.split('/')[4]
@@ -42,46 +58,65 @@ function serveList(opts: { onDelete?: () => Response; onCancel?: () => Response 
   return calls
 }
 
-const rowOf = (text: string) => screen.getByText(text).closest('tr')!
+/** Records the query string of every list GET; `respond` decides the page served. */
+function recordGets(respond: (params: URLSearchParams) => unknown = () => page(rows)) {
+  const gets: URLSearchParams[] = []
+  mockFetch((req) => {
+    const params = new URL(req.url).searchParams
+    gets.push(params)
+    return json(respond(params))
+  })
+  const last = () => {
+    const out: Record<string, string> = {}
+    gets[gets.length - 1]?.forEach((v, k) => (out[k] = v))
+    return out
+  }
+  return { gets, last }
+}
+
+const table = () => screen.getByRole('table')
+const rowOf = (text: string) => within(table()).getByText(text).closest('tr')!
+const draftRow = () => within(table()).getByText('Draft').closest('tr')!
 const DELETE_PERMS = ['purchases.view', 'purchases.delete']
 
-function renderAt(ui: () => React.ReactElement, value: AuthState) {
+function renderAt(ui: () => React.ReactElement, value: AuthState, url = '/purchases') {
   const root = createRootRoute({ component: Outlet })
-  const index = createRoute({ getParentRoute: () => root, path: '/', component: ui })
+  const index = createRoute({ getParentRoute: () => root, path: '/purchases', component: ui, validateSearch: validatePurchasesSearch })
   const review = createRoute({ getParentRoute: () => root, path: '/purchases/$id', component: () => <p>review screen</p> })
   const upload = createRoute({ getParentRoute: () => root, path: '/purchases/upload', component: () => <p>upload screen</p> })
   const router = createRouter({
     routeTree: root.addChildren([index, review, upload]),
-    history: createMemoryHistory({ initialEntries: ['/'] }),
+    history: createMemoryHistory({ initialEntries: [url] }),
   })
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  return render(
+  render(
     <QueryClientProvider client={qc}>
       <AuthContext.Provider value={value}>
         <RouterProvider router={router} />
       </AuthContext.Provider>
     </QueryClientProvider>,
   )
+  return router
 }
 
 describe('PurchasesPage', () => {
   beforeEach(() => {
-    mockFetch(() => json(rows))
+    mockFetch(() => json(page(rows)))
   })
 
   it('lists_invoices_and_opens_review', async () => {
     renderAt(() => <PurchasesPage />, authValue(['purchases.view']))
-    expect(await screen.findByText('PUR-0001')).toBeVisible()
+    expect(await screen.findByText('PI/26-27/00001')).toBeVisible()
     expect(screen.getByText('15,10,400.50')).toBeVisible()
-    expect(screen.getByText('Draft')).toBeVisible()
-    expect(screen.getByText('Confirmed')).toBeVisible()
+    expect(within(table()).getByText('Draft')).toBeVisible()
+    expect(within(table()).getByText('Confirmed')).toBeVisible()
     await userEvent.click(screen.getByText('Acme Traders'))
     expect(await screen.findByText('review screen')).toBeVisible()
   })
 
   it('upload_button_hidden_without_invoice_ai_create', async () => {
     renderAt(() => <PurchasesPage />, authValue(['purchases.view']))
-    await screen.findByText('PUR-0001')
+    await screen.findByText('PI/26-27/00001')
     expect(screen.queryByRole('link', { name: /upload/i })).not.toBeInTheDocument()
   })
 
@@ -93,32 +128,65 @@ describe('PurchasesPage', () => {
 
   it('rows_have_cursor_pointer_and_status_badges', async () => {
     renderAt(() => <PurchasesPage />, authValue(['purchases.view']))
-    await screen.findByText('PUR-0001')
-    expect(rowOf('PUR-0001')).toHaveClass('cursor-pointer')
-    expect(rowOf('PUR-0003')).toHaveClass('cursor-pointer')
-    expect(within(rowOf('PUR-0003')).getByText('Cancelled')).toBeVisible()
+    await screen.findByText('PI/26-27/00001')
+    expect(rowOf('PI/26-27/00001')).toHaveClass('cursor-pointer')
+    expect(rowOf('PI/26-27/00003')).toHaveClass('cursor-pointer')
+    expect(within(rowOf('PI/26-27/00003')).getByText('Cancelled')).toBeVisible()
   })
 
   it('view_button_opens_review', async () => {
     renderAt(() => <PurchasesPage />, authValue(['purchases.view']))
-    await screen.findByText('PUR-0001')
-    await userEvent.click(within(rowOf('PUR-0001')).getByRole('button', { name: 'View' }))
+    await screen.findByText('PI/26-27/00001')
+    await userEvent.click(within(rowOf('PI/26-27/00001')).getByRole('button', { name: /^View/ }))
     expect(await screen.findByText('review screen')).toBeVisible()
+  })
+
+  it('icon_buttons_have_labels', async () => {
+    renderAt(() => <PurchasesPage />, authValue(DELETE_PERMS))
+    await screen.findByText('PI/26-27/00001')
+    const confirmed = within(rowOf('PI/26-27/00001'))
+    const view = confirmed.getByRole('button', { name: 'View PI/26-27/00001' })
+    expect(view).toHaveTextContent('View')
+    expect(view).toHaveAttribute('title', 'View PI/26-27/00001')
+    expect(view.querySelector('svg')).toBeInTheDocument()
+    const cancel = confirmed.getByRole('button', { name: 'Cancel PI/26-27/00001' })
+    expect(cancel).toHaveTextContent('Cancel')
+    expect(cancel.querySelector('svg')).toBeInTheDocument()
+    const drive = confirmed.getByRole('link', { name: /^Open in Google Drive/ })
+    expect(drive).toHaveTextContent('Open in Google Drive')
+    expect(drive).toHaveAccessibleName('Open in Google Drive (PI/26-27/00001)')
+    const del = within(draftRow()).getByRole('button', { name: /^Delete draft/ })
+    expect(del).toHaveTextContent('Delete')
+    expect(del.querySelector('svg')).toBeInTheDocument()
+    expect(within(draftRow()).getByRole('button', { name: /^View draft/ })).toBeVisible()
+  })
+
+  it('drive_button_only_when_file_url', async () => {
+    renderAt(() => <PurchasesPage />, authValue(DELETE_PERMS))
+    await screen.findByText('PI/26-27/00001')
+    const link = within(rowOf('PI/26-27/00001')).getByRole('link', { name: /Google Drive/ })
+    expect(link).toHaveAttribute('href', DRIVE)
+    expect(link).toHaveAttribute('target', '_blank')
+    expect(link).toHaveAttribute('rel', 'noopener noreferrer')
+    // Draft has a file but no Drive link (local storage); cancelled has no file.
+    expect(within(draftRow()).queryByRole('link', { name: /Google Drive/ })).not.toBeInTheDocument()
+    expect(within(rowOf('PI/26-27/00003')).queryByRole('link', { name: /Google Drive/ })).not.toBeInTheDocument()
+    await userEvent.click(link)
+    expect(screen.queryByText('review screen')).not.toBeInTheDocument()
   })
 
   it('delete_draft_with_confirmation', async () => {
     const calls = serveList()
     renderAt(() => <PurchasesPage />, authValue(DELETE_PERMS))
-    await screen.findByText('PUR-0001')
+    await screen.findByText('PI/26-27/00001')
     const user = userEvent.setup()
-    const draftRow = screen.getByText('Draft').closest('tr')!
-    expect(within(rowOf('PUR-0001')).queryByRole('button', { name: /delete/i })).not.toBeInTheDocument()
-    await user.click(within(draftRow).getByRole('button', { name: /delete/i }))
+    expect(within(rowOf('PI/26-27/00001')).queryByRole('button', { name: /delete/i })).not.toBeInTheDocument()
+    await user.click(within(draftRow()).getByRole('button', { name: /delete/i }))
     const dialog = await screen.findByRole('alertdialog', { name: 'Delete draft invoice?' })
     expect(calls).toHaveLength(0)
     await user.click(within(dialog).getByRole('button', { name: 'Delete' }))
     await waitFor(() => expect(calls).toEqual([{ method: 'DELETE', path: '/api/crm/purchase-invoices/p2', body: undefined }]))
-    await waitFor(() => expect(screen.queryByText('Draft')).not.toBeInTheDocument())
+    await waitFor(() => expect(within(table()).queryByText('Draft')).not.toBeInTheDocument())
     // The click inside the dialog must not open the row.
     expect(screen.queryByText('review screen')).not.toBeInTheDocument()
   })
@@ -126,39 +194,39 @@ describe('PurchasesPage', () => {
   it('delete_dismissed_sends_nothing', async () => {
     const calls = serveList()
     renderAt(() => <PurchasesPage />, authValue(DELETE_PERMS))
-    await screen.findByText('PUR-0001')
+    await screen.findByText('PI/26-27/00001')
     const user = userEvent.setup()
-    await user.click(within(screen.getByText('Draft').closest('tr')!).getByRole('button', { name: /delete/i }))
+    await user.click(within(draftRow()).getByRole('button', { name: /delete/i }))
     await user.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Cancel' }))
     expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
     expect(calls).toHaveLength(0)
-    expect(screen.getByText('Draft')).toBeVisible()
+    expect(within(table()).getByText('Draft')).toBeVisible()
   })
 
   it('cancel_confirmed_with_reason', async () => {
     const calls = serveList()
     renderAt(() => <PurchasesPage />, authValue(DELETE_PERMS))
-    await screen.findByText('PUR-0001')
+    await screen.findByText('PI/26-27/00001')
     const user = userEvent.setup()
-    expect(within(screen.getByText('Draft').closest('tr')!).queryByRole('button', { name: /cancel/i })).not.toBeInTheDocument()
-    await user.click(within(rowOf('PUR-0001')).getByRole('button', { name: /cancel/i }))
-    const dialog = await screen.findByRole('alertdialog', { name: 'Cancel invoice PUR-0001?' })
+    expect(within(draftRow()).queryByRole('button', { name: /cancel/i })).not.toBeInTheDocument()
+    await user.click(within(rowOf('PI/26-27/00001')).getByRole('button', { name: /cancel/i }))
+    const dialog = await screen.findByRole('alertdialog', { name: 'Cancel invoice PI/26-27/00001?' })
     expect(dialog).toHaveTextContent('This takes the stock it added back out. The invoice stays in the list as Cancelled.')
     await user.type(within(dialog).getByLabelText('Reason'), 'wrong bill')
     await user.click(within(dialog).getByRole('button', { name: 'Cancel invoice' }))
     await waitFor(() =>
       expect(calls).toEqual([{ method: 'POST', path: '/api/crm/purchase-invoices/p1/cancel', body: { reason: 'wrong bill' } }]),
     )
-    await waitFor(() => expect(within(rowOf('PUR-0001')).getByText('Cancelled')).toBeVisible())
+    await waitFor(() => expect(within(rowOf('PI/26-27/00001')).getByText('Cancelled')).toBeVisible())
     expect(screen.queryByText('review screen')).not.toBeInTheDocument()
   })
 
   it('cancel_without_reason_sends_null', async () => {
     const calls = serveList()
     renderAt(() => <PurchasesPage />, authValue(DELETE_PERMS))
-    await screen.findByText('PUR-0001')
+    await screen.findByText('PI/26-27/00001')
     const user = userEvent.setup()
-    await user.click(within(rowOf('PUR-0001')).getByRole('button', { name: /cancel/i }))
+    await user.click(within(rowOf('PI/26-27/00001')).getByRole('button', { name: /cancel/i }))
     await user.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Cancel invoice' }))
     await waitFor(() => expect(calls[0]?.body).toEqual({ reason: null }))
   })
@@ -168,34 +236,154 @@ describe('PurchasesPage', () => {
     const detail = 'Cannot cancel: stock for Wireless keyboard is lower than this invoice added'
     serveList({ onCancel: () => json({ detail }, 409) })
     renderAt(() => <PurchasesPage />, authValue(DELETE_PERMS))
-    await screen.findByText('PUR-0001')
+    await screen.findByText('PI/26-27/00001')
     const user = userEvent.setup()
-    await user.click(within(rowOf('PUR-0001')).getByRole('button', { name: /cancel/i }))
+    await user.click(within(rowOf('PI/26-27/00001')).getByRole('button', { name: /cancel/i }))
     await user.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Cancel invoice' }))
     await waitFor(() => expect(err).toHaveBeenCalledWith(detail))
-    expect(within(rowOf('PUR-0001')).getByText('Confirmed')).toBeVisible()
+    expect(within(rowOf('PI/26-27/00001')).getByText('Confirmed')).toBeVisible()
     err.mockRestore()
   })
 
   it('actions_hidden_without_purchases_delete', async () => {
     renderAt(() => <PurchasesPage />, authValue(['purchases.view']))
-    await screen.findByText('PUR-0001')
+    await screen.findByText('PI/26-27/00001')
     expect(screen.queryByRole('button', { name: /delete/i })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /cancel/i })).not.toBeInTheDocument()
-    expect(screen.getAllByRole('button', { name: 'View' })).toHaveLength(3)
+    expect(within(table()).getAllByRole('button', { name: /^View/ })).toHaveLength(3)
   })
 
   it('cancelled_row_has_no_actions_but_view', async () => {
     serveList()
     renderAt(() => <PurchasesPage />, authValue(DELETE_PERMS))
-    await screen.findByText('PUR-0003')
-    const buttons = within(rowOf('PUR-0003')).getAllByRole('button')
-    expect(buttons.map((b) => b.textContent)).toEqual(['View'])
+    await screen.findByText('PI/26-27/00003')
+    const buttons = within(rowOf('PI/26-27/00003')).getAllByRole('button')
+    expect(buttons.map((b) => b.textContent?.trim())).toEqual(['View'])
   })
 
   it('shows_load_error', async () => {
     mockFetch(() => json({ detail: 'x' }, 500))
     renderAt(() => <PurchasesPage />, authValue(['purchases.view']))
     expect(await screen.findByText(/could not load purchases/i)).toBeVisible()
+  })
+
+  it('default_request_is_active_first_page', async () => {
+    const { last } = recordGets()
+    renderAt(() => <PurchasesPage />, authValue(['purchases.view']))
+    await screen.findByText('PI/26-27/00001')
+    expect(last()).toEqual({ status: 'active', limit: '50', offset: '0' })
+  })
+
+  it('search_debounced_sends_q', async () => {
+    const { gets, last } = recordGets()
+    const router = renderAt(() => <PurchasesPage />, authValue(['purchases.view']))
+    await screen.findByText('PI/26-27/00001')
+    await userEvent.type(screen.getByRole('searchbox', { name: 'Search purchases' }), 'acme')
+    await waitFor(() => expect(last().q).toBe('acme'))
+    // Typing is debounced: no request per keystroke.
+    expect(gets.map((g) => g.get('q')).filter((q) => q && q !== 'acme')).toEqual([])
+    expect(router.state.location.search).toMatchObject({ q: 'acme' })
+  })
+
+  it('status_select_sends_status', async () => {
+    const { last } = recordGets()
+    const router = renderAt(() => <PurchasesPage />, authValue(['purchases.view']))
+    await screen.findByText('PI/26-27/00001')
+    const select = screen.getByRole('combobox', { name: 'Status' })
+    expect(Array.from(select.querySelectorAll('option')).map((o) => o.textContent)).toEqual(['Active', 'Draft', 'Confirmed', 'Cancelled', 'All'])
+    await userEvent.selectOptions(select, 'Cancelled')
+    await waitFor(() => expect(last().status).toBe('cancelled'))
+    expect(router.state.location.search).toMatchObject({ status: 'cancelled' })
+  })
+
+  it('date_presets_send_ist_dates', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-03T20:00:00Z'))
+    try {
+      const { last } = recordGets()
+      renderAt(() => <PurchasesPage />, authValue(['purchases.view']))
+      await screen.findByText('PI/26-27/00001')
+      const select = screen.getByRole('combobox', { name: 'Date' })
+      expect(Array.from(select.querySelectorAll('option')).map((o) => o.textContent)).toEqual([
+        'All time', 'Today', 'Yesterday', 'Last 7 days', 'Last 30 days', 'Custom range…',
+      ])
+      await userEvent.selectOptions(select, 'Last 7 days')
+      await waitFor(() => expect(last()).toMatchObject({ date_from: '2026-11-28', date_to: '2026-12-04' }))
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('custom_range_sends_dates', async () => {
+    const { last } = recordGets()
+    const router = renderAt(() => <PurchasesPage />, authValue(['purchases.view']))
+    await screen.findByText('PI/26-27/00001')
+    expect(screen.queryByLabelText('From')).not.toBeInTheDocument()
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Date' }), 'Custom range…')
+    const from = await screen.findByLabelText('From')
+    await userEvent.type(from, '2026-11-01')
+    await userEvent.type(screen.getByLabelText('To'), '2026-11-30')
+    await waitFor(() => expect(last()).toMatchObject({ date_from: '2026-11-01', date_to: '2026-11-30' }))
+    expect(router.state.location.search).toMatchObject({ range: 'custom', from: '2026-11-01', to: '2026-11-30' })
+  })
+
+  it('filters_restore_from_url', async () => {
+    const { last } = recordGets((p) => page(rows, p.get('offset') === '50' ? 120 : 3))
+    renderAt(() => <PurchasesPage />, authValue(['purchases.view']), '/purchases?status=draft&q=acme&range=custom&from=2026-11-01&to=2026-11-30&page=2')
+    await screen.findByText('PI/26-27/00001')
+    expect(last()).toEqual({ status: 'draft', q: 'acme', date_from: '2026-11-01', date_to: '2026-11-30', limit: '50', offset: '50' })
+    expect(screen.getByRole('searchbox', { name: 'Search purchases' })).toHaveValue('acme')
+    expect(screen.getByRole('combobox', { name: 'Status' })).toHaveValue('draft')
+    expect(screen.getByRole('combobox', { name: 'Date' })).toHaveValue('custom')
+    expect(screen.getByLabelText('From')).toHaveValue('2026-11-01')
+    expect(screen.getByLabelText('To')).toHaveValue('2026-11-30')
+  })
+
+  it('invalid_url_values_fall_back_to_defaults', async () => {
+    const { last } = recordGets()
+    renderAt(() => <PurchasesPage />, authValue(['purchases.view']), '/purchases?status=bogus&range=nope&page=-3&from=x')
+    await screen.findByText('PI/26-27/00001')
+    expect(last()).toEqual({ status: 'active', limit: '50', offset: '0' })
+    expect(screen.getByRole('combobox', { name: 'Status' })).toHaveValue('active')
+    expect(screen.getByRole('combobox', { name: 'Date' })).toHaveValue('all')
+  })
+
+  it('changing_filter_resets_page', async () => {
+    const { last } = recordGets(() => page(rows, 200))
+    const router = renderAt(() => <PurchasesPage />, authValue(['purchases.view']), '/purchases?page=3')
+    await screen.findByText('PI/26-27/00001')
+    expect(last().offset).toBe('100')
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Status' }), 'All')
+    await waitFor(() => expect(last()).toMatchObject({ status: 'all', offset: '0' }))
+    expect(router.state.location.search).not.toHaveProperty('page')
+  })
+
+  it('paging_next_previous_and_count_text', async () => {
+    const fifty = Array.from({ length: 50 }, (_, i) => ({ ...rows[0], id: `x${i}`, number: `PI/26-27/${String(i + 1).padStart(5, '0')}` }))
+    const { last } = recordGets((p) => (p.get('offset') === '50' ? page(fifty.slice(0, 7), 57) : page(fifty, 57)))
+    renderAt(() => <PurchasesPage />, authValue(['purchases.view']))
+    expect(await screen.findByText('Showing 1–50 of 57')).toBeVisible()
+    const prev = screen.getByRole('button', { name: 'Previous' })
+    const next = screen.getByRole('button', { name: 'Next' })
+    expect(prev).toBeDisabled()
+    expect(next).toBeEnabled()
+    await userEvent.click(next)
+    expect(await screen.findByText('Showing 51–57 of 57')).toBeVisible()
+    expect(last().offset).toBe('50')
+    expect(screen.getByRole('button', { name: 'Next' })).toBeDisabled()
+    await userEvent.click(screen.getByRole('button', { name: 'Previous' }))
+    expect(await screen.findByText('Showing 1–50 of 57')).toBeVisible()
+    expect(last().offset).toBe('0')
+  })
+
+  it('empty_state_clear_filters', async () => {
+    const { last } = recordGets((p) => (p.get('q') ? page([]) : page(rows)))
+    const router = renderAt(() => <PurchasesPage />, authValue(['purchases.view']), '/purchases?q=zzz&status=draft')
+    expect(await screen.findByText('No invoices match these filters')).toBeVisible()
+    await userEvent.click(screen.getByRole('button', { name: 'Clear filters' }))
+    expect(await screen.findByText('PI/26-27/00001')).toBeVisible()
+    expect(last()).toEqual({ status: 'active', limit: '50', offset: '0' })
+    expect(router.state.location.search).toEqual({})
+    expect(screen.getByRole('searchbox', { name: 'Search purchases' })).toHaveValue('')
   })
 })
