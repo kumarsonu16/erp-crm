@@ -8,7 +8,7 @@ import { router as appRouter } from '@/router'
 import { authValue, json, mockFetch } from '@/test/utils'
 import { InventoryPage } from './index'
 
-const row = { product_id: 'x', name: 'Bolt', part_code: 'B-1', on_hand: '12.000', avg_cost: '1234.5', last_vendor_name: null, status: 'active' }
+const row = { product_id: 'x', name: 'Bolt', part_code: 'B-1', brand_name: 'Logi', category_name: 'Fasteners', on_hand: '12.000', avg_cost: '1234.5', last_vendor_name: null, status: 'active' }
 
 let lastQc: QueryClient
 function renderAt(value: AuthState, qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })) {
@@ -33,6 +33,15 @@ describe('InventoryPage', () => {
     expect(await screen.findByRole('heading', { name: 'Inventory' })).toBeVisible()
     expect(await screen.findByText('Bolt')).toBeVisible()
     expect(screen.getByText('1,234.50')).toBeVisible()
+  })
+
+  it('inventory_list_brand_category_columns', async () => {
+    mockFetch(() => json([row, { ...row, product_id: 'z', name: 'Nut', brand_name: null, category_name: null }]))
+    renderAt(authValue(['inventory.view']))
+    expect(await screen.findByText('Logi')).toBeVisible()
+    expect(screen.getByRole('columnheader', { name: 'Brand' })).toBeVisible()
+    expect(screen.getByRole('columnheader', { name: 'Category' })).toBeVisible()
+    expect(screen.getByText('Fasteners')).toBeVisible()
   })
 
   it('shows_load_error', async () => {

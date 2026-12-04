@@ -2,9 +2,10 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { useQuery } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import { useEffect, useState } from 'react'
-import { useForm } from 'react-hook-form'
+import { useForm, useWatch } from 'react-hook-form'
 import { toast } from 'sonner'
 import { z } from 'zod'
+import { brandsKey, categoriesKey, hsnKey, type HsnRow } from '@/api/masters'
 import type { components } from '@/api/schema'
 import { useAuth } from '@/auth/AuthProvider'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
@@ -33,6 +34,11 @@ const schema = z.object({
     return Number.isFinite(n) && n >= 0 && n <= 100
   }, 'GST % must be between 0 and 100'),
   status: z.enum(['active', 'inactive']),
+  // Master ids; '' means none.
+  brand_id: z.string(),
+  category_id: z.string(),
+  subcategory_id: z.string(),
+  hsn_code_id: z.string(),
 })
 type Values = z.infer<typeof schema>
 
@@ -47,7 +53,13 @@ const toValues = (p: Detail): Values => ({
   unit: p.unit,
   gst_rate: p.gst_rate,
   status: p.status === 'inactive' ? 'inactive' : 'active',
+  brand_id: p.brand?.id ?? '',
+  category_id: p.category?.id ?? '',
+  subcategory_id: p.subcategory?.id ?? '',
+  hsn_code_id: p.hsn?.id ?? '',
 })
+
+const ID_FIELDS = ['brand_id', 'category_id', 'subcategory_id', 'hsn_code_id'] as const
 
 /** Only the fields whose value differs from the saved product; cleared optional fields become null. */
 function changedFields(values: Values, product: Detail): Update {
@@ -58,6 +70,7 @@ function changedFields(values: Values, product: Detail): Update {
     equal: (k, a, b) => (k === 'gst_rate' ? Number(a) === Number(b) : a === b),
   })
   if (values.status !== orig.status) out.status = values.status
+  for (const k of ID_FIELDS) if (values[k] !== orig[k]) out[k] = values[k] || null
   return out as Update
 }
 
@@ -67,6 +80,64 @@ function movementLabel(type: string) {
   const t = type.replace(/_/g, ' ').trim()
   return t.charAt(0).toUpperCase() + t.slice(1)
 }
+
+type Opt = { id: string; name: string }
+
+/** Active options plus the product's saved value, even when that master has since gone inactive. */
+function withCurrent(active: Opt[], current: Opt | null | undefined): Opt[] {
+  return current && !active.some((o) => o.id === current.id) ? [...active, current] : active
+}
+
+function HsnPicker({
+  value, current, onPick, disabled,
+}: { value: string; current: Product['hsn']; onPick: (row: HsnRow | null) => void; disabled: boolean }) {
+  const { api } = useAuth()
+  const [text, setText] = useState('')
+  const [q, setQ] = useState('')
+  const [picked, setPicked] = useState<Record<string, HsnRow>>({})
+  useEffect(() => {
+    const t = setTimeout(() => setQ(text.trim()), 250)
+    return () => clearTimeout(t)
+  }, [text])
+  const params = { status: 'active' as const, ...(q ? { q } : {}), limit: 50, offset: 0 }
+  const list = useQuery({
+    queryKey: hsnKey(params),
+    queryFn: async () => {
+      const { data } = await api.GET('/api/crm/hsn', { params: { query: params } })
+      if (!data) throw new Error('Failed to load HSN codes')
+      return data
+    },
+    enabled: !disabled,
+  })
+  const rows = new Map<string, string>()
+  if (current) rows.set(current.id, current.code)
+  for (const r of Object.values(picked)) rows.set(r.id, `${r.code} — ${r.description ?? ''}`)
+  for (const r of list.data?.items ?? []) rows.set(r.id, `${r.code} — ${r.description ?? ''}`)
+  return (
+    <div className="flex flex-col gap-1">
+      <Label htmlFor="p-hsn">HSN</Label>
+      <Input aria-label="Search HSN" placeholder="Search HSN code or description" value={text} onChange={(e) => setText(e.target.value)} disabled={disabled} />
+      <select
+        id="p-hsn"
+        className="h-8 rounded-md border border-input bg-card px-2 text-sm"
+        value={value}
+        onChange={(e) => {
+          const id = e.target.value
+          const row = (list.data?.items ?? []).find((r) => r.id === id) ?? picked[id]
+          if (row) setPicked((p) => ({ ...p, [id]: row }))
+          onPick(id ? (row ?? null) : null)
+        }}
+      >
+        <option value="">—</option>
+        {[...rows].map(([id, label]) => (
+          <option key={id} value={id}>{label}</option>
+        ))}
+      </select>
+    </div>
+  )
+}
+
+type Product = Detail
 
 export function ProductDetailPage({ id }: { id: string }) {
   const { api, permissions } = useAuth()
@@ -85,10 +156,38 @@ export function ProductDetailPage({ id }: { id: string }) {
   const product = query.data
 
   const form = useForm<Values>({ resolver: zodResolver(schema), defaultValues: product ? toValues(product) : undefined })
-  const { register, handleSubmit, reset, formState } = form
+  const { register, handleSubmit, reset, formState, control, setValue } = form
   useEffect(() => {
     if (product) reset(toValues(product))
   }, [product, reset])
+
+  const brands = useQuery({
+    queryKey: brandsKey({ status: 'active', limit: 200 }),
+    queryFn: async () => {
+      const { data } = await api.GET('/api/crm/brands', { params: { query: { status: 'active', limit: 200, offset: 0 } } })
+      if (!data) throw new Error('Failed to load brands')
+      return data
+    },
+    enabled: canEdit,
+  })
+  const categories = useQuery({
+    queryKey: categoriesKey({ status: 'all' }),
+    queryFn: async () => {
+      const { data } = await api.GET('/api/crm/categories', { params: { query: { status: 'all' } } })
+      if (!data) throw new Error('Failed to load categories')
+      return data
+    },
+    enabled: canEdit,
+  })
+  const categoryId = useWatch({ control, name: 'category_id' })
+  const hsnId = useWatch({ control, name: 'hsn_code_id' })
+  const tree = categories.data ?? []
+  const activeNodes = (nodes: { id: string; name: string; status: string }[]): Opt[] =>
+    nodes.filter((n) => n.status === 'active').map((n) => ({ id: n.id, name: n.name }))
+  const subcategoryOpts = (cat: string): Opt[] => {
+    const node = tree.find((n) => n.id === cat)
+    return withCurrent(activeNodes(node?.children ?? []), product?.subcategory && product.category?.id === cat ? product.subcategory : null)
+  }
 
   const { save, remove, saveError, clearSaveError } = useRecordMutations<Update>({
     noun: 'product',
@@ -155,9 +254,51 @@ export function ProductDetailPage({ id }: { id: string }) {
               )
             })}
             <div className="flex flex-col gap-1">
-              <span className="text-sm font-medium">HSN</span>
-              <span className="flex h-8 items-center text-sm">{product.hsn?.code ?? '—'}</span>
+              <Label htmlFor="p-brand_id">Brand</Label>
+              <select id="p-brand_id" className="h-8 rounded-md border border-input bg-card px-2 text-sm" {...register('brand_id')}>
+                <option value="">—</option>
+                {withCurrent((brands.data?.items ?? []).map((b) => ({ id: b.id, name: b.name })), product.brand).map((o) => (
+                  <option key={o.id} value={o.id}>{o.name}</option>
+                ))}
+              </select>
             </div>
+            <div className="flex flex-col gap-1">
+              <Label htmlFor="p-category_id">Category</Label>
+              <select
+                id="p-category_id"
+                className="h-8 rounded-md border border-input bg-card px-2 text-sm"
+                {...register('category_id', {
+                  onChange: (e: { target: { value: string } }) => {
+                    const kids = tree.find((n) => n.id === e.target.value)?.children ?? []
+                    const sub = form.getValues('subcategory_id')
+                    if (sub && !kids.some((k) => k.id === sub)) setValue('subcategory_id', '', { shouldDirty: true })
+                  },
+                })}
+              >
+                <option value="">—</option>
+                {withCurrent(activeNodes(tree), product.category).map((o) => (
+                  <option key={o.id} value={o.id}>{o.name}</option>
+                ))}
+              </select>
+            </div>
+            <div className="flex flex-col gap-1">
+              <Label htmlFor="p-subcategory_id">Subcategory</Label>
+              <select id="p-subcategory_id" className="h-8 rounded-md border border-input bg-card px-2 text-sm" {...register('subcategory_id')}>
+                <option value="">—</option>
+                {subcategoryOpts(categoryId).map((o) => (
+                  <option key={o.id} value={o.id}>{o.name}</option>
+                ))}
+              </select>
+            </div>
+            <HsnPicker
+              value={hsnId}
+              current={product.hsn}
+              disabled={!canEdit}
+              onPick={(row) => {
+                setValue('hsn_code_id', row?.id ?? '', { shouldDirty: true })
+                if (row?.current_rate != null) setValue('gst_rate', String(row.current_rate), { shouldDirty: true })
+              }}
+            />
             <div className="flex flex-col gap-1">
               <Label htmlFor="p-status">Status</Label>
               <select id="p-status" className="h-8 rounded-md border border-input bg-card px-2 text-sm" {...register('status')}>

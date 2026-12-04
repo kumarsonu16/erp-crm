@@ -368,6 +368,9 @@ function LinesSection() {
                   return (
                     <td key={c.key} className={cn('px-1 py-1.5', c.w, !editable && c.kind !== 'text' && 'text-right')}>
                       <FieldInput name={name} kind={c.kind} ariaLabel={`Line ${i + 1} ${c.label}`} />
+                      {c.key === 'hsn' && draft.lines[i]?.hsn_in_master === false && (
+                        <Badge variant="muted" className="mt-1">new</Badge>
+                      )}
                       <Issues field={issueField(name)} name={name} />
                     </td>
                   )

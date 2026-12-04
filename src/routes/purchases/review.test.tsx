@@ -219,6 +219,28 @@ describe('ReviewInvoice', () => {
     expect(screen.getByRole('button', { name: 'Confirm' })).toBeEnabled()
   })
 
+  it('hsn_new_tag_when_not_in_master', async () => {
+    serve(draft({ lines: [{ product_id: null, product_name: null, matched_by: null, inactive: false, hsn_in_master: false }] }))
+    renderReview()
+    await screen.findByLabelText('Line 1 HSN')
+    expect(screen.getByText('new')).toBeVisible()
+  })
+
+  it('no_hsn_tag_when_in_master_or_unknown', async () => {
+    serve(draft({ lines: [{ product_id: null, product_name: null, matched_by: null, inactive: false, hsn_in_master: true }] }))
+    renderReview()
+    await screen.findByLabelText('Line 1 HSN')
+    expect(screen.queryByText('new')).not.toBeInTheDocument()
+  })
+
+  it('hsn_warnings_render', async () => {
+    const msg = 'Line 1: GST rate 18% differs from the HSN master rate (12%)'
+    serve(draft({ warnings: [{ code: 'hsn_rate_mismatch', field: 'lines[0].igst_pct', message: msg }] }))
+    renderReview()
+    expect(await screen.findByLabelText('Line 1 IGST %')).toHaveAccessibleDescription(msg)
+    expect(screen.getByRole('button', { name: 'Confirm' })).toBeEnabled()
+  })
+
   it('shows_extraction_error_with_retry', async () => {
     const failed = draft({
       extraction_error: 'AI extraction is turned off',

@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { createMemoryHistory, createRootRoute, createRoute, createRouter, Outlet, RouterProvider } from '@tanstack/react-router'
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { toast } from 'sonner'
 import { vi } from 'vitest'
@@ -17,6 +17,22 @@ const product = {
     { created_at: '2026-11-06T10:00:00Z', type: 'manual_adjustment', qty: '1.000', unit_cost: '100', vendor_name: null, invoice_id: null, invoice_number: null },
   ],
 }
+const brandsList = { items: [{ id: 'b1', name: 'Logi', status: 'active' }, { id: 'b2', name: 'Acme', status: 'active' }], total: 2 }
+const tree = [
+  { id: 'c1', name: 'Peripherals', status: 'active', product_count: 1, children: [{ id: 's1', name: 'Keyboards', status: 'active', product_count: 1, children: [] }] },
+  { id: 'c2', name: 'Cables', status: 'active', product_count: 0, children: [{ id: 's2', name: 'HDMI', status: 'active', product_count: 0, children: [] }] },
+]
+const hsnList = {
+  items: [
+    { id: 'h1', code: '8471', description: 'Computers', current_rate: '18.00', status: 'active' },
+    { id: 'h2', code: '8544', description: 'Cables', current_rate: '12.00', status: 'active' },
+    { id: 'h3', code: '9999', description: 'No rate', current_rate: null, status: 'active' },
+  ],
+  total: 3,
+}
+const withMasters = {
+  brand: { id: 'b1', name: 'Logi' }, category: { id: 'c1', name: 'Peripherals' }, subcategory: { id: 's1', name: 'Keyboards' },
+}
 const ALL = ['inventory.view', 'products.view', 'products.edit', 'products.delete']
 
 interface Call { method: string; path: string; body: unknown }
@@ -28,7 +44,15 @@ function serve(over: Record<string, unknown> = {}, opts: { patch?: () => Respons
   mockFetch(async (req) => {
     const url = new URL(req.url)
     calls.push({ method: req.method, path: url.pathname, body: undefined })
-    if (req.method === 'GET') return json(current)
+    if (req.method === 'GET') {
+      if (url.pathname === '/api/crm/brands') return json(brandsList)
+      if (url.pathname === '/api/crm/categories') return json(tree)
+      if (url.pathname === '/api/crm/hsn') {
+        const q = url.searchParams.get('q')
+        return json(q ? { ...hsnList, items: hsnList.items.filter((h) => h.code.includes(q)) } : hsnList)
+      }
+      return json(current)
+    }
     const text = await req.text()
     calls[calls.length - 1].body = text ? JSON.parse(text) : undefined
     if (req.method === 'PATCH') {
@@ -80,14 +104,91 @@ describe('ProductDetailPage', () => {
     expect(await screen.findByLabelText('Name')).toBeVisible()
     expect(screen.queryByLabelText(/on hand/i)).not.toBeInTheDocument()
     expect(screen.queryByRole('textbox', { name: /on hand|avg|cost/i })).not.toBeInTheDocument()
-    expect(screen.getByText('8471')).toBeVisible()
-    expect(screen.queryByRole('textbox', { name: 'HSN' })).not.toBeInTheDocument()
     const gst = screen.getByLabelText('GST %')
     await user.clear(gst)
     await user.type(gst, '12')
     await user.click(screen.getByRole('button', { name: 'Save' }))
     await waitFor(() => expect(patches(calls)).toHaveLength(1))
     expect(patches(calls)[0].body).toEqual({ gst_rate: '12' })
+  })
+
+  it('product_pickers_render_current_values', async () => {
+    serve(withMasters)
+    renderDetail(ALL)
+    expect(await screen.findByLabelText('Brand')).toHaveDisplayValue('Logi')
+    expect(screen.getByLabelText('Category')).toHaveDisplayValue('Peripherals')
+    expect(screen.getByLabelText('Subcategory')).toHaveDisplayValue('Keyboards')
+    await waitFor(() => expect(screen.getByLabelText('HSN')).toHaveDisplayValue('8471 — Computers'))
+  })
+
+  it('inactive_current_value_stays_selectable', async () => {
+    serve({ brand: { id: 'b9', name: 'Old brand' } })
+    renderDetail(ALL)
+    expect(await screen.findByLabelText('Brand')).toHaveDisplayValue('Old brand')
+  })
+
+  it('subcategory_options_filtered_by_category', async () => {
+    const calls = serve(withMasters)
+    renderDetail(ALL)
+    const user = userEvent.setup()
+    const cat = await screen.findByLabelText('Category')
+    await waitFor(() => expect(screen.getByLabelText('Category').querySelectorAll('option')).toHaveLength(3))
+    const sub = screen.getByLabelText('Subcategory')
+    expect(within(sub).queryByRole('option', { name: 'HDMI' })).not.toBeInTheDocument()
+    await user.selectOptions(cat, 'c2')
+    expect(screen.getByLabelText('Subcategory')).toHaveDisplayValue('—')
+    expect(within(screen.getByLabelText('Subcategory')).getByRole('option', { name: 'HDMI' })).toBeVisible()
+    expect(within(screen.getByLabelText('Subcategory')).queryByRole('option', { name: 'Keyboards' })).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(patches(calls)).toHaveLength(1))
+    expect(patches(calls)[0].body).toEqual({ category_id: 'c2', subcategory_id: null })
+  })
+
+  it('choosing_hsn_prefills_gst_rate', async () => {
+    const calls = serve()
+    renderDetail(ALL)
+    const user = userEvent.setup()
+    await screen.findByLabelText('Name')
+    await user.type(screen.getByLabelText('Search HSN'), '8544')
+    await waitFor(() => expect(within(screen.getByLabelText('HSN')).getByRole('option', { name: '8544 — Cables' })).toBeVisible())
+    await user.selectOptions(screen.getByLabelText('HSN'), 'h2')
+    expect(screen.getByLabelText('GST %')).toHaveValue('12.00')
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(patches(calls)).toHaveLength(1))
+    expect(patches(calls)[0].body).toEqual({ hsn_code_id: 'h2', gst_rate: '12.00' })
+  })
+
+  it('choosing_hsn_without_rate_keeps_gst_editable', async () => {
+    const calls = serve()
+    renderDetail(ALL)
+    const user = userEvent.setup()
+    await waitFor(() => expect(within(screen.getByLabelText('HSN')).getByRole('option', { name: '9999 — No rate' })).toBeVisible())
+    await user.selectOptions(screen.getByLabelText('HSN'), 'h3')
+    expect(screen.getByLabelText('GST %')).toHaveValue('18.00')
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(patches(calls)).toHaveLength(1))
+    expect(patches(calls)[0].body).toEqual({ hsn_code_id: 'h3' })
+  })
+
+  it('patch_sends_changed_ids_only', async () => {
+    const calls = serve(withMasters)
+    renderDetail(ALL)
+    const user = userEvent.setup()
+    await waitFor(() => expect(within(screen.getByLabelText('Brand')).getByRole('option', { name: 'Acme' })).toBeVisible())
+    await user.selectOptions(screen.getByLabelText('Brand'), 'b2')
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(patches(calls)).toHaveLength(1))
+    expect(patches(calls)[0].body).toEqual({ brand_id: 'b2' })
+  })
+
+  it('clear_brand_sends_null', async () => {
+    const calls = serve(withMasters)
+    renderDetail(ALL)
+    const user = userEvent.setup()
+    await user.selectOptions(await screen.findByLabelText('Brand'), '')
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(patches(calls)).toHaveLength(1))
+    expect(patches(calls)[0].body).toEqual({ brand_id: null })
   })
 
   it('clearing_part_code_sends_null', async () => {
