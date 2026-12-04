@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Link } from '@tanstack/react-router'
+import { Link, useNavigate } from '@tanstack/react-router'
 import { Pencil, Plus, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { toast } from 'sonner'
@@ -88,6 +88,9 @@ export function HsnDetailPage({ id }: { id: string }) {
   const { api, permissions } = useAuth()
   const qc = useQueryClient()
   const canEdit = can(permissions, 'hsn.edit')
+  const canDelete = can(permissions, 'hsn.delete')
+  const navigate = useNavigate()
+  const [confirmDelete, setConfirmDelete] = useState(false)
   const [rateForm, setRateForm] = useState<'add' | string | null>(null)
   const [rateToDelete, setRateToDelete] = useState<HsnRate | null>(null)
   const [saveError, setSaveError] = useState<string | null>(null)
@@ -121,6 +124,23 @@ export function HsnDetailPage({ id }: { id: string }) {
       refresh()
     },
     onError: (e) => setSaveError(errorText(e)),
+  })
+  const remove = useMutation({
+    mutationFn: async () => {
+      const res = await api.DELETE('/api/crm/hsn/{hsn_id}', { params: { path: { hsn_id: id } } })
+      assertOk(res, 'Could not delete the code.')
+      return res.data?.result
+    },
+    onSuccess: (result) => {
+      refresh()
+      if (result === 'deactivated') {
+        toast.success('HSN / SAC code marked inactive')
+        return
+      }
+      toast.success('HSN / SAC code deleted')
+      void navigate({ to: '/masters/hsn' })
+    },
+    onError: (e) => toast.error(errorText(e)),
   })
   const deleteRate = useMutation({
     mutationFn: async (rateId: string) =>
@@ -156,9 +176,12 @@ export function HsnDetailPage({ id }: { id: string }) {
           {hsn.needs_review && <Badge>Needs review</Badge>}
           {hsn.status === 'inactive' && <Badge variant="muted">Inactive</Badge>}
         </div>
-        {canEdit && hsn.needs_review && (
-          <Button size="sm" disabled={patch.isPending} onClick={() => patch.mutate({ needs_review: false })}>Mark reviewed</Button>
-        )}
+        <div className="flex items-center gap-2">
+          {canEdit && hsn.needs_review && (
+            <Button size="sm" disabled={patch.isPending} onClick={() => patch.mutate({ needs_review: false })}>Mark reviewed</Button>
+          )}
+          {canDelete && <Button size="sm" variant="outline" className="text-destructive" onClick={() => setConfirmDelete(true)}>Delete…</Button>}
+        </div>
       </div>
 
       <Card className="p-4">
@@ -228,6 +251,15 @@ export function HsnDetailPage({ id }: { id: string }) {
         </Card>
       </section>
 
+      <ConfirmDialog
+        open={confirmDelete}
+        onOpenChange={setConfirmDelete}
+        title={`Delete ${hsn.code}?`}
+        description="An unused code is deleted with its rates; if it is used by products or invoice lines it is marked inactive instead."
+        confirmLabel="Delete"
+        destructive
+        onConfirm={() => remove.mutate()}
+      />
       <ConfirmDialog
         open={!!rateToDelete}
         onOpenChange={(o) => !o && setRateToDelete(null)}

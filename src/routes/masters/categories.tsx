@@ -162,8 +162,8 @@ export function CategoriesPage() {
     )
   }
 
-  // A category can move under another top-level category (not itself); a subcategory can also become top level.
-  const parentOptions = tree.filter((c) => c.id !== moving?.node.id)
+  // A category can move under another active top-level category (not itself; the current parent is kept even if inactive); a subcategory can also become top level.
+  const parentOptions = tree.filter((c) => c.id !== moving?.node.id && (c.status === 'active' || c.id === moving?.parentId))
   const movingHasChildren = (moving?.node.children?.length ?? 0) > 0
 
   return (

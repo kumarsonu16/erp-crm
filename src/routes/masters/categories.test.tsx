@@ -15,13 +15,13 @@ const TREE = [
 ]
 const ALL = ['categories.view', 'categories.create', 'categories.edit', 'categories.delete']
 
-function serve(opts: { post?: () => Response; del?: () => Response } = {}) {
+function serve(opts: { post?: () => Response; del?: () => Response; tree?: unknown[] } = {}) {
   const calls: { method: string; url: URL; body: unknown }[] = []
   mockFetch(async (req) => {
     const url = new URL(req.url)
     const body = req.method === 'GET' || req.method === 'DELETE' ? undefined : await req.json()
     calls.push({ method: req.method, url, body })
-    if (req.method === 'GET') return json(TREE)
+    if (req.method === 'GET') return json(opts.tree ?? TREE)
     if (req.method === 'POST') return opts.post?.() ?? json({ id: 'n', name: 'x', parent_id: null, status: 'active' }, 201)
     if (req.method === 'PATCH') return json({ id: 'n', name: 'x', parent_id: null, status: 'active' })
     return opts.del?.() ?? json({ result: 'deleted' })
@@ -70,6 +70,25 @@ describe('CategoriesPage', () => {
     await user.click(within(dlg).getByRole('button', { name: 'Move' }))
     await waitFor(() => expect(calls.find((c) => c.method === 'PATCH')?.body).toEqual({ parent_id: 'c2' }))
     expect(calls.find((c) => c.method === 'PATCH')!.url.pathname).toBe('/api/crm/categories/s1')
+  })
+
+  it('move_dialog_lists_only_active_parents', async () => {
+    serve({ tree: [...TREE, node('c3', 'Retired', [], { status: 'inactive' }), node('c4', 'Old home', [node('s9', 'Orphan')], { status: 'inactive' })] })
+    open()
+    const user = userEvent.setup()
+    await screen.findByText('Laptops')
+    await user.click(screen.getByRole('button', { name: 'Move Printers' }))
+    let dlg = await screen.findByRole('dialog')
+    expect(within(dlg).getByRole('option', { name: 'Laptops' })).toBeInTheDocument()
+    expect(within(dlg).queryByRole('option', { name: 'Retired' })).not.toBeInTheDocument()
+    expect(within(dlg).queryByRole('option', { name: 'Old home' })).not.toBeInTheDocument()
+    await user.click(within(dlg).getByRole('button', { name: 'Cancel' }))
+    // a subcategory under an inactive parent still shows that current parent
+    await user.click(screen.getByRole('button', { name: 'Expand Old home' }))
+    await user.click(screen.getByRole('button', { name: 'Move Orphan' }))
+    dlg = await screen.findByRole('dialog')
+    expect(within(dlg).getByRole('option', { name: 'Old home' })).toBeInTheDocument()
+    expect(within(dlg).queryByRole('option', { name: 'Retired' })).not.toBeInTheDocument()
   })
 
   it('delete_category_409_message', async () => {
