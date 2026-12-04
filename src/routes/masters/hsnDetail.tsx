@@ -13,6 +13,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { can } from '@/lib/can'
+import { formatDate } from '@/lib/date'
 import { LoadError, loadErrorMessage } from '@/lib/recordDetail'
 import { assertOk, errorText, formatRate, SELECT_CLASS } from './common'
 
@@ -213,8 +214,8 @@ export function HsnDetailPage({ id }: { id: string }) {
                 ) : (
                   <TableRow key={r.id}>
                     <TableCell className="tabular-nums">{formatRate(r.gst_rate)}</TableCell>
-                    <TableCell className="tabular-nums">{r.effective_from}</TableCell>
-                    <TableCell className="tabular-nums">{r.effective_to ?? 'Open'}</TableCell>
+                    <TableCell className="tabular-nums">{formatDate(r.effective_from)}</TableCell>
+                    <TableCell className="tabular-nums">{r.effective_to ? formatDate(r.effective_to) : 'Open'}</TableCell>
                     <TableCell className="text-right">
                       {canEdit && <Button variant="ghost" size="sm" aria-label={`Edit rate from ${r.effective_from}`} onClick={() => setRateForm(r.id)}><Pencil className="h-4 w-4" aria-hidden /></Button>}
                       {canEdit && <Button variant="ghost" size="sm" className="text-destructive" aria-label={`Delete rate from ${r.effective_from}`} onClick={() => setRateToDelete(r)}><Trash2 className="h-4 w-4" aria-hidden /></Button>}
@@ -231,7 +232,7 @@ export function HsnDetailPage({ id }: { id: string }) {
         open={!!rateToDelete}
         onOpenChange={(o) => !o && setRateToDelete(null)}
         title="Delete this rate?"
-        description={rateToDelete ? `The ${formatRate(rateToDelete.gst_rate)} rate from ${rateToDelete.effective_from} will be removed.` : ''}
+        description={rateToDelete ? `The ${formatRate(rateToDelete.gst_rate)} rate from ${formatDate(rateToDelete.effective_from)} will be removed.` : ''}
         confirmLabel="Delete"
         destructive
         onConfirm={() => rateToDelete && deleteRate.mutate(rateToDelete.id)}

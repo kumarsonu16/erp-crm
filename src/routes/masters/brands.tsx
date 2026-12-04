@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Pencil, Plus, Search, Trash2 } from 'lucide-react'
+import { Pencil, Power, Plus, Search, Trash2 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
 import { brandsKey, type Brand } from '@/api/masters'
@@ -12,34 +12,10 @@ import { Input } from '@/components/ui/input'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { can } from '@/lib/can'
 import { assertOk, errorText, SELECT_CLASS } from './common'
+import { NameForm } from './NameForm'
 import { STATUSES, type StatusFilter } from './search'
 
 const LIMIT = 200
-
-/** Inline name editor: used for "Add brand" (no brand) and rename. */
-function NameForm({ initial, onSave, onCancel, error, pending }: {
-  initial: string
-  onSave: (name: string) => void
-  onCancel: () => void
-  error: string | null
-  pending: boolean
-}) {
-  const [name, setName] = useState(initial)
-  return (
-    <form
-      className="flex flex-wrap items-center gap-2"
-      onSubmit={(e) => {
-        e.preventDefault()
-        if (name.trim()) onSave(name.trim())
-      }}
-    >
-      <Input aria-label="Brand name" autoFocus maxLength={100} className="w-56" value={name} onChange={(e) => setName(e.target.value)} />
-      <Button type="submit" size="sm" disabled={pending || !name.trim()}>Save</Button>
-      <Button type="button" size="sm" variant="outline" onClick={onCancel}>Cancel</Button>
-      {error && <span role="alert" className="text-sm text-destructive">{error}</span>}
-    </form>
-  )
-}
 
 export function BrandsPage() {
   const { api, permissions } = useAuth()
@@ -59,6 +35,7 @@ export function BrandsPage() {
   const [adding, setAdding] = useState(false)
   const [renaming, setRenaming] = useState<string | null>(null)
   const [toDelete, setToDelete] = useState<Brand | null>(null)
+  const [toDeactivate, setToDeactivate] = useState<Brand | null>(null)
   const [formError, setFormError] = useState<string | null>(null)
 
   const params = { status, ...(q ? { q } : {}), limit: LIMIT, offset: 0 }
@@ -91,6 +68,15 @@ export function BrandsPage() {
       refresh()
     },
     onError: (e) => setFormError(errorText(e)),
+  })
+  const setStatusOf = useMutation({
+    mutationFn: async ({ id, status }: { id: string; status: 'active' | 'inactive' }) =>
+      assertOk(await api.PATCH('/api/crm/brands/{brand_id}', { params: { path: { brand_id: id } }, body: { status } }), 'Could not update the brand.'),
+    onSuccess: (_d, v) => {
+      toast.success(v.status === 'active' ? 'Brand activated' : 'Brand marked inactive')
+      refresh()
+    },
+    onError: (e) => toast.error(errorText(e)),
   })
   const remove = useMutation({
     mutationFn: async (id: string) => {
@@ -135,7 +121,7 @@ export function BrandsPage() {
       </div>
       {adding && (
         <Card className="p-3">
-          <NameForm initial="" error={formError} pending={create.isPending} onSave={(name) => { setFormError(null); create.mutate(name) }} onCancel={() => setAdding(false)} />
+          <NameForm label="Brand name" initial="" error={formError} pending={create.isPending} onSave={(name) => { setFormError(null); create.mutate(name) }} onCancel={() => setAdding(false)} />
         </Card>
       )}
       <Card className="overflow-hidden">
@@ -145,7 +131,7 @@ export function BrandsPage() {
               <TableHead>Name</TableHead>
               <TableHead>Status</TableHead>
               <TableHead className="text-right">Products</TableHead>
-              <TableHead className="w-24" />
+              <TableHead className="w-32" />
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -156,13 +142,18 @@ export function BrandsPage() {
               <TableRow key={b.id}>
                 <TableCell>
                   {renaming === b.id ? (
-                    <NameForm initial={b.name} error={formError} pending={rename.isPending} onSave={(name) => { setFormError(null); rename.mutate({ id: b.id, name }) }} onCancel={() => setRenaming(null)} />
+                    <NameForm label="Brand name" initial={b.name} error={formError} pending={rename.isPending} onSave={(name) => { setFormError(null); rename.mutate({ id: b.id, name }) }} onCancel={() => setRenaming(null)} />
                   ) : b.name}
                 </TableCell>
                 <TableCell>{b.status === 'inactive' ? <Badge variant="muted">Inactive</Badge> : 'Active'}</TableCell>
                 <TableCell className="text-right tabular-nums">{b.product_count ?? 0}</TableCell>
                 <TableCell className="text-right">
                   {canEdit && <Button variant="ghost" size="sm" aria-label={`Rename ${b.name}`} onClick={() => startRename(b.id)}><Pencil className="h-4 w-4" aria-hidden /></Button>}
+                  {canEdit && (b.status === 'inactive' ? (
+                    <Button variant="ghost" size="sm" aria-label={`Activate ${b.name}`} onClick={() => setStatusOf.mutate({ id: b.id, status: 'active' })}>Activate</Button>
+                  ) : (
+                    <Button variant="ghost" size="sm" aria-label={`Deactivate ${b.name}`} onClick={() => setToDeactivate(b)}><Power className="h-4 w-4" aria-hidden /></Button>
+                  ))}
                   {canDelete && <Button variant="ghost" size="sm" className="text-destructive" aria-label={`Delete ${b.name}`} onClick={() => setToDelete(b)}><Trash2 className="h-4 w-4" aria-hidden /></Button>}
                 </TableCell>
               </TableRow>
@@ -170,6 +161,14 @@ export function BrandsPage() {
           </TableBody>
         </Table>
       </Card>
+      <ConfirmDialog
+        open={!!toDeactivate}
+        onOpenChange={(o) => !o && setToDeactivate(null)}
+        title={`Deactivate brand ${toDeactivate?.name ?? ''}?`}
+        description="It will no longer be offered for new products. Existing products keep it."
+        confirmLabel="Deactivate"
+        onConfirm={() => toDeactivate && setStatusOf.mutate({ id: toDeactivate.id, status: 'inactive' })}
+      />
       <ConfirmDialog
         open={!!toDelete}
         onOpenChange={(o) => !o && setToDelete(null)}

@@ -10,7 +10,7 @@ vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn(), info: vi.f
 
 const node = (id: string, name: string, children: unknown[] = [], over = {}) => ({ id, name, status: 'active', product_count: 0, children, ...over })
 const TREE = [
-  node('c1', 'Laptops', [node('s1', 'Gaming'), node('s2', 'Business')], { product_count: 4 }),
+  node('c1', 'Laptops', [node('s1', 'Gaming'), node('s2', 'Business', [], { status: 'inactive' })], { product_count: 4 }),
   node('c2', 'Printers'),
 ]
 const ALL = ['categories.view', 'categories.create', 'categories.edit', 'categories.delete']
@@ -28,6 +28,7 @@ function serve(opts: { post?: () => Response; del?: () => Response } = {}) {
   })
   return calls
 }
+const openAs = (perms: string[]) => renderRoute(CategoriesPage, '/masters/categories', '/masters/categories', perms)
 const open = () => renderRoute(CategoriesPage, '/masters/categories', '/masters/categories', ALL)
 
 describe('CategoriesPage', () => {
@@ -79,5 +80,26 @@ describe('CategoriesPage', () => {
     await user.click(screen.getByRole('button', { name: 'Delete Laptops' }))
     await user.click(await screen.findByRole('button', { name: 'Delete' }))
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith('Delete or move its subcategories first'))
+  })
+
+  it('deactivate_and_activate_category', async () => {
+    const calls = serve()
+    open()
+    const user = userEvent.setup()
+    await screen.findByText('Laptops')
+    await user.click(screen.getByRole('button', { name: 'Deactivate Printers' }))
+    await user.click(await screen.findByRole('button', { name: 'Deactivate' }))
+    await waitFor(() => expect(calls.find((c) => c.method === 'PATCH')?.body).toEqual({ status: 'inactive' }))
+    expect(calls.find((c) => c.method === 'PATCH')!.url.pathname).toBe('/api/crm/categories/c2')
+    await user.click(screen.getByRole('button', { name: 'Expand Laptops' }))
+    await user.click(screen.getByRole('button', { name: 'Activate Business' }))
+    await waitFor(() => expect(calls.filter((c) => c.method === 'PATCH')[1]?.body).toEqual({ status: 'active' }))
+  })
+
+  it('category_status_actions_gated', async () => {
+    serve()
+    openAs(['categories.view'])
+    await screen.findByText('Laptops')
+    expect(screen.queryByRole('button', { name: 'Deactivate Printers' })).not.toBeInTheDocument()
   })
 })

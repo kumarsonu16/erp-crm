@@ -63,7 +63,7 @@ describe('HsnDetailPage', () => {
     const user = userEvent.setup()
     await screen.findByText('Rate history')
     const row = screen.getByText('12%').closest('tr')!
-    expect(within(row).getByText('2017-07-01')).toBeVisible()
+    expect(within(row).getByText('01-07-2017')).toBeVisible()
     await user.click(screen.getByRole('button', { name: 'Edit rate from 2024-04-01' }))
     const input = screen.getByLabelText('GST %')
     await user.clear(input)

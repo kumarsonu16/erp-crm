@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ChevronDown, ChevronRight, MoveRight, Pencil, Plus, Trash2 } from 'lucide-react'
+import { ChevronDown, ChevronRight, MoveRight, Pencil, Power, Plus, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import { categoriesKey, type CategoryNode } from '@/api/masters'
@@ -9,37 +9,13 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
-import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { can } from '@/lib/can'
 import { assertOk, errorText, SELECT_CLASS } from './common'
+import { NameForm } from './NameForm'
 
 /** What the inline name form is doing: adding under `parentId` (undefined = top level) or renaming `id`. */
 type Editing = { kind: 'add'; parentId?: string } | { kind: 'rename'; id: string }
-
-function NameForm({ initial, onSave, onCancel, error, pending }: {
-  initial: string
-  onSave: (name: string) => void
-  onCancel: () => void
-  error: string | null
-  pending: boolean
-}) {
-  const [name, setName] = useState(initial)
-  return (
-    <form
-      className="flex flex-wrap items-center gap-2 py-1"
-      onSubmit={(e) => {
-        e.preventDefault()
-        if (name.trim()) onSave(name.trim())
-      }}
-    >
-      <Input aria-label="Category name" autoFocus maxLength={100} className="w-56" value={name} onChange={(e) => setName(e.target.value)} />
-      <Button type="submit" size="sm" disabled={pending || !name.trim()}>Save</Button>
-      <Button type="button" size="sm" variant="outline" onClick={onCancel}>Cancel</Button>
-      {error && <span role="alert" className="text-sm text-destructive">{error}</span>}
-    </form>
-  )
-}
 
 export function CategoriesPage() {
   const { api, permissions } = useAuth()
@@ -54,6 +30,7 @@ export function CategoriesPage() {
   const [moving, setMoving] = useState<{ node: CategoryNode; parentId: string | null } | null>(null)
   const [moveParent, setMoveParent] = useState('')
   const [toDelete, setToDelete] = useState<CategoryNode | null>(null)
+  const [toDeactivate, setToDeactivate] = useState<CategoryNode | null>(null)
 
   const list = useQuery({
     queryKey: categoriesKey({ status: 'all' }),
@@ -91,6 +68,15 @@ export function CategoriesPage() {
     },
     onError: (e) => setFormError(errorText(e)),
   })
+  const setStatusOf = useMutation({
+    mutationFn: async ({ id, status }: { id: string; status: 'active' | 'inactive' }) =>
+      assertOk(await api.PATCH('/api/crm/categories/{category_id}', { params: { path: { category_id: id } }, body: { status } }), 'Could not update the category.'),
+    onSuccess: (_d, v) => {
+      toast.success(v.status === 'active' ? 'Category activated' : 'Category marked inactive')
+      refresh()
+    },
+    onError: (e) => toast.error(errorText(e)),
+  })
   const remove = useMutation({
     mutationFn: async (id: string) => {
       const res = await api.DELETE('/api/crm/categories/{category_id}', { params: { path: { category_id: id } } })
@@ -123,6 +109,7 @@ export function CategoriesPage() {
   const isAdd = (parentId?: string) => editing?.kind === 'add' && editing.parentId === parentId
   const addForm = (parentId?: string) => (
     <NameForm
+      label="Category name"
       initial=""
       error={formError}
       pending={create.isPending}
@@ -144,7 +131,7 @@ export function CategoriesPage() {
             </Button>
           )}
           {renamingThis ? (
-            <NameForm initial={n.name} error={formError} pending={patch.isPending} onSave={(name) => { setFormError(null); patch.mutate({ id: n.id, body: { name } }) }} onCancel={() => setEditing(null)} />
+            <NameForm label="Category name" initial={n.name} error={formError} pending={patch.isPending} onSave={(name) => { setFormError(null); patch.mutate({ id: n.id, body: { name } }) }} onCancel={() => setEditing(null)} />
           ) : (
             <span className="flex-1 text-sm">{n.name}</span>
           )}
@@ -157,6 +144,11 @@ export function CategoriesPage() {
           )}
           {canEdit && <Button variant="ghost" size="sm" aria-label={`Rename ${n.name}`} onClick={() => begin({ kind: 'rename', id: n.id })}><Pencil className="h-4 w-4" aria-hidden /></Button>}
           {canEdit && <Button variant="ghost" size="sm" aria-label={`Move ${n.name}`} onClick={() => startMove(n, parentId)}><MoveRight className="h-4 w-4" aria-hidden /></Button>}
+          {canEdit && (n.status === 'inactive' ? (
+            <Button variant="ghost" size="sm" aria-label={`Activate ${n.name}`} onClick={() => setStatusOf.mutate({ id: n.id, status: 'active' })}>Activate</Button>
+          ) : (
+            <Button variant="ghost" size="sm" aria-label={`Deactivate ${n.name}`} onClick={() => setToDeactivate(n)}><Power className="h-4 w-4" aria-hidden /></Button>
+          ))}
           {canDelete && <Button variant="ghost" size="sm" className="text-destructive" aria-label={`Delete ${n.name}`} onClick={() => setToDelete(n)}><Trash2 className="h-4 w-4" aria-hidden /></Button>}
         </div>
         {!parentId && open && (
@@ -210,6 +202,14 @@ export function CategoriesPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+      <ConfirmDialog
+        open={!!toDeactivate}
+        onOpenChange={(o) => !o && setToDeactivate(null)}
+        title={`Deactivate category ${toDeactivate?.name ?? ''}?`}
+        description="It will no longer be offered for new products. Existing products keep it."
+        confirmLabel="Deactivate"
+        onConfirm={() => toDeactivate && setStatusOf.mutate({ id: toDeactivate.id, status: 'inactive' })}
+      />
       <ConfirmDialog
         open={!!toDelete}
         onOpenChange={(o) => !o && setToDelete(null)}

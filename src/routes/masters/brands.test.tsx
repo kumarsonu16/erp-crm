@@ -91,6 +91,20 @@ describe('BrandsPage', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Brand already exists')
   })
 
+  it('deactivate_brand_after_confirm_and_activate', async () => {
+    const calls = serve()
+    open()
+    const user = userEvent.setup()
+    await screen.findByText('HP')
+    await user.click(screen.getByRole('button', { name: 'Deactivate HP' }))
+    await user.click(await screen.findByRole('button', { name: 'Deactivate' }))
+    await waitFor(() => expect(calls.find((c) => c.method === 'PATCH')?.body).toEqual({ status: 'inactive' }))
+    expect(calls.find((c) => c.method === 'PATCH')!.url.pathname).toBe('/api/crm/brands/b1')
+    await user.click(screen.getByRole('button', { name: 'Activate Dell' }))
+    await waitFor(() => expect(calls.filter((c) => c.method === 'PATCH')[1]?.body).toEqual({ status: 'active' }))
+    expect(calls.filter((c) => c.method === 'PATCH')[1].url.pathname).toBe('/api/crm/brands/b2')
+  })
+
   it('brand_actions_gated', async () => {
     serve()
     open(['brands.view'])
@@ -98,5 +112,7 @@ describe('BrandsPage', () => {
     expect(screen.queryByRole('button', { name: 'Add brand' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Rename HP' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Delete HP' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Deactivate HP' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Activate Dell' })).not.toBeInTheDocument()
   })
 })
