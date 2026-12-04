@@ -41,39 +41,65 @@ const address = z.object({
   pincode: z.string().refine((v) => !v.trim() || PIN_RE.test(v.trim()), 'PIN code must be 6 digits'),
 })
 
+const loose = z.string()
+const looseAddress = z.object({ line1: loose, line2: loose, city: loose, state_code: loose, pincode: loose })
+const loosePhones = z.array(z.object({ value: loose }))
+const companyFields = z.object({
+  company_name: text(200, 'Company Name'),
+  legal_name: text(200, 'Legal Company Name'),
+  trade_name: text(200, 'Trade Name'),
+  gst_status: text(50, 'GST Registration Status'),
+  company_numbers: z.array(phone),
+  company_email: email,
+})
+
+/**
+ * Fields that can be hidden (the other customer type's, shipping under "Same as Billing Address") are
+ * typed loosely here and checked in superRefine only while visible: a hidden field's error could not be
+ * seen or fixed, and its value is not sent anyway.
+ */
 const schema = z
   .object({
     customer_type: z.enum(['individual', 'company']),
     contact_name: text(200, 'Name'),
-    company_name: text(200, 'Company Name'),
-    legal_name: text(200, 'Legal Company Name'),
-    trade_name: text(200, 'Trade Name'),
+    company_name: loose,
+    legal_name: loose,
+    trade_name: loose,
     gstin: z.string().refine((v) => !squash(v) || GSTIN_RE.test(squash(v)), 'Enter a valid 15-character GSTIN'),
     pan: z.string(),
     gst_registration_type: z.string(),
-    gst_status: text(50, 'GST Registration Status'),
+    gst_status: loose,
     registered_state_code: z.string(),
     contact_numbers: z.array(phone),
-    company_numbers: z.array(phone),
+    company_numbers: loosePhones,
     contact_email: email,
-    company_email: email,
+    company_email: loose,
     billing: address,
-    shipping: address,
+    shipping: looseAddress,
     same_as_billing: z.boolean(),
     place_of_supply: z.string(),
     other_details: text(5000, 'Other Details'),
     status: z.enum(['active', 'inactive']),
   })
   .superRefine((v, ctx) => {
+    /** Runs `sub` on a visible part of the form, reporting its issues at their full path. */
+    const check = (sub: z.ZodType, value: unknown, prefix: (string | number)[] = []) => {
+      const r = sub.safeParse(value)
+      if (!r.success)
+        for (const i of r.error.issues)
+          ctx.addIssue({ code: 'custom', path: [...prefix, ...(i.path as (string | number)[])], message: i.message })
+    }
     // With a GSTIN the PAN is derived from it (read-only), so only a hand-typed PAN is checked.
     if (!squash(v.gstin) && squash(v.pan) && !PAN_RE.test(squash(v.pan)))
       ctx.addIssue({ code: 'custom', path: ['pan'], message: 'Enter a valid 10-character PAN' })
+    if (!v.same_as_billing) check(address, v.shipping, ['shipping'])
     if (v.customer_type === 'individual') {
       if (!v.contact_name.trim()) ctx.addIssue({ code: 'custom', path: ['contact_name'], message: 'Contact Name is required' })
       if (!v.contact_numbers.some((n) => n.value.trim()))
         ctx.addIssue({ code: 'custom', path: ['contact_numbers'], message: 'At least one Contact Number is required' })
-    } else if (!v.company_name.trim()) {
-      ctx.addIssue({ code: 'custom', path: ['company_name'], message: 'Company Name is required' })
+    } else {
+      check(companyFields, v)
+      if (!v.company_name.trim()) ctx.addIssue({ code: 'custom', path: ['company_name'], message: 'Company Name is required' })
     }
   })
 type Values = z.infer<typeof schema>
@@ -227,12 +253,14 @@ export function CustomerForm({ initial, submitLabel, onSave, onSaved, onCancel }
   const gstinOk = GSTIN_RE.test(gstin)
   const isCompany = type === 'company'
 
+  const suggestedRegType = suggestRegType(type, gstinOk)
+  const derivedPos = gstinOk ? gstin.slice(0, 2) : billingState || (regType === 'overseas' ? '97' : '')
   useEffect(() => {
-    if (!regManual) setValue('gst_registration_type', suggestRegType(type, gstinOk))
-  }, [type, gstinOk, regManual, setValue])
+    if (!regManual) setValue('gst_registration_type', suggestedRegType)
+  }, [suggestedRegType, regManual, setValue])
   useEffect(() => {
-    if (!posManual) setValue('place_of_supply', gstinOk ? gstin.slice(0, 2) : billingState || (regType === 'overseas' ? '97' : ''))
-  }, [gstinOk, gstin, billingState, regType, posManual, setValue])
+    if (!posManual) setValue('place_of_supply', derivedPos)
+  }, [derivedPos, posManual, setValue])
 
   const lookup = useMutation({
     mutationFn: async (g: string) => {
@@ -393,6 +421,8 @@ export function CustomerForm({ initial, submitLabel, onSave, onSaved, onCancel }
               onChange: (e: React.ChangeEvent<HTMLSelectElement>) => {
                 setRegChanged(true)
                 setRegManual(e.target.value !== '')
+                // "Auto-detect" shows the suggestion again right away (the effect may not re-run).
+                if (e.target.value === '') setValue('gst_registration_type', suggestedRegType)
               },
             })}
           >
@@ -446,6 +476,7 @@ export function CustomerForm({ initial, submitLabel, onSave, onSaved, onCancel }
               onChange: (e: React.ChangeEvent<HTMLSelectElement>) => {
                 setPosChanged(true)
                 setPosManual(e.target.value !== '')
+                if (e.target.value === '') setValue('place_of_supply', derivedPos)
               },
             })}
           />
