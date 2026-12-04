@@ -196,11 +196,32 @@ describe('CustomerForm (new customer)', () => {
     expect(screen.getByLabelText('PAN')).toHaveAttribute('readonly')
     expect(screen.getByLabelText('Registered State')).toHaveValue('27')
     expect(screen.getByLabelText('Place of Supply')).toHaveValue('27')
-    expect(screen.getByLabelText('GST Registration Type')).toHaveValue('composition')
+    // The screen shows the local rule (what the server derives), not the lookup's suggestion.
+    expect(screen.getByLabelText('GST Registration Type')).toHaveValue('regular')
     // Owner decision: legal / trade name / status stay manual, never filled by the lookup.
     expect(screen.getByLabelText('Legal Company Name')).toHaveValue('Typed Legal')
     expect(screen.getByLabelText('Trade Name')).toHaveValue('')
     expect(screen.getByLabelText('GST Registration Status')).toHaveValue('')
+  })
+
+  it('pan_derived_from_valid_gstin_immediately', async () => {
+    serve()
+    renderNew()
+    await ready()
+    const user = userEvent.setup()
+    await user.type(screen.getByLabelText('GSTIN'), GSTIN)
+    expect(screen.getByLabelText('PAN')).toHaveValue('AAAPL1234C')
+    expect(screen.getByLabelText('PAN')).toHaveAttribute('readonly')
+  })
+
+  it('regtype_auto_hint_shown_until_override', async () => {
+    serve()
+    renderNew()
+    await ready()
+    const user = userEvent.setup()
+    expect(screen.getByText('Auto-detected; pick a type to override')).toBeVisible()
+    await user.selectOptions(screen.getByLabelText('GST Registration Type'), 'composition')
+    expect(screen.queryByText('Auto-detected; pick a type to override')).toBeNull()
   })
 
   it('gstin_blur_triggers_lookup_once', async () => {

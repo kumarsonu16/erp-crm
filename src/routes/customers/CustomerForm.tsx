@@ -185,7 +185,11 @@ const isEmpty = (x: unknown) => x === null || (Array.isArray(x) && x.length === 
 function buildRequest(v: Values, initial: Customer | undefined): Record<string, unknown> {
   const next = toBody(v, !!initial)
   if (!initial) return Object.fromEntries(Object.entries(next).filter(([, x]) => !isEmpty(x)))
-  const orig = toBody(toValues(initial), true)
+  // The saved PAN / Registered State are always part of the baseline (toBody omits them while a GSTIN is
+  // present), so clearing them after removing the GSTIN is seen as a change.
+  const base = toValues(initial)
+  const orig: Record<string, unknown> = { ...toBody(base, true), pan: squash(base.pan) || null }
+  if (base.customer_type === 'company') orig.registered_state_code = base.registered_state_code || null
   const out: Record<string, unknown> = {}
   for (const [k, x] of Object.entries(next)) {
     if (!(k in orig) && isEmpty(x)) continue // e.g. a company field after switching type: nothing to say
@@ -256,6 +260,10 @@ export function CustomerForm({ initial, submitLabel, onSave, onSaved, onCancel }
   const suggestedRegType = suggestRegType(type, gstinOk)
   const derivedPos = gstinOk ? gstin.slice(0, 2) : billingState || (regType === 'overseas' ? '97' : '')
   useEffect(() => {
+    // PAN is encoded in the GSTIN: fill it as soon as the GSTIN is valid (read-only while one is present).
+    if (gstinOk) setValue('pan', gstin.slice(2, 12))
+  }, [gstinOk, gstin, setValue])
+  useEffect(() => {
     if (!regManual) setValue('gst_registration_type', suggestedRegType)
   }, [suggestedRegType, regManual, setValue])
   useEffect(() => {
@@ -274,7 +282,6 @@ export function CustomerForm({ initial, submitLabel, onSave, onSaved, onCancel }
       if (r.pan) setValue('pan', r.pan)
       if (r.state_code) setValue('registered_state_code', r.state_code)
       if (!posManual && r.place_of_supply) setValue('place_of_supply', r.place_of_supply)
-      if (!regManual && r.suggested_registration_type) setValue('gst_registration_type', r.suggested_registration_type)
     },
   })
   const result = lookup.data && lookup.data.gstin === gstin ? lookup.data : undefined
@@ -413,7 +420,12 @@ export function CustomerForm({ initial, submitLabel, onSave, onSaved, onCancel }
           )}
         </Field>
         {textField('pan', 'PAN', { readOnly: !!gstin, hint: gstin ? 'From GSTIN' : undefined })}
-        <Field id="cf-gst_registration_type" label="GST Registration Type" error={err('gst_registration_type')}>
+        <Field
+          id="cf-gst_registration_type"
+          label="GST Registration Type"
+          error={err('gst_registration_type')}
+          hint={regManual ? undefined : 'Auto-detected; pick a type to override'}
+        >
           <select
             id="cf-gst_registration_type"
             className={SELECT}

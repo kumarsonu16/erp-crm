@@ -115,6 +115,31 @@ describe('CustomerDetailPage', () => {
     expect(calls.find((c) => c.method === 'PATCH')!.body).toEqual({ place_of_supply: '29' })
   })
 
+  it('edit_clear_gstin_and_pan_sends_both_null', async () => {
+    const calls = serve()
+    renderDetail(ALL)
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole('button', { name: 'Edit' }))
+    await user.clear(screen.getByLabelText('GSTIN'))
+    await user.clear(screen.getByLabelText('PAN'))
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(calls.some((c) => c.method === 'PATCH')).toBe(true))
+    expect(calls.find((c) => c.method === 'PATCH')!.body).toMatchObject({ gstin: null, pan: null })
+  })
+
+  it('edit_clear_gstin_only_keeps_pan_out_of_patch', async () => {
+    const calls = serve()
+    renderDetail(ALL)
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole('button', { name: 'Edit' }))
+    await user.clear(screen.getByLabelText('GSTIN'))
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(calls.some((c) => c.method === 'PATCH')).toBe(true))
+    const body = calls.find((c) => c.method === 'PATCH')!.body as Record<string, unknown>
+    expect(body.gstin).toBeNull()
+    expect('pan' in body).toBe(false)
+  })
+
   it('edit_without_changes_sends_nothing', async () => {
     const calls = serve()
     renderDetail(ALL)
