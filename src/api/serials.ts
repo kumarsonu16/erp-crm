@@ -43,5 +43,5 @@ export const sourceLinesQueryOptions = (api: ApiClient, productId: string, enabl
 
 /** After any serial change: units, source-line room, product pending / counts, the stock list and invoice "x of y" counts. */
 export function invalidateSerialViews(qc: QueryClient) {
-  for (const queryKey of [['serials'], ['product'], ['stock'], ['purchase-invoice']]) void qc.invalidateQueries({ queryKey })
+  for (const queryKey of [['serials'], ['product'], ['stock'], ['purchase-invoice'], ['opening-stock']]) void qc.invalidateQueries({ queryKey })
 }

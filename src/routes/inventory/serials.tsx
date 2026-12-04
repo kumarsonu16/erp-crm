@@ -25,9 +25,7 @@ function SourceLink({ source }: { source: Unit['source'] }) {
   if (source.type === 'purchase_invoice') {
     return <Link to="/purchases/$id" params={{ id: source.id }} className="underline">{label}</Link>
   }
-  // Opening stock detail routes are added with the opening stock screens; typed routing does not know the path yet.
-  const to = '/inventory/opening-stock/$id' as never
-  return <Link to={to} params={{ id: source.id } as never} className="underline">{label}</Link>
+  return <Link to="/inventory/opening-stock/$id" params={{ id: source.id }} className="underline">{label}</Link>
 }
 
 export function SerialLookupPage() {

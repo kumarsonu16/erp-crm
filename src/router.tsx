@@ -10,6 +10,10 @@ import { DashboardPage } from '@/routes/dashboard'
 import { ProductDetailPage } from '@/routes/inventory/detail'
 import { InventoryPage } from '@/routes/inventory/index'
 import { NewProductPage } from '@/routes/inventory/new'
+import { OpeningStockDetailPage } from '@/routes/inventory/opening/detail'
+import { NewOpeningStockPage } from '@/routes/inventory/opening/editor'
+import { OpeningStockListPage } from '@/routes/inventory/opening/index'
+import { validateOpeningSearch } from '@/routes/inventory/opening/search'
 import { validateSerialsSearch } from '@/routes/inventory/serialSearch'
 import { SerialLookupPage } from '@/routes/inventory/serials'
 import { BrandsPage } from '@/routes/masters/brands'
@@ -87,8 +91,21 @@ const vendorDetail = createRoute({
 })
 const inventory = createRoute({ getParentRoute: () => shell, path: '/inventory', component: InventoryPage })
 const productNew = createRoute({ getParentRoute: () => shell, path: '/inventory/new', component: NewProductPage })
-// Placeholder until the opening stock screens land.
-const openingStock = createRoute({ getParentRoute: () => shell, path: '/inventory/opening-stock', component: () => <p>Coming soon</p> })
+const openingStock = createRoute({
+  getParentRoute: () => shell,
+  path: '/inventory/opening-stock',
+  component: OpeningStockListPage,
+  validateSearch: validateOpeningSearch,
+})
+const openingStockNew = createRoute({ getParentRoute: () => shell, path: '/inventory/opening-stock/new', component: NewOpeningStockPage })
+const openingStockDetail = createRoute({
+  getParentRoute: () => shell,
+  path: '/inventory/opening-stock/$id',
+  component: function OpeningStockDetailRoute() {
+    const { id } = openingStockDetail.useParams()
+    return <OpeningStockDetailPage key={id} id={id} />
+  },
+})
 const serialLookup = createRoute({
   getParentRoute: () => shell,
   path: '/inventory/serials',
@@ -143,7 +160,7 @@ const fallback = createRoute({
   },
 })
 
-const routeTree = root.addChildren([login, shell.addChildren([index, users, roles, roleDetail, customers, customerNew, customerDetail, purchases, vendors, vendorDetail, inventory, productNew, openingStock, serialLookup, productDetail, purchaseUpload, purchaseReview, brands, categories, hsn, hsnDetail]), stockRedirect, fallback])
+const routeTree = root.addChildren([login, shell.addChildren([index, users, roles, roleDetail, customers, customerNew, customerDetail, purchases, vendors, vendorDetail, inventory, productNew, openingStock, openingStockNew, openingStockDetail, serialLookup, productDetail, purchaseUpload, purchaseReview, brands, categories, hsn, hsnDetail]), stockRedirect, fallback])
 export const router = createRouter({ routeTree })
 
 declare module '@tanstack/react-router' {
