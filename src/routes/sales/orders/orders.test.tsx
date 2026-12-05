@@ -1,0 +1,289 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { createMemoryHistory, createRootRoute, createRoute, createRouter, Outlet, RouterProvider } from '@tanstack/react-router'
+import { render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { vi } from 'vitest'
+import { AuthContext } from '@/auth/AuthProvider'
+import { authValue, json, mockFetch } from '@/test/utils'
+import { SalesOrderDetailPage } from './detail'
+import { NewOrderPage } from './editor'
+import { OrdersPage } from './index'
+import { validateOrdersSearch } from './search'
+
+const hits = [{ id: 'p1', name: 'SSD 1TB', part_code: 'SSD-1', tracking_type: 'serialized', status: 'active' }]
+const customers = [{ id: 'c1', company_name: 'Globex Ltd', contact_name: 'Hank', customer_type: 'company', status: 'active' }]
+
+const oline = (over: Record<string, unknown> = {}) => ({
+  id: 'l1', line_no: 1, product_id: 'p1', description: 'SSD 1TB', hsn_code: '8471', qty: '5', unit: 'nos', unit_price: '50000.00',
+  discount_pct: '0', taxable_value: '250000.00', gst_rate: '18', cgst: '22500.00', sgst: '22500.00', igst: '0.00', line_total: '295000.00',
+  cost: '40000.00', margin_pct: '20.00', reserved_qty: '0', short_qty: '0', available_now: '3', ...over,
+})
+const totals = { taxable_total: '250000.00', cgst_total: '22500.00', sgst_total: '22500.00', igst_total: '0.00', round_off: '0.00', grand_total: '295000.00' }
+const order = (over: Record<string, unknown> = {}) => ({
+  id: 'o1', number: 'SO/26-27/00001', status: 'draft', order_date: '2026-12-01', customer_id: 'c1', customer_name: 'Globex Ltd',
+  customer_snapshot: null, place_of_supply: '27', seller_state_code: '27', customer_po_number: 'PO-77', expected_dispatch_date: '2026-12-20', notes: null,
+  lines: [oline()], warnings: [], has_shortfall: false, quotation: null, cancel_reason: null, created_at: '2026-12-01T00:00:00Z', updated_at: '2026-12-01T00:00:00Z', ...totals, ...over,
+})
+const confirmed = (over: Record<string, unknown> = {}) =>
+  order({ status: 'confirmed', has_shortfall: true, lines: [oline({ reserved_qty: '3', short_qty: '2', available_now: '0' })], ...over })
+
+interface Calls { method: string; path: string; body: any; search: URLSearchParams }
+function serve(handlers: Record<string, (c: Calls) => Response | Promise<Response>> = {}) {
+  const calls: Calls[] = []
+  mockFetch(async (req) => {
+    const url = new URL(req.url)
+    const text = req.method === 'GET' ? '' : await req.text()
+    const c: Calls = { method: req.method, path: url.pathname, body: text ? JSON.parse(text) : null, search: url.searchParams }
+    calls.push(c)
+    const h = handlers[`${req.method} ${url.pathname}`]
+    if (h) return h(c)
+    if (url.pathname === '/api/crm/customers') return json({ items: customers, total: 1 })
+    if (url.pathname === '/api/crm/products/p1') return json({ id: 'p1', name: 'SSD 1TB', selling_price: '50000.00', unit: 'nos' })
+    if (url.pathname === '/api/crm/products') return json(hits)
+    if (req.method === 'POST' && url.pathname === '/api/crm/sales-orders/preview') {
+      return json({ ...totals, lines: [oline()], warnings: [], customer_id: 'c1', customer_name: 'Globex Ltd', has_shortfall: false })
+    }
+    return json({ detail: 'unexpected' }, 404)
+  })
+  return calls
+}
+
+function renderAt(perms: string[], url: string) {
+  const root = createRootRoute({ component: Outlet })
+  const list = createRoute({ getParentRoute: () => root, path: '/sales/orders', component: OrdersPage, validateSearch: validateOrdersSearch })
+  const nw = createRoute({ getParentRoute: () => root, path: '/sales/orders/new', component: NewOrderPage })
+  const detail = createRoute({
+    getParentRoute: () => root,
+    path: '/sales/orders/$id',
+    component: function D() {
+      const { id } = detail.useParams()
+      return <SalesOrderDetailPage id={id} />
+    },
+  })
+  const quote = createRoute({ getParentRoute: () => root, path: '/sales/quotations/$id', component: () => <p>Quote page</p> })
+  const settings = createRoute({ getParentRoute: () => root, path: '/settings/company', component: () => <p>Company settings page</p> })
+  const router = createRouter({ routeTree: root.addChildren([list, nw, detail, quote, settings]), history: createMemoryHistory({ initialEntries: [url] }) })
+  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  const spy = vi.spyOn(qc, 'invalidateQueries')
+  render(
+    <QueryClientProvider client={qc}>
+      <AuthContext.Provider value={authValue(perms)}>
+        <RouterProvider router={router} />
+      </AuthContext.Provider>
+    </QueryClientProvider>,
+  )
+  return { router, spy }
+}
+
+const EDIT = ['sales.view', 'sales.create', 'sales.edit']
+
+describe('sales orders', () => {
+  it('order_list_shortfall_filter_and_badge', async () => {
+    const calls = serve({
+      'GET /api/crm/sales-orders': (c) => {
+        const items = [
+          { id: 'o1', number: 'SO/26-27/00001', order_date: '2026-11-02', customer_id: 'c1', customer_name: 'Globex Ltd', customer_po_number: null, status: 'confirmed', grand_total: '295000.00', has_shortfall: true, quotation_id: null },
+          { id: 'o2', number: 'SO/26-27/00002', order_date: '2026-11-03', customer_id: 'c1', customer_name: 'Initech', customer_po_number: null, status: 'confirmed', grand_total: '10.00', has_shortfall: false, quotation_id: null },
+        ].filter((r) => c.search.get('shortfall') !== 'true' || r.has_shortfall)
+        return json({ items, total: items.length })
+      },
+    })
+    const user = userEvent.setup()
+    renderAt(['sales.view', 'sales.create'], '/sales/orders')
+    expect(await screen.findByText('SO/26-27/00002')).toBeVisible()
+    expect(screen.getAllByText('Short', { selector: 'span' })).toHaveLength(1)
+    expect(screen.getByRole('link', { name: 'New order' })).toBeVisible()
+    await user.click(screen.getByLabelText('Has shortfall'))
+    await waitFor(() => expect(screen.queryByText('SO/26-27/00002')).toBeNull())
+    expect(calls.some((c) => c.path === '/api/crm/sales-orders' && c.search.get('shortfall') === 'true')).toBe(true)
+    await user.selectOptions(screen.getByLabelText('Status'), 'draft')
+    await waitFor(() => expect(calls.some((c) => c.search.get('status') === 'draft')).toBe(true))
+  })
+
+  it('list_hides_new_order_without_create', async () => {
+    serve({ 'GET /api/crm/sales-orders': () => json({ items: [], total: 0 }) })
+    renderAt(['sales.view'], '/sales/orders')
+    expect(await screen.findByText('No orders')).toBeVisible()
+    expect(screen.queryByRole('link', { name: 'New order' })).toBeNull()
+  })
+
+  it('confirm_shows_reserved_and_short', async () => {
+    let state = order()
+    const calls = serve({
+      'GET /api/crm/sales-orders/o1': () => json(state),
+      'POST /api/crm/sales-orders/o1/confirm': () => {
+        state = confirmed()
+        return json(state)
+      },
+    })
+    const user = userEvent.setup()
+    renderAt(EDIT, '/sales/orders/o1')
+    expect(await screen.findByText('SO/26-27/00001')).toBeVisible()
+    expect(screen.queryByRole('button', { name: 'Reserve available' })).toBeNull()
+    await user.click(screen.getByRole('button', { name: 'Confirm order' }))
+    await user.click(await within(await screen.findByRole('alertdialog')).findByRole('button', { name: 'Confirm order' }))
+    const row = (await screen.findByText('Short', { selector: 'span' })).closest('span')!
+    expect(row).toBeVisible()
+    const line = screen.getByRole('row', { name: /SSD 1TB/ })
+    expect(within(line).getByText('3')).toBeVisible() // reserved
+    expect(within(line).getByText('2')).toBeVisible() // short
+    expect(calls.some((c) => c.path === '/api/crm/sales-orders/o1/confirm')).toBe(true)
+  })
+
+  it('reserve_available_only_with_shortfall', async () => {
+    let state = confirmed()
+    const calls = serve({
+      'GET /api/crm/sales-orders/o1': () => json(state),
+      'POST /api/crm/sales-orders/o1/reserve': () => {
+        state = confirmed({ has_shortfall: false, lines: [oline({ reserved_qty: '5', short_qty: '0', available_now: '0' })] })
+        return json(state)
+      },
+    })
+    const user = userEvent.setup()
+    renderAt(EDIT, '/sales/orders/o1')
+    await user.click(await screen.findByRole('button', { name: 'Reserve available' }))
+    await waitFor(() => expect(calls.some((c) => c.path === '/api/crm/sales-orders/o1/reserve')).toBe(true))
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Reserve available' })).toBeNull())
+  })
+
+  it('reserve_hidden_without_shortfall_or_edit', async () => {
+    serve({ 'GET /api/crm/sales-orders/o1': () => json(confirmed({ has_shortfall: false })) })
+    renderAt(EDIT, '/sales/orders/o1')
+    expect(await screen.findByText('SO/26-27/00001')).toBeVisible()
+    expect(screen.queryByRole('button', { name: 'Reserve available' })).toBeNull()
+  })
+
+  it('cancel_requires_reason_and_approve_for_confirmed', async () => {
+    serve({ 'GET /api/crm/sales-orders/o1': () => json(confirmed()) })
+    // sales.edit alone cannot cancel a confirmed order
+    renderAt(EDIT, '/sales/orders/o1')
+    expect(await screen.findByText('SO/26-27/00001')).toBeVisible()
+    expect(screen.queryByRole('button', { name: 'Cancel order' })).toBeNull()
+  })
+
+  it('cancel_confirmed_with_reason', async () => {
+    let state = confirmed()
+    const calls = serve({
+      'GET /api/crm/sales-orders/o1': () => json(state),
+      'POST /api/crm/sales-orders/o1/cancel': () => {
+        state = confirmed({ status: 'cancelled', cancel_reason: 'Customer withdrew' })
+        return json(state)
+      },
+    })
+    const user = userEvent.setup()
+    renderAt([...EDIT, 'sales.approve'], '/sales/orders/o1')
+    await user.click(await screen.findByRole('button', { name: 'Cancel order' }))
+    const dialog = await screen.findByRole('alertdialog')
+    const go = within(dialog).getByRole('button', { name: 'Cancel order' })
+    expect(go).toBeDisabled()
+    await user.type(within(dialog).getByLabelText('Reason'), 'Customer withdrew')
+    expect(go).toBeEnabled()
+    await user.click(go)
+    await waitFor(() => expect(calls.find((c) => c.path === '/api/crm/sales-orders/o1/cancel')?.body).toEqual({ reason: 'Customer withdrew' }))
+    expect(await screen.findByText(/Customer withdrew/)).toBeVisible()
+  })
+
+  it('cancel_draft_needs_only_edit_and_no_reason', async () => {
+    const calls = serve({
+      'GET /api/crm/sales-orders/o1': () => json(order()),
+      'POST /api/crm/sales-orders/o1/cancel': () => json(order({ status: 'cancelled' })),
+    })
+    const user = userEvent.setup()
+    renderAt(EDIT, '/sales/orders/o1')
+    await user.click(await screen.findByRole('button', { name: 'Cancel order' }))
+    const dialog = await screen.findByRole('alertdialog')
+    await user.click(within(dialog).getByRole('button', { name: 'Cancel order' }))
+    await waitFor(() => expect(calls.some((c) => c.path === '/api/crm/sales-orders/o1/cancel')).toBe(true))
+  })
+
+  it('shows_available_now_and_quotation_link', async () => {
+    serve({ 'GET /api/crm/sales-orders/o1': () => json(confirmed({ quotation: { id: 'q1', number: 'QT/26-27/00004' } })) })
+    renderAt(EDIT, '/sales/orders/o1')
+    expect(await screen.findByRole('link', { name: 'QT/26-27/00004' })).toHaveAttribute('href', '/sales/quotations/q1')
+    expect(screen.getByRole('columnheader', { name: 'Ordered' })).toBeVisible()
+    expect(screen.getByRole('columnheader', { name: 'Available now' })).toBeVisible()
+  })
+
+  it('confirmed_customer_readonly', async () => {
+    serve({ 'GET /api/crm/sales-orders/o1': () => json(confirmed()) })
+    const user = userEvent.setup()
+    renderAt(EDIT, '/sales/orders/o1')
+    await user.click(await screen.findByRole('button', { name: 'Edit' }))
+    expect(await screen.findByLabelText('Customer PO number')).toHaveValue('PO-77')
+    expect(screen.queryByLabelText('Search customer')).toBeNull()
+    expect(screen.getByText('Globex Ltd')).toBeVisible()
+    expect(screen.getByRole('columnheader', { name: 'Reserved' })).toBeVisible()
+  })
+
+  it('draft_edit_keeps_customer_picker', async () => {
+    serve({ 'GET /api/crm/sales-orders/o1': () => json(order()) })
+    const user = userEvent.setup()
+    renderAt(EDIT, '/sales/orders/o1')
+    await user.click(await screen.findByRole('button', { name: 'Edit' }))
+    expect(await screen.findByLabelText('Search customer')).toBeVisible()
+  })
+
+  it('pdf_link_gated', async () => {
+    const calls = serve({
+      'GET /api/crm/sales-orders/o1': () => json(order()),
+      'GET /api/crm/sales-orders/o1/pdf': () => new Response('%PDF', { status: 200, headers: { 'content-type': 'application/pdf' } }),
+    })
+    const create = vi.fn(() => 'blob:x')
+    const origCreate = URL.createObjectURL
+    const origRevoke = URL.revokeObjectURL
+    URL.createObjectURL = create
+    URL.revokeObjectURL = vi.fn()
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+    try {
+      const user = userEvent.setup()
+      renderAt([...EDIT, 'sales.download'], '/sales/orders/o1')
+      await user.click(await screen.findByRole('button', { name: 'Download PDF' }))
+      await waitFor(() => expect(click).toHaveBeenCalled())
+      expect(calls.some((c) => c.path === '/api/crm/sales-orders/o1/pdf')).toBe(true)
+    } finally {
+      click.mockRestore()
+      URL.createObjectURL = origCreate
+      URL.revokeObjectURL = origRevoke
+    }
+  })
+
+  it('pdf_hidden_without_download', async () => {
+    serve({ 'GET /api/crm/sales-orders/o1': () => json(order()) })
+    renderAt(EDIT, '/sales/orders/o1')
+    expect(await screen.findByText('SO/26-27/00001')).toBeVisible()
+    expect(screen.queryByRole('button', { name: 'Download PDF' })).toBeNull()
+  })
+
+  it('invalidates_stock_after_confirm', async () => {
+    serve({
+      'GET /api/crm/sales-orders/o1': () => json(order()),
+      'POST /api/crm/sales-orders/o1/confirm': () => json(confirmed()),
+    })
+    const user = userEvent.setup()
+    const { spy } = renderAt(EDIT, '/sales/orders/o1')
+    await user.click(await screen.findByRole('button', { name: 'Confirm order' }))
+    await user.click(await within(await screen.findByRole('alertdialog')).findByRole('button', { name: 'Confirm order' }))
+    await waitFor(() => {
+      const keys = spy.mock.calls.map((c) => JSON.stringify((c[0] as { queryKey: unknown[] }).queryKey))
+      expect(keys).toEqual(expect.arrayContaining(['["stock"]', '["product"]', '["sales-orders"]']))
+    })
+  })
+
+  it('new_order_preview_and_save', async () => {
+    const calls = serve({ 'POST /api/crm/sales-orders': () => json(order(), 201) })
+    const user = userEvent.setup()
+    renderAt(EDIT, '/sales/orders/new')
+    await user.type(await screen.findByLabelText('Search customer'), 'Glo')
+    await user.selectOptions(await screen.findByLabelText('Customer'), 'c1')
+    await user.type(screen.getByLabelText('Customer PO number'), 'PO-1')
+    await user.click(screen.getByRole('button', { name: 'Add line' }))
+    await user.selectOptions(await screen.findByLabelText('Product 1'), 'p1')
+    const panel = await screen.findByRole('region', { name: 'Totals' })
+    await waitFor(() => expect(within(panel).getByText('2,95,000.00')).toBeVisible())
+    const preview = calls.filter((c) => c.path === '/api/crm/sales-orders/preview').at(-1)!
+    expect(preview.body).toMatchObject({ customer_id: 'c1', customer_po_number: 'PO-1', lines: [{ product_id: 'p1' }] })
+    expect(screen.queryByLabelText(/Include GST/)).toBeNull()
+    await user.click(screen.getByRole('button', { name: 'Save order' }))
+    await waitFor(() => expect(calls.some((c) => c.method === 'POST' && c.path === '/api/crm/sales-orders')).toBe(true))
+  })
+})

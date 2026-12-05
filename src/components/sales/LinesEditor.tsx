@@ -42,7 +42,7 @@ const taxText = (p: PricedLine) => {
  * - `priced[i]`: server figures for `lines[i]` (taxable, tax, line total, cost, margin).
  * - `extraColumn`: one more column (e.g. "Reserved") rendered per line.
  */
-export function LinesEditor({ lines, onChange, priced, pending, showGst, readOnly, disabled, extraColumn }: {
+export function LinesEditor({ lines, onChange, priced, pending, showGst, readOnly, disabled, extraColumn, extraColumns, qtyLabel = 'Qty' }: {
   lines: EditorLine[]
   /** Like a state setter: takes the next lines or an updater (async product picks need the latest lines). */
   onChange?: (next: EditorLine[] | ((prev: EditorLine[]) => EditorLine[])) => void
@@ -53,9 +53,14 @@ export function LinesEditor({ lines, onChange, priced, pending, showGst, readOnl
   readOnly?: boolean
   disabled?: boolean
   extraColumn?: ExtraColumn
+  /** More than one extra column (rendered after `extraColumn`). */
+  extraColumns?: ExtraColumn[]
+  /** Header of the quantity column (orders say "Ordered"). */
+  qtyLabel?: string
 }) {
   const { api } = useAuth()
   const locked = !!readOnly || !!disabled
+  const extras = [...(extraColumn ? [extraColumn] : []), ...(extraColumns ?? [])]
   const patch = (key: number, p: Partial<EditorLine>) => onChange?.((prev) => prev.map((l) => (l.key === key ? { ...l, ...p } : l)))
   const known = new Map(lines.filter((l) => l.product_id).map((l) => [l.product_id, l.name]))
 
@@ -92,7 +97,7 @@ export function LinesEditor({ lines, onChange, priced, pending, showGst, readOnl
             <TableHead>#</TableHead>
             <TableHead>Product</TableHead>
             <TableHead>Description</TableHead>
-            <TableHead className="text-right">Qty</TableHead>
+            <TableHead className="text-right">{qtyLabel}</TableHead>
             <TableHead className="text-right">Unit price</TableHead>
             <TableHead className="text-right">Discount %</TableHead>
             {showGst && <TableHead className="text-right">GST %</TableHead>}
@@ -101,13 +106,13 @@ export function LinesEditor({ lines, onChange, priced, pending, showGst, readOnl
             <TableHead className="text-right">Cost</TableHead>
             <TableHead className="text-right">Margin %</TableHead>
             <TableHead className="text-right">{showGst ? 'Line total' : 'Amount'}</TableHead>
-            {extraColumn && <TableHead>{extraColumn.header}</TableHead>}
+            {extras.map((x) => <TableHead key={x.header}>{x.header}</TableHead>)}
             {!readOnly && <TableHead><span className="sr-only">Remove</span></TableHead>}
           </TableRow>
         </TableHeader>
         <TableBody>
           {lines.length === 0 && (
-            <TableRow><TableCell colSpan={14} className="text-muted-foreground">No lines yet</TableCell></TableRow>
+            <TableRow><TableCell colSpan={14 + extras.length} className="text-muted-foreground">No lines yet</TableCell></TableRow>
           )}
           {lines.map((l, i) => {
             const n = i + 1
@@ -137,7 +142,7 @@ export function LinesEditor({ lines, onChange, priced, pending, showGst, readOnl
                 <TableCell className={num}>{p?.cost != null ? formatMoney(p.cost) : dash}</TableCell>
                 <TableCell className={num}>{p?.margin_pct != null ? p.margin_pct : dash}</TableCell>
                 <TableCell className={num}>{p ? formatMoney(showGst ? p.line_total : p.taxable_value) : dash}</TableCell>
-                {extraColumn && <TableCell>{extraColumn.cell(l, i)}</TableCell>}
+                {extras.map((x) => <TableCell key={x.header}>{x.cell(l, i)}</TableCell>)}
                 {!readOnly && (
                   <TableCell>
                     <Button type="button" variant="ghost" size="icon" aria-label={`Remove line ${n}`} disabled={locked} onClick={() => onChange?.((prev) => prev.filter((x) => x.key !== l.key))}>

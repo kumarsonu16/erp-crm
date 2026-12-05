@@ -1,0 +1,179 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { Link } from '@tanstack/react-router'
+import { useState } from 'react'
+import { toast } from 'sonner'
+import { invalidateSalesOrders, SalesOrderError, salesOrderKey, salesOrderQueryOptions, type SalesOrder } from '@/api/salesOrders'
+import { useAuth } from '@/auth/AuthProvider'
+import { ConfirmDialog } from '@/components/ConfirmDialog'
+import { LinesEditor } from '@/components/sales/LinesEditor'
+import { type EditorLine } from '@/components/sales/lines'
+import { pdfName, saveBlob } from '@/components/sales/pdf'
+import { TotalsPanel } from '@/components/sales/TotalsPanel'
+import { Button } from '@/components/ui/button'
+import { Card } from '@/components/ui/card'
+import { Label } from '@/components/ui/label'
+import { formatApiError } from '@/lib/apiError'
+import { can } from '@/lib/can'
+import { formatDate } from '@/lib/date'
+import { ActionError } from '@/lib/recordDetail'
+import { ErrorNote, WarningsList } from '../quotations/editor'
+import { OrderEditor } from './editor'
+import { OrderStatusBadge } from './StatusBadge'
+
+type Action = 'confirm' | 'reserve' | 'cancel'
+const DONE: Record<Action, string> = { confirm: 'confirmed', reserve: 'updated: available stock reserved', cancel: 'cancelled' }
+
+const toEditorLines = (o: SalesOrder): EditorLine[] =>
+  o.lines.map((l, i) => ({
+    key: i + 1, product_id: l.product_id, name: l.description, description: l.description, qty: l.qty,
+    unit_price: l.unit_price, discount_pct: l.discount_pct, unit: l.unit,
+  }))
+
+function OrderView({ order, onEdit }: { order: SalesOrder; onEdit: () => void }) {
+  const { api, permissions } = useAuth()
+  const qc = useQueryClient()
+  const [error, setError] = useState<string | null>(null)
+  const [confirming, setConfirming] = useState(false)
+  const [cancelling, setCancelling] = useState(false)
+  const [reason, setReason] = useState('')
+  const id = order.id
+  const status = order.status
+  const canEdit = can(permissions, 'sales.edit')
+  const needsReason = status === 'confirmed'
+  const canCancel = status === 'draft' ? canEdit : status === 'confirmed' && can(permissions, 'sales.approve')
+
+  const fail = (e: unknown) => {
+    const msg = e instanceof ActionError ? e.message : 'Something went wrong, try again.'
+    setError(msg)
+    toast.error(msg)
+  }
+
+  const act = useMutation({
+    mutationFn: async ({ a, why }: { a: Action; why?: string }) => {
+      const path = { params: { path: { order_id: id } } }
+      const res =
+        a === 'confirm' ? await api.POST('/api/crm/sales-orders/{order_id}/confirm', path)
+        : a === 'reserve' ? await api.POST('/api/crm/sales-orders/{order_id}/reserve', path)
+        : await api.POST('/api/crm/sales-orders/{order_id}/cancel', { ...path, body: { reason: why?.trim() || null } })
+      if (!res.data) throw new ActionError(formatApiError(res.error, res.response.status, 'Could not update the order.').message)
+      return { o: res.data, a }
+    },
+    onSuccess: ({ o, a }) => {
+      setError(null)
+      qc.setQueryData(salesOrderKey(id), o)
+      invalidateSalesOrders(qc)
+      toast.success(`Order ${o.number} ${DONE[a]}`)
+    },
+    onError: fail,
+  })
+
+  const pdf = useMutation({
+    mutationFn: async () => {
+      const { data, error: err, response } = await api.GET('/api/crm/sales-orders/{order_id}/pdf', { params: { path: { order_id: id } }, parseAs: 'blob' })
+      if (!data) throw new ActionError(formatApiError(err, response.status, 'Could not download the PDF.').message)
+      saveBlob(data as Blob, pdfName(order.number))
+    },
+    onError: fail,
+  })
+
+  const short = (l: SalesOrder['lines'][number]) => (parseFloat(l.short_qty) > 0 ? 'text-destructive font-medium' : '')
+  const run = (a: Action, why?: string) => {
+    setError(null)
+    act.mutate({ a, why })
+  }
+  const busy = act.isPending
+  return (
+    <div className="flex flex-col gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-2">
+          <Link to="/sales/orders" className="text-sm text-muted-foreground hover:underline">Orders</Link>
+          <span className="text-muted-foreground">/</span>
+          <h1 className="text-xl font-semibold">{order.number}</h1>
+          <OrderStatusBadge status={status} short={order.has_shortfall} />
+        </div>
+        <div className="flex flex-wrap gap-2">
+          {canEdit && status !== 'cancelled' && <Button type="button" variant="outline" disabled={busy} onClick={onEdit}>Edit</Button>}
+          {canEdit && status === 'draft' && <Button type="button" disabled={busy} onClick={() => { setError(null); setConfirming(true) }}>Confirm order</Button>}
+          {canEdit && status === 'confirmed' && order.has_shortfall && <Button type="button" disabled={busy} onClick={() => run('reserve')}>Reserve available</Button>}
+          {can(permissions, 'sales.download') && <Button type="button" variant="outline" disabled={pdf.isPending} onClick={() => { setError(null); pdf.mutate() }}>Download PDF</Button>}
+          {canCancel && <Button type="button" variant="outline" className="text-destructive" disabled={busy} onClick={() => { setError(null); setCancelling(true) }}>Cancel order</Button>}
+        </div>
+      </div>
+      {error && <ErrorNote message={error} />}
+      <Card className="flex flex-col gap-1 p-4 text-sm">
+        <p>Customer: {order.customer_name}</p>
+        <p>Date: {formatDate(order.order_date)}</p>
+        {order.customer_po_number && <p>Customer PO: {order.customer_po_number}</p>}
+        {order.expected_dispatch_date && <p>Expected dispatch: {formatDate(order.expected_dispatch_date)}</p>}
+        {order.quotation && (
+          <p>
+            Quotation:{' '}
+            <Link to="/sales/quotations/$id" params={{ id: order.quotation.id }} className="text-primary underline">{order.quotation.number}</Link>
+          </p>
+        )}
+        {order.notes && <p>Notes: {order.notes}</p>}
+        {status === 'cancelled' && order.cancel_reason && <p>Cancelled: {order.cancel_reason}</p>}
+      </Card>
+      <Card className="overflow-x-auto p-2">
+        <LinesEditor
+          lines={toEditorLines(order)}
+          priced={order.lines}
+          showGst
+          readOnly
+          qtyLabel="Ordered"
+          extraColumns={
+            status === 'confirmed'
+              ? [
+                  { header: 'Reserved', cell: (_l, i) => order.lines[i].reserved_qty },
+                  { header: 'Short', cell: (_l, i) => <span className={short(order.lines[i])}>{order.lines[i].short_qty}</span> },
+                  { header: 'Available now', cell: (_l, i) => order.lines[i].available_now },
+                ]
+              : undefined
+          }
+        />
+      </Card>
+      <TotalsPanel totals={order} showGst />
+      <WarningsList warnings={order.warnings} />
+      <ConfirmDialog
+        open={confirming}
+        onOpenChange={setConfirming}
+        title={`Confirm ${order.number}?`}
+        description="Confirming reserves the available stock for this order. Any quantity not in stock is shown as Short."
+        confirmLabel="Confirm order"
+        cancelLabel="Keep as draft"
+        onConfirm={() => run('confirm')}
+      />
+      <ConfirmDialog
+        open={cancelling}
+        onOpenChange={(o) => { setCancelling(o); if (!o) setReason('') }}
+        title={`Cancel ${order.number}?`}
+        description={needsReason ? 'Reserved stock is released. Give a reason for the cancellation.' : 'The order stays in the list as Cancelled.'}
+        confirmLabel="Cancel order"
+        cancelLabel="Keep order"
+        confirmDisabled={needsReason && reason.trim() === ''}
+        destructive
+        onConfirm={() => run('cancel', reason)}
+      >
+        {needsReason && (
+          <div className="flex flex-col gap-1">
+            <Label htmlFor="o-reason">Reason</Label>
+            <textarea id="o-reason" rows={3} maxLength={1000} className="rounded-md border border-input bg-card px-2 py-1 text-sm" value={reason} onChange={(e) => setReason(e.target.value)} />
+          </div>
+        )}
+      </ConfirmDialog>
+    </div>
+  )
+}
+
+export function SalesOrderDetailPage({ id }: { id: string }) {
+  const { api } = useAuth()
+  const q = useQuery(salesOrderQueryOptions(api, id))
+  const [editing, setEditing] = useState(false)
+  if (q.isLoading) return <p className="text-sm text-muted-foreground">Loading…</p>
+  if (!q.data) {
+    const missing = q.error instanceof SalesOrderError && q.error.status === 404
+    return <p className="text-sm text-destructive">{missing ? 'Order not found' : 'Could not load the order. Refresh to try again.'}</p>
+  }
+  if (editing) return <OrderEditor key={q.data.updated_at} order={q.data} onDone={() => setEditing(false)} onCancel={() => setEditing(false)} />
+  return <OrderView order={q.data} onEdit={() => setEditing(true)} />
+}

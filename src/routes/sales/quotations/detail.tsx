@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { toast } from 'sonner'
 import { invalidateQuotations, type Quotation, quotationKey, QuotationError, quotationQueryOptions } from '@/api/quotations'
 import { useAuth } from '@/auth/AuthProvider'
+import { pdfName, saveBlob } from '@/components/sales/pdf'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
 import { type EditorLine, LinesEditor } from '@/components/sales/LinesEditor'
 import { TotalsPanel } from '@/components/sales/TotalsPanel'
@@ -144,14 +145,7 @@ function QuotationView({ quotation, onEdit }: { quotation: Quotation; onEdit: ()
     mutationFn: async () => {
       const { data, error: err, response } = await api.GET('/api/crm/quotations/{quotation_id}/pdf', { params: { path: { quotation_id: id } }, parseAs: 'blob' })
       if (!data) throw new ActionError(formatApiError(err, response.status, 'Could not download the PDF.').message)
-      const url = URL.createObjectURL(data as Blob)
-      const a = document.createElement('a')
-      a.href = url
-      a.download = `${quotation.number.replaceAll('/', '-')}.pdf`
-      document.body.appendChild(a)
-      a.click()
-      a.remove()
-      setTimeout(() => URL.revokeObjectURL(url), 1000)
+      saveBlob(data as Blob, pdfName(quotation.number))
     },
     onError: fail,
   })

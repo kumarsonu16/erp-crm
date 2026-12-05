@@ -1,14 +1,15 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate } from '@tanstack/react-router'
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { toast } from 'sonner'
-import { COMPANY_NOT_READY, type DocWarning, invalidateQuotations, type Quotation, quotationKey, type QuotationPreview } from '@/api/quotations'
+import { COMPANY_NOT_READY, type DocWarning, invalidateQuotations, type Quotation, quotationKey } from '@/api/quotations'
 import { companyQueryOptions } from '@/api/company'
 import { useAuth } from '@/auth/AuthProvider'
 import { CustomerPicker, type PickedCustomer } from '@/components/sales/CustomerPicker'
 import { LinesEditor } from '@/components/sales/LinesEditor'
 import { type EditorLine, lineIsComplete, nextLineKey } from '@/components/sales/lines'
 import { TotalsPanel } from '@/components/sales/TotalsPanel'
+import { useServerPreview } from '@/components/sales/useServerPreview'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
@@ -41,8 +42,6 @@ export function WarningsList({ warnings }: { warnings: DocWarning[] }) {
   )
 }
 
-const SEARCH_DELAY = 300
-
 /** New quotation or edit of a draft/sent one. Totals always come from POST /quotations/preview. */
 export function QuotationEditor({ quotation, defaults, onDone, onCancel }: {
   quotation?: Quotation
@@ -71,32 +70,8 @@ export function QuotationEditor({ quotation, defaults, onDone, onCancel }: {
     product_id: l.product_id, description: l.description.trim() || null, qty: l.qty.trim(), unit_price: l.unit_price.trim(), discount_pct: l.discount_pct.trim(),
   }))
   const previewBody = complete ? { customer_id: customer.id, include_gst: includeGst, quotation_id: quotation?.id ?? null, lines: lineBody } : null
-  const previewKey = previewBody ? JSON.stringify(previewBody) : ''
 
-  // The latest server answer; shown (dimmed while recalculating) only while the lines are complete.
-  const [result, setResult] = useState<{ preview: QuotationPreview | null; error: string | null; key: string } | null>(null)
-  useEffect(() => {
-    if (!previewKey) return
-    const body = JSON.parse(previewKey) as NonNullable<typeof previewBody>
-    let stale = false // set by cleanup: a newer edit superseded this request
-    const t = setTimeout(async () => {
-      let next: { preview: QuotationPreview | null; error: string | null }
-      try {
-        const { data, error: err, response } = await api.POST('/api/crm/quotations/preview', { body })
-        next = data ? { preview: data, error: null } : { preview: null, error: formatApiError(err, response.status, 'Could not calculate totals.').message }
-      } catch {
-        next = { preview: null, error: 'Could not calculate totals.' }
-      }
-      if (!stale) setResult({ ...next, key: previewKey })
-    }, SEARCH_DELAY)
-    return () => {
-      stale = true
-      clearTimeout(t)
-    }
-  }, [previewKey, api])
-  const calculating = !!previewKey && result?.key !== previewKey
-  const preview = previewKey ? (result?.preview ?? null) : null
-  const previewError = previewKey && !calculating ? (result?.error ?? null) : null
+  const { preview, calculating, error: previewError } = useServerPreview(previewBody, async (body) => api.POST('/api/crm/quotations/preview', { body }))
 
   const save = useMutation({
     mutationFn: async () => {
