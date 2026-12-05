@@ -45,6 +45,13 @@ describe('NewProductPage', () => {
     expect(posts).toEqual([{ name: 'SSD 1TB', unit: 'pcs', gst_rate: '18', tracking_type: 'serialized', warranty_months: 12 }])
   })
 
+  it('new_product_margin_disabled_without_cost', async () => {
+    mockFetch((req) => (new URL(req.url).pathname === '/api/crm/categories' ? json([]) : json({ items: [], total: 0 })))
+    renderNew(['products.create'])
+    expect(await screen.findByLabelText('Margin %')).toBeDisabled()
+    expect(screen.getByText('Margin appears once the product has a purchase cost')).toBeVisible()
+  })
+
   it('shows_server_error', async () => {
     mockFetch((req) => (req.method === 'POST' ? json({ detail: 'Part code already used by another product' }, 409) : new URL(req.url).pathname === '/api/crm/categories' ? json([]) : json({ items: [], total: 0 })))
     renderNew(['products.create'])

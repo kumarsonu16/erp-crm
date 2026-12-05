@@ -8,6 +8,7 @@ import { Badge } from '@/components/ui/badge'
 import { Card } from '@/components/ui/card'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { formatMoney } from '@/routes/purchases/money'
+import { marginFromPrice } from './margin'
 
 export function InventoryPage() {
   const { api, permissions } = useAuth()
@@ -48,20 +49,23 @@ export function InventoryPage() {
               <TableHead className="text-right">Available</TableHead>
               <TableHead className="text-right">Avg cost</TableHead>
               <TableHead className="text-right">Selling price</TableHead>
+              <TableHead className="text-right">Margin %</TableHead>
               <TableHead>Last vendor</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {list.isLoading && (
-              <TableRow><TableCell colSpan={10} className="text-muted-foreground">Loading stock…</TableCell></TableRow>
+              <TableRow><TableCell colSpan={11} className="text-muted-foreground">Loading stock…</TableCell></TableRow>
             )}
             {list.isError && (
-              <TableRow><TableCell colSpan={10} className="text-destructive">Could not load stock. Refresh to try again.</TableCell></TableRow>
+              <TableRow><TableCell colSpan={11} className="text-destructive">Could not load stock. Refresh to try again.</TableCell></TableRow>
             )}
             {list.data && rows.length === 0 && (
-              <TableRow><TableCell colSpan={10} className="text-muted-foreground">No stock yet.</TableCell></TableRow>
+              <TableRow><TableCell colSpan={11} className="text-muted-foreground">No stock yet.</TableCell></TableRow>
             )}
-            {rows.map((r) => (
+            {rows.map((r) => {
+              const margin = r.selling_price == null ? null : marginFromPrice(r.selling_price, r.avg_cost)
+              return (
               <TableRow
                 key={r.product_id}
                 tabIndex={0}
@@ -84,9 +88,11 @@ export function InventoryPage() {
                 <TableCell className="text-right tabular-nums">{r.available}</TableCell>
                 <TableCell className="text-right tabular-nums">{formatMoney(r.avg_cost)}</TableCell>
                 <TableCell className="text-right tabular-nums">{r.selling_price == null ? '—' : formatMoney(r.selling_price)}</TableCell>
+                <TableCell className={`text-right tabular-nums${margin?.startsWith('-') ? ' text-destructive' : ''}`}>{margin ?? '—'}</TableCell>
                 <TableCell>{r.last_vendor_name ?? '—'}</TableCell>
               </TableRow>
-            ))}
+              )
+            })}
           </TableBody>
         </Table>
       </Card>

@@ -6,6 +6,8 @@ import type { components } from '@/api/schema'
 import { useAuth } from '@/auth/AuthProvider'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { formatMoney } from '../purchases/money'
+import { marginFromPrice, priceFromMargin } from './margin'
 import { LABELS, type ProductValues, TEXT_FIELDS } from './productForm'
 
 type Detail = components['schemas']['ProductDetail']
@@ -71,11 +73,15 @@ function HsnPicker({
  * grid / fieldset). `current` holds the saved masters so an inactive one stays selectable.
  */
 export function ProductFields({
-  form, current, canEdit,
+  form, current, canEdit, cost, onMarginInvalid,
 }: {
   form: UseFormReturn<ProductValues>
   current?: Pick<Detail, 'brand' | 'category' | 'subcategory' | 'hsn'>
   canEdit: boolean
+  /** Average purchase cost; absent or 0 disables the Margin % field. */
+  cost?: string | null
+  /** Reports whether the typed margin is unusable (>= 100), so the page can block save. */
+  onMarginInvalid?: (invalid: boolean) => void
 }) {
   const { api } = useAuth()
   const { register, formState, control, setValue } = form
@@ -100,6 +106,13 @@ export function ProductFields({
   const categoryId = useWatch({ control, name: 'category_id' })
   const hsnId = useWatch({ control, name: 'hsn_code_id' })
   const tree = categories.data ?? []
+  const price = useWatch({ control, name: 'selling_price' })
+  // Margin % is local only; non-null while the user is typing in it (it is then never recomputed).
+  const [marginInput, setMarginInput] = useState<string | null>(null)
+  const hasCost = marginFromPrice('1', cost ?? null) !== null || priceFromMargin('0', cost ?? null) !== null
+  const marginValue = marginInput ?? marginFromPrice(price ?? '', cost ?? null) ?? ''
+  const marginTooHigh = marginInput !== null && /^-?\d+(\.\d+)?$/.test(marginInput.trim()) && priceFromMargin(marginInput.trim(), cost ?? null) === null && hasCost
+  useEffect(() => { onMarginInvalid?.(marginTooHigh) }, [marginTooHigh, onMarginInvalid])
   const activeNodes = (nodes: { id: string; name: string; status: string }[]): Opt[] =>
     nodes.filter((n) => n.status === 'active').map((n) => ({ id: n.id, name: n.name }))
   const subcategoryOpts = (cat: string): Opt[] => {
@@ -113,11 +126,41 @@ export function ProductFields({
         return (
           <div key={k} className="flex flex-col gap-1">
             <Label htmlFor={`p-${k}`}>{LABELS[k]}</Label>
-            <Input id={`p-${k}`} aria-invalid={!!err} aria-describedby={err ? `p-${k}-err` : undefined} {...register(k)} />
+            <Input
+              id={`p-${k}`}
+              aria-invalid={!!err}
+              aria-describedby={err ? `p-${k}-err` : undefined}
+              {...register(k, k === 'selling_price' ? { onChange: () => setMarginInput(null) } : undefined)}
+            />
             {err && <p id={`p-${k}-err`} className="text-xs text-destructive">{err}</p>}
           </div>
         )
       })}
+      <div className="flex flex-col gap-1">
+        <Label htmlFor="p-margin">Margin %</Label>
+        <Input
+          id="p-margin"
+          inputMode="decimal"
+          value={marginValue}
+          disabled={!hasCost}
+          aria-invalid={marginTooHigh}
+          aria-describedby="p-margin-hint"
+          onChange={(e) => {
+            const text = e.target.value
+            setMarginInput(text)
+            const next = priceFromMargin(text.trim(), cost ?? null)
+            if (next !== null) setValue('selling_price', next, { shouldDirty: true, shouldValidate: true })
+          }}
+        />
+        {marginTooHigh && <p id="p-margin-hint" className="text-xs text-destructive">Margin must be below 100%</p>}
+        {!hasCost && <p id="p-margin-hint" className="text-xs text-muted-foreground">Margin appears once the product has a purchase cost</p>}
+      </div>
+      {cost != null && (
+        <div className="flex flex-col gap-1">
+          <Label htmlFor="p-cost">Cost</Label>
+          <Input id="p-cost" value={formatMoney(cost)} readOnly tabIndex={-1} />
+        </div>
+      )}
       <div className="flex flex-col gap-1">
         <Label htmlFor="p-brand_id">Brand</Label>
         <select id="p-brand_id" className="h-8 rounded-md border border-input bg-card px-2 text-sm" {...register('brand_id')}>

@@ -209,7 +209,7 @@ describe('ProductDetailPage', () => {
     const user = userEvent.setup()
     expect(await screen.findByLabelText('Name')).toBeVisible()
     expect(screen.queryByLabelText(/on hand/i)).not.toBeInTheDocument()
-    expect(screen.queryByRole('textbox', { name: /on hand|avg|cost/i })).not.toBeInTheDocument()
+    expect(screen.queryByRole('textbox', { name: /on hand|avg/i })).not.toBeInTheDocument()
     const gst = screen.getByLabelText('GST %')
     await user.clear(gst)
     await user.type(gst, '12')
@@ -482,5 +482,57 @@ describe('ProductDetailPage', () => {
     expect(await screen.findByText('SN001')).toBeVisible()
     expect(screen.queryByRole('button', { name: 'Add serials' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Edit SN001' })).not.toBeInTheDocument()
+  })
+
+  describe('margin', () => {
+    const withCost = { avg_cost: '2966.1000' }
+
+    it('shows cost read-only next to price and margin', async () => {
+      serve(withCost)
+      renderDetail(ALL)
+      expect(await screen.findByLabelText('Margin %')).toBeEnabled()
+      expect(screen.getByLabelText('Cost')).toHaveValue('2,966.10')
+      expect(screen.getByLabelText('Cost')).toHaveAttribute('readonly')
+    })
+
+    it('typing margin sets price and saves only selling_price', async () => {
+      const calls = serve(withCost)
+      renderDetail(ALL)
+      const user = userEvent.setup()
+      const margin = await screen.findByLabelText('Margin %')
+      await user.type(margin, '20')
+      expect(screen.getByLabelText('Selling price')).toHaveValue('3707.63')
+      expect(margin).toHaveValue('20')
+      await user.click(screen.getByRole('button', { name: 'Save' }))
+      await waitFor(() => expect(patches(calls)).toHaveLength(1))
+      expect(patches(calls)[0].body).toEqual({ selling_price: '3707.63' })
+    })
+
+    it('typing price sets margin without rewriting price', async () => {
+      serve(withCost)
+      renderDetail(ALL)
+      const user = userEvent.setup()
+      const price = await screen.findByLabelText('Selling price')
+      await user.type(price, '3500')
+      expect(screen.getByLabelText('Margin %')).toHaveValue('15.25')
+      expect(price).toHaveValue('3500')
+    })
+
+    it('blocks save when margin is 100 or more', async () => {
+      const calls = serve(withCost)
+      renderDetail(ALL)
+      const user = userEvent.setup()
+      await user.type(await screen.findByLabelText('Margin %'), '100')
+      expect(screen.getByText('Margin must be below 100%')).toBeVisible()
+      await user.click(screen.getByRole('button', { name: 'Save' }))
+      expect(patches(calls)).toHaveLength(0)
+    })
+
+    it('disables margin when there is no cost', async () => {
+      serve({ avg_cost: '0.0000' })
+      renderDetail(ALL)
+      expect(await screen.findByLabelText('Margin %')).toBeDisabled()
+      expect(screen.getByText('Margin appears once the product has a purchase cost')).toBeVisible()
+    })
   })
 })

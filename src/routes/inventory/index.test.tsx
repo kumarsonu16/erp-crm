@@ -39,6 +39,26 @@ describe('InventoryPage', () => {
     expect(cells[heads.indexOf('Available')]).toBe('10.000')
   })
 
+  it('inventory_list_margin_column', async () => {
+    mockFetch(() => json([
+      { ...row, name: 'Good', avg_cost: '800', selling_price: '1000.00' },
+      { ...row, product_id: 'n', name: 'Loss', avg_cost: '1200', selling_price: '1000.00' },
+      { ...row, product_id: 'z', name: 'NoCost', avg_cost: '0.0000', selling_price: '1000.00' },
+      { ...row, product_id: 'q', name: 'NoPrice', avg_cost: '800', selling_price: null },
+    ]))
+    renderAt(authValue(['inventory.view']))
+    await screen.findByText('Good')
+    const heads = screen.getAllByRole('columnheader').map((h) => h.textContent)
+    expect(heads.indexOf('Margin %')).toBe(heads.indexOf('Selling price') + 1)
+    const cell = (name: string) => screen.getByText(name).closest('tr')!.querySelectorAll('td')[heads.indexOf('Margin %')]
+    expect(cell('Good')).toHaveTextContent('20.00')
+    expect(cell('Loss')).toHaveTextContent('-20.00')
+    expect(cell('Loss').className).toContain('text-destructive')
+    expect(cell('Good').className).not.toContain('text-destructive')
+    expect(cell('NoCost')).toHaveTextContent('—')
+    expect(cell('NoPrice')).toHaveTextContent('—')
+  })
+
   it('inventory_list_renders_zero_stock_row', async () => {
     mockFetch(() => json([{ ...row, name: 'Shelf item', on_hand: '0', avg_cost: '0.0000' }]))
     renderAt(authValue(['inventory.view']))

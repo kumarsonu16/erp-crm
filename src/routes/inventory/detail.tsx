@@ -38,6 +38,7 @@ export function ProductDetailPage({ id }: { id: string }) {
   const canSeeSerials = can(permissions, 'inventory.view')
   const [confirmOpen, setConfirmOpen] = useState(false)
   const [addOpen, setAddOpen] = useState(false)
+  const [marginInvalid, setMarginInvalid] = useState(false)
 
   const query = useQuery({
     queryKey: ['product', id],
@@ -74,7 +75,7 @@ export function ProductDetailPage({ id }: { id: string }) {
   })
 
   const onSubmit = (values: ProductValues) => {
-    if (!product) return
+    if (!product || marginInvalid) return
     const body = changedProductFields(values, product)
     if (Object.keys(body).length === 0) {
       toast.info('No changes to save')
@@ -125,7 +126,7 @@ export function ProductDetailPage({ id }: { id: string }) {
         </dl>
         <form onSubmit={handleSubmit(onSubmit)} className="flex flex-col gap-4" noValidate>
           <fieldset disabled={!canEdit} className="grid grid-cols-1 gap-3 md:grid-cols-3">
-            <ProductFields form={form} current={product} canEdit={canEdit} />
+            <ProductFields form={form} current={product} canEdit={canEdit} cost={product.avg_cost} onMarginInvalid={setMarginInvalid} />
             <div className="flex flex-col gap-1">
               <Label htmlFor="p-status">Status</Label>
               <select id="p-status" className="h-8 rounded-md border border-input bg-card px-2 text-sm" {...register('status')}>

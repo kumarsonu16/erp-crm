@@ -18,6 +18,7 @@ export function NewProductPage() {
   const navigate = useNavigate()
   const qc = useQueryClient()
   const [error, setError] = useState<string | null>(null)
+  const [marginInvalid, setMarginInvalid] = useState(false)
   const form = useForm<ProductValues>({ resolver: zodResolver(productSchema), defaultValues: emptyProductValues })
 
   const create = useMutation({
@@ -55,12 +56,12 @@ export function NewProductPage() {
       {header}
       <Card className="p-4">
         <form
-          onSubmit={form.handleSubmit((v) => { setError(null); create.mutate(v) })}
+          onSubmit={form.handleSubmit((v) => { if (marginInvalid) return; setError(null); create.mutate(v) })}
           className="flex flex-col gap-4"
           noValidate
         >
           <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
-            <ProductFields form={form} canEdit />
+            <ProductFields form={form} canEdit onMarginInvalid={setMarginInvalid} />
           </div>
           {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
           <div className="flex gap-2">
