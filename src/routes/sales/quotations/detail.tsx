@@ -40,7 +40,7 @@ function ConvertDialog({ quotation, open, onOpenChange, onConfirm }: { quotation
       const { data, error, response } = await api.POST('/api/crm/quotations/preview', {
         body: {
           customer_id: quotation.customer_id, include_gst: true, quotation_id: quotation.id,
-          lines: quotation.lines.map((l) => ({ product_id: l.product_id, description: l.description, qty: l.qty, unit_price: l.unit_price, discount_pct: l.discount_pct })),
+          lines: quotation.lines.map((l) => ({ id: l.id ?? null, product_id: l.product_id, description: l.description, qty: l.qty, unit_price: l.unit_price, discount_pct: l.discount_pct })),
         },
       })
       if (!data) throw new Error(formatApiError(error, response.status, 'Could not calculate the order total.').message)

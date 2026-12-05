@@ -137,7 +137,10 @@ export function QuotationsPage() {
                 <TableCell>{r.customer_name}</TableCell>
                 <TableCell>{formatDate(r.valid_until)}</TableCell>
                 <TableCell><QuotationStatusBadge status={r.status} expired={r.is_expired} /></TableCell>
-                <TableCell className="text-right tabular-nums">{formatMoney(r.grand_total)}</TableCell>
+                <TableCell className="text-right tabular-nums">
+                  {formatMoney(r.grand_total)}
+                  {!r.include_gst && <span className="ml-1 text-xs text-muted-foreground">excl. GST</span>}
+                </TableCell>
               </TableRow>
             ))}
           </TableBody>

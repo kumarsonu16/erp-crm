@@ -9,11 +9,28 @@ const company = {
   city: null, pin: null, phone: null, email: null, logo_file_id: null, quotation_terms: null, quotation_validity_days: 15, updated_at: '2026-12-01T00:00:00Z',
 }
 
+const calls: { method: string; path: string }[] = []
 function serve(over: Record<string, unknown> = {}) {
   const puts: unknown[] = []
+  calls.length = 0
+  let logo: string | null = (over.logo_file_id as string | null) ?? null
   mockFetch(async (req) => {
     const url = new URL(req.url)
+    calls.push({ method: req.method, path: url.pathname })
     if (url.pathname === '/api/crm/meta/states') return json(states)
+    if (url.pathname === '/api/crm/company/logo') {
+      if (req.method === 'PUT') {
+        logo = 'f-new'
+        return json({ ...company, ...over, logo_file_id: logo })
+      }
+      if (req.method === 'DELETE') {
+        logo = null
+        return json({ ...company, ...over, logo_file_id: null })
+      }
+      return logo
+        ? new Response(new Blob([new Uint8Array([137, 80, 78, 71])], { type: 'image/png' }), { status: 200, headers: { 'content-type': 'image/png' } })
+        : json({ detail: 'No logo set' }, 404)
+    }
     if (url.pathname === '/api/crm/company' && req.method === 'PUT') {
       const body = await req.json()
       puts.push(body)
@@ -55,5 +72,28 @@ describe('CompanyPage', () => {
     await waitFor(() => expect(screen.getByLabelText('State')).toHaveValue('29'))
     await new Promise((r) => setTimeout(r, 50))
     expect(screen.getByLabelText('State')).toHaveValue('29')
+  })
+
+  it('logo_upload_and_remove_need_only_settings_edit', async () => {
+    const puts = serve({ legal_name: 'Acme' })
+    renderWithAuth(<CompanyPage />, authValue(['settings.view', 'settings.edit']))
+    const user = userEvent.setup()
+    const input = await screen.findByLabelText('Logo')
+    await user.upload(input, new File([new Uint8Array([137, 80, 78, 71])], 'logo.png', { type: 'image/png' }))
+    await waitFor(() => expect(calls.some((c) => c.method === 'PUT' && c.path === '/api/crm/company/logo')).toBe(true))
+    expect(calls.some((c) => c.path.startsWith('/api/crm/files'))).toBe(false)
+    await user.click(await screen.findByRole('button', { name: 'Remove logo' }))
+    await waitFor(() => expect(calls.some((c) => c.method === 'DELETE' && c.path === '/api/crm/company/logo')).toBe(true))
+    // saving the profile leaves the logo to its own endpoints
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(puts).toHaveLength(1))
+    expect(puts[0]).not.toHaveProperty('logo_file_id')
+  })
+
+  it('logo_preview_loads_from_company_logo_endpoint', async () => {
+    serve({ legal_name: 'Acme', logo_file_id: 'f1' })
+    renderWithAuth(<CompanyPage />, authValue(['settings.view']))
+    await waitFor(() => expect(calls.some((c) => c.method === 'GET' && c.path === '/api/crm/company/logo')).toBe(true))
+    expect(calls.some((c) => c.path.startsWith('/api/crm/files'))).toBe(false)
   })
 })

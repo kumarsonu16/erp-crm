@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { createMemoryHistory, createRootRoute, createRoute, createRouter, Outlet, RouterProvider } from '@tanstack/react-router'
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { toast } from 'sonner'
 import { vi } from 'vitest'
 import { AuthContext } from '@/auth/AuthProvider'
 import { authValue, json, mockFetch } from '@/test/utils'
@@ -9,6 +10,8 @@ import { SalesOrderDetailPage } from './detail'
 import { NewOrderPage } from './editor'
 import { OrdersPage } from './index'
 import { validateOrdersSearch } from './search'
+
+vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn(), info: vi.fn() } }))
 
 const hits = [{ id: 'p1', name: 'SSD 1TB', part_code: 'SSD-1', tracking_type: 'serialized', status: 'active' }]
 const customers = [{ id: 'c1', company_name: 'Globex Ltd', contact_name: 'Hank', customer_type: 'company', status: 'active' }]
@@ -356,5 +359,50 @@ describe('sales orders', () => {
     await user.click(screen.getByLabelText('Remove line 1'))
     await waitFor(() => expect(screen.queryByLabelText('Remove line 2')).toBeNull())
     expect(cellUnder('Reserved', 1)).toHaveTextContent('4')
+  })
+
+  it('reserve_with_nothing_available_says_so', async () => {
+    const state = confirmed()
+    serve({
+      'GET /api/crm/sales-orders/o1': () => json(state),
+      'POST /api/crm/sales-orders/o1/reserve': () => json(state),
+    })
+    const user = userEvent.setup()
+    renderAt(EDIT, '/sales/orders/o1')
+    await user.click(await screen.findByRole('button', { name: 'Reserve available' }))
+    await waitFor(() => expect(toast.info).toHaveBeenCalledWith('No stock available to reserve'))
+    expect(toast.success).not.toHaveBeenCalledWith(expect.stringContaining('available stock reserved'))
+  })
+
+  it('reserve_some_stock_shows_success', async () => {
+    vi.mocked(toast.success).mockClear()
+    serve({
+      'GET /api/crm/sales-orders/o1': () => json(confirmed()),
+      'POST /api/crm/sales-orders/o1/reserve': () => json(confirmed({ lines: [oline({ reserved_qty: '4', short_qty: '1' })] })),
+    })
+    const user = userEvent.setup()
+    renderAt(EDIT, '/sales/orders/o1')
+    await user.click(await screen.findByRole('button', { name: 'Reserve available' }))
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith('Order SO/26-27/00001 updated: available stock reserved'))
+  })
+
+  it('edit_sends_saved_line_ids_but_not_for_new_lines', async () => {
+    const calls = serve({
+      'GET /api/crm/sales-orders/o1': () =>
+        json(confirmed({ lines: [oline({ id: 'la', line_no: 1, reserved_qty: '1' }), oline({ id: 'lb', line_no: 2, reserved_qty: '4' })] })),
+      'PUT /api/crm/sales-orders/o1': () => json(confirmed()),
+    })
+    const user = userEvent.setup()
+    renderAt(EDIT, '/sales/orders/o1')
+    await user.click(await screen.findByRole('button', { name: 'Edit' }))
+    await user.click(await screen.findByLabelText('Remove line 1'))
+    await user.click(screen.getByRole('button', { name: 'Add line' }))
+    await user.selectOptions(await screen.findByLabelText('Product 2'), 'p1')
+    const ids = (body: { lines: { id?: string | null }[] }) => body.lines.map((l) => l.id ?? null)
+    await waitFor(() => expect(calls.some((c) => c.path === '/api/crm/sales-orders/preview' && c.body.lines.length === 2)).toBe(true))
+    expect(ids(calls.filter((c) => c.path === '/api/crm/sales-orders/preview').at(-1)!.body)).toEqual(['lb', null])
+    await user.click(screen.getByRole('button', { name: 'Save order' }))
+    await waitFor(() => expect(calls.some((c) => c.method === 'PUT')).toBe(true))
+    expect(ids(calls.find((c) => c.method === 'PUT')!.body)).toEqual(['lb', null])
   })
 })

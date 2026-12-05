@@ -46,8 +46,11 @@ const toValues = (c: Out): Values => ({
 
 const orNull = (v: string) => v.trim() || null
 
-/** Remounted per logo (key = file id), so the preview starts empty and never shows the previous logo. */
-function LogoPicker({ fileId, canEdit, onChange }: { fileId: string | null; canEdit: boolean; onChange: (id: string | null) => void }) {
+/**
+ * Logo saved straight away through /company/logo (settings.edit only; no files.* permissions needed).
+ * Remounted per logo (key = file id), so the preview starts empty and never shows the previous logo.
+ */
+function LogoPicker({ fileId, canEdit, onSaved }: { fileId: string | null; canEdit: boolean; onSaved: (c: Out) => void }) {
   const { api } = useAuth()
   const [src, setSrc] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
@@ -57,7 +60,7 @@ function LogoPicker({ fileId, canEdit, onChange }: { fileId: string | null; canE
     let cancelled = false
     void (async () => {
       try {
-        const { data } = await api.GET('/api/crm/files/{file_id}/content', { params: { path: { file_id: fileId } }, parseAs: 'blob' })
+        const { data } = await api.GET('/api/crm/company/logo', { parseAs: 'blob' })
         if (!data || cancelled || typeof URL.createObjectURL !== 'function') return
         url = URL.createObjectURL(data as Blob)
         setSrc(url)
@@ -74,19 +77,33 @@ function LogoPicker({ fileId, canEdit, onChange }: { fileId: string | null; canE
   const upload = async (f: File) => {
     setBusy(true)
     try {
-      const { data, error, response } = await api.POST('/api/crm/files', {
-        body: { file: f as unknown as string, purpose: 'document' },
+      const { data, error, response } = await api.PUT('/api/crm/company/logo', {
+        body: { file: f as unknown as string },
         bodySerializer: (b) => {
           const fd = new FormData()
           fd.append('file', b.file as unknown as Blob)
-          fd.append('purpose', b.purpose)
           return fd
         },
       })
       if (!data) throw new Error(formatApiError(error, response.status, 'Could not upload the logo.').message)
-      onChange(data.id)
+      onSaved(data)
+      toast.success('Logo saved')
     } catch (e) {
       toast.error(e instanceof Error ? e.message : 'Could not upload the logo.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const remove = async () => {
+    setBusy(true)
+    try {
+      const { data, error, response } = await api.DELETE('/api/crm/company/logo')
+      if (!data) throw new Error(formatApiError(error, response.status, 'Could not remove the logo.').message)
+      onSaved(data)
+      toast.success('Logo removed')
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : 'Could not remove the logo.')
     } finally {
       setBusy(false)
     }
@@ -100,9 +117,10 @@ function LogoPicker({ fileId, canEdit, onChange }: { fileId: string | null; canE
         <div className="flex items-center gap-2">
           <input id="co-logo" type="file" accept="image/png,image/jpeg" disabled={busy} className="text-sm"
             onChange={(e) => { const f = e.target.files?.[0]; if (f) void upload(f) }} />
-          {fileId && <Button type="button" variant="ghost" size="sm" onClick={() => onChange(null)}>Remove</Button>}
+          {fileId && <Button type="button" variant="ghost" size="sm" disabled={busy} onClick={() => void remove()}>Remove logo</Button>}
         </div>
       )}
+      {canEdit && <p className="text-xs text-muted-foreground">PNG or JPEG, up to 1 MB. Saved straight away.</p>}
     </div>
   )
 }
@@ -114,7 +132,6 @@ export function CompanyPage() {
   const states = useStates()
   const query = useQuery(companyQueryOptions(api))
   const company = query.data
-  const [logoPick, setLogoPick] = useState<string | null | undefined>(undefined)
   const [error, setError] = useState<string | null>(null)
 
   const form = useForm<Values>({ resolver: zodResolver(schema), defaultValues: company ? toValues(company) : undefined })
@@ -123,10 +140,11 @@ export function CompanyPage() {
   const gstinDirty = !!formState.dirtyFields.gstin
   useEffect(() => {
     if (!company) return
-    reset(toValues(company))
+    // keepDirtyValues: a logo saved mid-edit refreshes the profile without wiping unsaved fields.
+    reset(toValues(company), { keepDirtyValues: true })
   }, [company, reset])
 
-  const logoId = logoPick !== undefined ? logoPick : (company?.logo_file_id ?? null)
+  const logoId = company?.logo_file_id ?? null
   const rawGstin = useWatch({ control, name: 'gstin' }) ?? ''
   useEffect(() => {
     const g = squash(rawGstin)
@@ -142,7 +160,7 @@ export function CompanyPage() {
         legal_name: orNull(v.legal_name), trade_name: orNull(v.trade_name), gstin: squash(v.gstin) || null,
         state_code: code || null, state: states.find((s) => s.code === code)?.name ?? null,
         address_line1: orNull(v.address_line1), address_line2: orNull(v.address_line2), city: orNull(v.city), pin: orNull(v.pin),
-        phone: orNull(v.phone), email: orNull(v.email), logo_file_id: logoId,
+        phone: orNull(v.phone), email: orNull(v.email),
         quotation_terms: orNull(v.quotation_terms), quotation_validity_days: Number(v.quotation_validity_days),
       }
       const { data, error: err, response } = await api.PUT('/api/crm/company', { body })
@@ -151,7 +169,7 @@ export function CompanyPage() {
     },
     onSuccess: (d) => {
       setError(null)
-      setLogoPick(undefined)
+      reset(toValues(d))
       qc.setQueryData(companyKey, d)
       toast.success('Company profile saved')
     },
@@ -196,7 +214,7 @@ export function CompanyPage() {
               <Label htmlFor="co-quotation_terms">Quotation terms</Label>
               <textarea id="co-quotation_terms" rows={4} className="rounded-md border border-input bg-card px-2 py-1 text-sm" {...register('quotation_terms')} />
             </div>
-            <LogoPicker key={logoId ?? 'none'} fileId={logoId} canEdit={canEdit} onChange={setLogoPick} />
+            <LogoPicker key={logoId ?? 'none'} fileId={logoId} canEdit={canEdit} onSaved={(d) => qc.setQueryData(companyKey, d)} />
           </fieldset>
           {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
           {canEdit && <div><Button type="submit" disabled={save.isPending}>Save</Button></div>}

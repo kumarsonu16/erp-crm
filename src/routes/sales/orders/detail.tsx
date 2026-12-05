@@ -16,12 +16,16 @@ import { formatApiError } from '@/lib/apiError'
 import { can } from '@/lib/can'
 import { formatDate } from '@/lib/date'
 import { ActionError } from '@/lib/recordDetail'
+import { parseFixed } from '@/routes/purchases/money'
 import { orderToEditorLines } from './toEditorLines'
 import { OrderEditor } from './editor'
 import { OrderStatusBadge } from './StatusBadge'
 
 type Action = 'confirm' | 'reserve' | 'cancel'
 const DONE: Record<Action, string> = { confirm: 'confirmed', reserve: 'updated: available stock reserved', cancel: 'cancelled' }
+
+/** Σ reserved qty as fixed-point, so no float rounding. */
+const reservedTotal = (o: SalesOrder) => o.lines.reduce((sum, l) => sum + (parseFixed(l.reserved_qty) ?? 0n), 0n)
 
 function OrderView({ order, onEdit }: { order: SalesOrder; onEdit: () => void }) {
   const { api, permissions } = useAuth()
@@ -55,9 +59,11 @@ function OrderView({ order, onEdit }: { order: SalesOrder; onEdit: () => void })
     },
     onSuccess: ({ o, a }) => {
       setError(null)
+      const before = reservedTotal(order)
       qc.setQueryData(salesOrderKey(id), o)
       invalidateSalesOrders(qc)
-      toast.success(`Order ${o.number} ${DONE[a]}`)
+      if (a === 'reserve' && reservedTotal(o) <= before) toast.info('No stock available to reserve')
+      else toast.success(`Order ${o.number} ${DONE[a]}`)
     },
     onError: fail,
   })

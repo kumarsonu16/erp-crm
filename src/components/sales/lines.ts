@@ -12,9 +12,19 @@ export interface EditorLine {
   unit?: string
   /** Last price filled in from the product (never sent to the API); lets a product switch tell it from a typed price. */
   autoPrice?: string
-  /** Id of the saved order line this row was loaded from (never sent to the API); new rows have none. */
+  /** Id of the saved line this row was loaded from, sent as the line `id` so the server keeps that line; new rows have none. */
   savedLineId?: string
 }
+
+/** Request body for one line (quote or order). */
+export const lineBody = (l: EditorLine) => ({
+  id: l.savedLineId ?? null,
+  product_id: l.product_id,
+  description: l.description.trim() || null,
+  qty: l.qty.trim(),
+  unit_price: l.unit_price.trim(),
+  discount_pct: l.discount_pct.trim(),
+})
 
 let keyCounter = 0
 export const nextLineKey = () => ++keyCounter

@@ -424,13 +424,59 @@ describe('quotations', () => {
     await user.click(screen.getByRole('button', { name: 'Save quotation' }))
     await waitFor(() => expect(calls.some((c) => c.method === 'PUT')).toBe(true))
     expect(calls.find((c) => c.method === 'PUT')!.body).toEqual({
-      customer_id: 'c1', include_gst: true, valid_until: '2020-01-01', notes: null, terms: 'T&C',
-      lines: [{ product_id: 'p1', description: 'SSD 1TB', qty: '2', unit_price: '50000.00', discount_pct: '0' }],
+      customer_id: 'c1', include_gst: true, valid_until: '2020-01-01', notes: '', terms: 'T&C',
+      lines: [{ id: 'l1', product_id: 'p1', description: 'SSD 1TB', qty: '2', unit_price: '50000.00', discount_pct: '0' }],
     })
   })
 
   it('search_validation', () => {
     expect(validateQuotationsSearch({ status: 'expired', q: ' x ', page: '3', bogus: 1 })).toEqual({ status: 'expired', q: 'x', page: 3 })
     expect(validateQuotationsSearch({ status: 'nope' })).toEqual({})
+  })
+
+  it('edit_clears_notes_and_terms_with_empty_strings', async () => {
+    const calls = serve({ 'GET /api/crm/quotations/q1': () => json(quote({ notes: 'Old note' })), 'PUT /api/crm/quotations/q1': () => json(quote()) })
+    const user = userEvent.setup()
+    renderAt(EDIT, '/sales/quotations/q1')
+    await user.click(await screen.findByRole('button', { name: 'Edit' }))
+    await user.clear(await screen.findByLabelText('Notes'))
+    await user.clear(screen.getByLabelText('Terms'))
+    await user.click(screen.getByRole('button', { name: 'Save quotation' }))
+    await waitFor(() => expect(calls.some((c) => c.method === 'PUT')).toBe(true))
+    const body = calls.find((c) => c.method === 'PUT')!.body
+    expect(body.notes).toBe('')
+    expect(body.terms).toBe('')
+  })
+
+  it('new_quote_with_terms_cleared_sends_empty_terms', async () => {
+    const calls = serve({ 'POST /api/crm/quotations': () => json(quote(), 201) })
+    const user = userEvent.setup()
+    renderAt(EDIT, '/sales/quotations/new')
+    expect(await screen.findByLabelText('Terms')).toHaveValue('Payment within 30 days')
+    await user.type(screen.getByLabelText('Search customer'), 'Glo')
+    await user.selectOptions(await screen.findByLabelText('Customer'), 'c1')
+    await user.click(screen.getByRole('button', { name: 'Add line' }))
+    await user.selectOptions(await screen.findByLabelText('Product 1'), 'p1')
+    await waitFor(() => expect(screen.getByLabelText('Unit price 1')).toHaveValue('50000.00'))
+    await user.clear(screen.getByLabelText('Terms'))
+    await user.click(screen.getByRole('button', { name: 'Save quotation' }))
+    await waitFor(() => expect(calls.some((c) => c.method === 'POST' && c.path === '/api/crm/quotations')).toBe(true))
+    const body = calls.find((c) => c.method === 'POST' && c.path === '/api/crm/quotations')!.body
+    expect(body.terms).toBe('')
+    expect(body.lines[0].id ?? null).toBeNull()
+  })
+
+  it('list_shows_excl_gst_for_no_gst_quotes', async () => {
+    serve({
+      'GET /api/crm/quotations': () => json({ items: [
+        { id: 'q1', number: 'QT/26-27/00001', quote_date: '2026-11-02', valid_until: '2027-01-20', customer_id: 'c1', customer_name: 'Globex Ltd', status: 'sent', is_expired: false, include_gst: false, grand_total: '1000.00' },
+        { id: 'q2', number: 'QT/26-27/00002', quote_date: '2026-11-03', valid_until: '2027-01-01', customer_id: 'c1', customer_name: 'Initech', status: 'draft', is_expired: false, include_gst: true, grand_total: '1180.00' },
+      ], total: 2 }),
+    })
+    renderAt(['quotations.view'], '/sales/quotations')
+    const row1 = (await screen.findByText('QT/26-27/00001')).closest('tr')!
+    expect(within(row1).getByText(/excl\. GST/)).toBeVisible()
+    const row2 = screen.getByText('QT/26-27/00002').closest('tr')!
+    expect(within(row2).queryByText(/excl\. GST/)).toBeNull()
   })
 })

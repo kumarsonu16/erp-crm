@@ -7,7 +7,7 @@ import { useAuth } from '@/auth/AuthProvider'
 import { CustomerPicker, type PickedCustomer } from '@/components/sales/CustomerPicker'
 import { ErrorNote, WarningsList } from '@/components/sales/notes'
 import { LinesEditor } from '@/components/sales/LinesEditor'
-import { type EditorLine, lineIsComplete } from '@/components/sales/lines'
+import { type EditorLine, lineBody, lineIsComplete } from '@/components/sales/lines'
 import { TotalsPanel } from '@/components/sales/TotalsPanel'
 import { useServerPreview } from '@/components/sales/useServerPreview'
 import { Button } from '@/components/ui/button'
@@ -36,11 +36,9 @@ export function OrderEditor({ order, onDone, onCancel }: {
   const [error, setError] = useState<string | null>(null)
 
   const complete = !!customer && lines.length > 0 && lines.every(lineIsComplete)
-  const lineBody = lines.map((l) => ({
-    product_id: l.product_id, description: l.description.trim() || null, qty: l.qty.trim(), unit_price: l.unit_price.trim(), discount_pct: l.discount_pct.trim(),
-  }))
+  const linesBody = lines.map(lineBody)
   const head = { customer_po_number: po.trim() || null, expected_dispatch_date: dispatch || null, notes: notes.trim() || null }
-  const previewBody = complete ? { customer_id: customer.id, ...head, sales_order_id: order?.id ?? null, lines: lineBody } : null
+  const previewBody = complete ? { customer_id: customer.id, ...head, sales_order_id: order?.id ?? null, lines: linesBody } : null
   const { preview, calculating, error: previewError } = useServerPreview(previewBody, async (body) => api.POST('/api/crm/sales-orders/preview', { body }))
 
   const save = useMutation({
@@ -49,7 +47,7 @@ export function OrderEditor({ order, onDone, onCancel }: {
       if (lines.length === 0) throw new ActionError('Add at least one line')
       const bad = lines.findIndex((l) => !lineIsComplete(l))
       if (bad >= 0) throw new ActionError(`Line ${bad + 1}: choose a product, a quantity above 0, a price and a discount between 0 and 100`)
-      const body = { customer_id: customer.id, ...head, lines: lineBody }
+      const body = { customer_id: customer.id, ...head, lines: linesBody }
       const res = order
         ? await api.PUT('/api/crm/sales-orders/{order_id}', { params: { path: { order_id: order.id } }, body })
         : await api.POST('/api/crm/sales-orders', { body })

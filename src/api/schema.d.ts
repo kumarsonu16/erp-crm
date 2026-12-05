@@ -203,6 +203,25 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/crm/company/logo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Logo */
+        get: operations["get_logo_api_crm_company_logo_get"];
+        /** Put Logo */
+        put: operations["put_logo_api_crm_company_logo_put"];
+        post?: never;
+        /** Delete Logo */
+        delete: operations["delete_logo_api_crm_company_logo_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/crm/customers": {
         parameters: {
             query?: never;
@@ -1386,6 +1405,11 @@ export interface components {
         };
         /** Body_attach_invoice_file_api_crm_purchase_invoices__invoice_id__file_post */
         Body_attach_invoice_file_api_crm_purchase_invoices__invoice_id__file_post: {
+            /** File */
+            file: string;
+        };
+        /** Body_put_logo_api_crm_company_logo_put */
+        Body_put_logo_api_crm_company_logo_put: {
             /** File */
             file: string;
         };
@@ -2858,7 +2882,9 @@ export interface components {
         Purpose: "invoice_upload" | "document" | "product_image" | "pdf_output";
         /**
          * QuotationIn
-         * @description POST/PUT body (PUT replaces the whole document).
+         * @description POST/PUT body. Lines are replaced. `notes` / `terms` left out keep
+         *     their stored value on PUT (`terms` takes the company default on create);
+         *     null or blank clears them.
          */
         QuotationIn: {
             /**
@@ -2891,6 +2917,8 @@ export interface components {
              * @default 0
              */
             discount_pct: number | string;
+            /** Id */
+            id?: string | null;
             /**
              * Product Id
              * Format: uuid
@@ -3126,6 +3154,8 @@ export interface components {
              * Format: uuid
              */
             id: string;
+            /** Include Gst */
+            include_gst: boolean;
             /** Is Expired */
             is_expired: boolean;
             /** Number */
@@ -3239,6 +3269,8 @@ export interface components {
              * @default 0
              */
             discount_pct: number | string;
+            /** Id */
+            id?: string | null;
             /**
              * Product Id
              * Format: uuid
@@ -4506,6 +4538,137 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    get_logo_api_crm_company_logo_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/jpeg": unknown;
+                    "image/png": unknown;
+                };
+            };
+            /** @description No logo set */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Couldn't load the bill from Google Drive, please try again */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Google Drive is disconnected — ask an admin to run scripts/gdrive_connect.py */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    put_logo_api_crm_company_logo_put: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_put_logo_api_crm_company_logo_put"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CompanyOut"];
+                };
+            };
+            /** @description Not a PNG/JPEG image, or larger than 1 MB */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Couldn't save the bill to Google Drive, please try again */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Google Drive is disconnected — ask an admin to run scripts/gdrive_connect.py */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    delete_logo_api_crm_company_logo_delete: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CompanyOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
             };
         };
     };

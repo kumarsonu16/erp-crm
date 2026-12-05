@@ -8,7 +8,7 @@ import { useAuth } from '@/auth/AuthProvider'
 import { ErrorNote, WarningsList } from '@/components/sales/notes'
 import { CustomerPicker, type PickedCustomer } from '@/components/sales/CustomerPicker'
 import { LinesEditor } from '@/components/sales/LinesEditor'
-import { type EditorLine, lineIsComplete, nextLineKey } from '@/components/sales/lines'
+import { type EditorLine, lineBody, lineIsComplete, nextLineKey } from '@/components/sales/lines'
 import { TotalsPanel } from '@/components/sales/TotalsPanel'
 import { useServerPreview } from '@/components/sales/useServerPreview'
 import { Button } from '@/components/ui/button'
@@ -37,16 +37,14 @@ export function QuotationEditor({ quotation, defaults, onDone, onCancel }: {
   const [lines, setLines] = useState<EditorLine[]>(() =>
     (quotation?.lines ?? []).map((l) => ({
       key: nextLineKey(), product_id: l.product_id, name: l.description, description: l.description, qty: l.qty,
-      unit_price: l.unit_price, discount_pct: l.discount_pct, unit: l.unit,
+      unit_price: l.unit_price, discount_pct: l.discount_pct, unit: l.unit, savedLineId: l.id ?? undefined,
     })),
   )
   const [error, setError] = useState<string | null>(null)
 
   const complete = !!customer && lines.length > 0 && lines.every(lineIsComplete)
-  const lineBody = lines.map((l) => ({
-    product_id: l.product_id, description: l.description.trim() || null, qty: l.qty.trim(), unit_price: l.unit_price.trim(), discount_pct: l.discount_pct.trim(),
-  }))
-  const previewBody = complete ? { customer_id: customer.id, include_gst: includeGst, quotation_id: quotation?.id ?? null, lines: lineBody } : null
+  const linesBody = lines.map(lineBody)
+  const previewBody = complete ? { customer_id: customer.id, include_gst: includeGst, quotation_id: quotation?.id ?? null, lines: linesBody } : null
 
   const { preview, calculating, error: previewError } = useServerPreview(previewBody, async (body) => api.POST('/api/crm/quotations/preview', { body }))
 
@@ -58,7 +56,8 @@ export function QuotationEditor({ quotation, defaults, onDone, onCancel }: {
       if (bad >= 0) throw new ActionError(`Line ${bad + 1}: choose a product, a quantity above 0, a price and a discount between 0 and 100`)
       const body = {
         customer_id: customer.id, include_gst: includeGst, valid_until: validUntil || null,
-        notes: notes.trim() || null, terms: terms.trim() || null, lines: lineBody,
+        // Always sent: an empty string clears the field (left out would keep it / take the company default).
+        notes: notes.trim(), terms: terms.trim(), lines: linesBody,
       }
       const res = quotation
         ? await api.PUT('/api/crm/quotations/{quotation_id}', { params: { path: { quotation_id: quotation.id } }, body })
