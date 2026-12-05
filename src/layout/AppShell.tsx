@@ -1,6 +1,9 @@
 import { Link, Outlet } from '@tanstack/react-router'
 import {
   Boxes,
+  Building2,
+  ClipboardList,
+  FileText,
   ListTree,
   Percent,
   Tags,
@@ -30,10 +33,14 @@ import { can } from '@/lib/can'
 import { cn } from '@/lib/utils'
 
 type NavItem = {
-  to: '/' | '/users' | '/roles' | '/purchases' | '/vendors' | '/inventory' | '/customers' | '/masters/brands' | '/masters/categories' | '/masters/hsn'
+  to:
+    | '/' | '/users' | '/roles' | '/purchases' | '/vendors' | '/inventory' | '/customers' | '/masters/brands' | '/masters/categories' | '/masters/hsn'
+    | '/sales/quotations' | '/sales/orders' | '/settings/company'
   label: string
   icon: LucideIcon
   perm?: string
+  /** Any one of these grants access (in addition to perm). */
+  anyPerm?: string[]
 }
 
 const NAV: NavItem[] = [
@@ -50,6 +57,15 @@ const MASTERS: NavItem[] = [
   { to: '/masters/brands', label: 'Brands', icon: Tags, perm: 'brands.view' },
   { to: '/masters/categories', label: 'Categories', icon: ListTree, perm: 'categories.view' },
   { to: '/masters/hsn', label: 'HSN / SAC', icon: Percent, perm: 'hsn.view' },
+]
+
+const SALES: NavItem[] = [
+  { to: '/sales/quotations', label: 'Quotations', icon: FileText, perm: 'quotations.view' },
+  { to: '/sales/orders', label: 'Orders', icon: ClipboardList, perm: 'sales.view' },
+]
+
+const SETTINGS: NavItem[] = [
+  { to: '/settings/company', label: 'Company profile', icon: Building2, anyPerm: ['settings.view', 'settings.edit'] },
 ]
 
 const ADMIN: NavItem['to'][] = ['/users', '/roles']
@@ -78,8 +94,10 @@ export function AppShell() {
     })
   }
 
-  const permitted = (n: NavItem) => !n.perm || can(permissions, n.perm)
+  const permitted = (n: NavItem) => (n.anyPerm ? n.anyPerm.some((p) => can(permissions, p)) : !n.perm || can(permissions, n.perm))
   const mastersShown = MASTERS.filter(permitted)
+  const salesShown = SALES.filter(permitted)
+  const settingsShown = SETTINGS.filter(permitted)
   const renderLink = ({ to, label, icon: Icon }: NavItem) => (
     <Link
       key={to}
@@ -111,12 +129,24 @@ export function AppShell() {
         </div>
         <nav aria-label="Main" className="flex flex-1 flex-col gap-0.5 px-2 py-2">
           {NAV.filter(permitted).filter((n) => !ADMIN.includes(n.to)).map(renderLink)}
+          {salesShown.length > 0 && (
+            <div className={cn('mt-2 px-2.5 pb-0.5 text-xs font-medium uppercase tracking-wide text-sidebar-foreground/60', collapsed && 'sr-only')}>
+              Sales
+            </div>
+          )}
+          {salesShown.map(renderLink)}
           {mastersShown.length > 0 && (
             <div className={cn('mt-2 px-2.5 pb-0.5 text-xs font-medium uppercase tracking-wide text-sidebar-foreground/60', collapsed && 'sr-only')}>
               Masters
             </div>
           )}
           {mastersShown.map(renderLink)}
+          {settingsShown.length > 0 && (
+            <div className={cn('mt-2 px-2.5 pb-0.5 text-xs font-medium uppercase tracking-wide text-sidebar-foreground/60', collapsed && 'sr-only')}>
+              Settings
+            </div>
+          )}
+          {settingsShown.map(renderLink)}
           {NAV.filter(permitted).filter((n) => ADMIN.includes(n.to)).map(renderLink)}
         </nav>
         <button

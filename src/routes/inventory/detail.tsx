@@ -110,10 +110,18 @@ export function ProductDetailPage({ id }: { id: string }) {
             <dd className="tabular-nums">{product.on_hand}</dd>
           </div>
           <div>
+            <dt className="text-xs text-muted-foreground">Reserved</dt>
+            <dd className="tabular-nums">{product.reserved}</dd>
+          </div>
+          <div>
+            <dt className="text-xs text-muted-foreground">Available</dt>
+            <dd className="tabular-nums">{product.available}</dd>
+          </div>
+          <div>
             <dt className="text-xs text-muted-foreground">Average cost</dt>
             <dd className="tabular-nums">{formatMoney(product.avg_cost)}</dd>
           </div>
-          <p className="col-span-2 self-end text-xs text-muted-foreground">Stock changes only through purchases, opening stock and cancellations.</p>
+          <p className="col-span-2 self-end md:col-span-4 text-xs text-muted-foreground">Stock changes only through purchases, opening stock and cancellations.</p>
         </dl>
         <form onSubmit={handleSubmit(onSubmit)} className="flex flex-col gap-4" noValidate>
           <fieldset disabled={!canEdit} className="grid grid-cols-1 gap-3 md:grid-cols-3">
@@ -148,6 +156,36 @@ export function ProductDetailPage({ id }: { id: string }) {
           {canSerials && (
             <AddSerialsDialog productId={product.id} open={addOpen} onOpenChange={setAddOpen} pending={product.serials_pending} />
           )}
+        </section>
+      )}
+
+      {product.open_orders.length > 0 && (
+        <section className="flex flex-col gap-2">
+          <h2 className="text-sm font-semibold">Open orders</h2>
+          <Card className="overflow-hidden">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Order</TableHead>
+                  <TableHead>Customer</TableHead>
+                  <TableHead className="text-right">Qty</TableHead>
+                  <TableHead className="text-right">Reserved</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {product.open_orders.map((o) => (
+                  <TableRow key={o.id}>
+                    <TableCell>
+                      <Link to="/sales/orders/$id" params={{ id: o.id }} className="hover:underline">{o.number}</Link>
+                    </TableCell>
+                    <TableCell>{o.customer_name}</TableCell>
+                    <TableCell className="text-right tabular-nums">{o.qty}</TableCell>
+                    <TableCell className="text-right tabular-nums">{o.reserved_qty}</TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </Card>
         </section>
       )}
 

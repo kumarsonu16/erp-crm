@@ -10,7 +10,7 @@ import { ProductDetailPage } from './detail'
 
 const product = {
   id: 'p1', name: 'Wireless keyboard', part_code: 'WK-1', hsn: { id: 'h1', code: '8471', current_rate: '18.00' }, unit: 'pcs', gst_rate: '18.00', status: 'active',
-  on_hand: '7.000', avg_cost: '1510400.5', can_delete: true,
+  on_hand: '7.000', reserved: '0.000', available: '7.000', selling_price: null, open_orders: [] as unknown[], avg_cost: '1510400.5', can_delete: true,
   tracking_type: 'quantity', warranty_months: null, serials_pending: 0, serial_count: 0,
   movements: [
     { created_at: '2026-11-02T10:00:00Z', type: 'purchase_receipt', qty: '10.000', unit_cost: '100', vendor_name: 'Acme Traders', invoice_id: 'i1', invoice_number: 'PUR-0001' },
@@ -83,7 +83,8 @@ function renderDetail(perms: string[]) {
   const detail = createRoute({ getParentRoute: () => root, path: '/inventory/$id', component: () => <ProductDetailPage id="p1" /> })
   const list = createRoute({ getParentRoute: () => root, path: '/inventory', component: () => <p>inventory list screen</p> })
   const review = createRoute({ getParentRoute: () => root, path: '/purchases/$id', component: () => <p>review screen</p> })
-  const router = createRouter({ routeTree: root.addChildren([detail, list, review]), history: createMemoryHistory({ initialEntries: ['/inventory/p1'] }) })
+  const order = createRoute({ getParentRoute: () => root, path: '/sales/orders/$id', component: () => <p>order screen</p> })
+  const router = createRouter({ routeTree: root.addChildren([detail, list, review, order]), history: createMemoryHistory({ initialEntries: ['/inventory/p1'] }) })
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   lastQc = qc
   return render(
@@ -97,6 +98,30 @@ function renderDetail(perms: string[]) {
 
 describe('ProductDetailPage', () => {
   beforeEach(() => { units = [] })
+
+  it('selling_price_in_product_form_patch', async () => {
+    const calls = serve({ selling_price: '100.00' })
+    renderDetail(ALL)
+    const user = userEvent.setup()
+    const field = await screen.findByLabelText('Selling price')
+    await waitFor(() => expect(field).toHaveValue('100.00'))
+    await user.clear(field)
+    await user.type(field, '125.50')
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(patches(calls)).toHaveLength(1))
+    expect(patches(calls)[0].body).toEqual({ selling_price: '125.50' })
+  })
+
+  it('product_detail_open_orders', async () => {
+    serve({ reserved: '3.000', available: '4.000', open_orders: [{ id: 'o1', number: 'SO/26-27/00001', customer_name: 'Zed Corp', qty: '5.000', reserved_qty: '3.000' }] })
+    renderDetail(ALL)
+    const link = await screen.findByRole('link', { name: 'SO/26-27/00001' })
+    expect(link).toHaveAttribute('href', '/sales/orders/o1')
+    expect(link.closest('tr')).toHaveTextContent('Zed Corp')
+    expect(screen.getByRole('heading', { name: 'Open orders' })).toBeVisible()
+    expect(screen.getAllByText('Reserved')[0].nextElementSibling).toHaveTextContent('3')
+    expect(screen.getByText('Available').nextElementSibling).toHaveTextContent('4')
+  })
 
   it('tracking_switch_and_warranty_patch', async () => {
     const calls = serve()

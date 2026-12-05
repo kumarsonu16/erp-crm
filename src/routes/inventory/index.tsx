@@ -44,19 +44,22 @@ export function InventoryPage() {
               <TableHead>Brand</TableHead>
               <TableHead>Category</TableHead>
               <TableHead className="text-right">On hand</TableHead>
+              <TableHead className="text-right">Reserved</TableHead>
+              <TableHead className="text-right">Available</TableHead>
               <TableHead className="text-right">Avg cost</TableHead>
+              <TableHead className="text-right">Selling price</TableHead>
               <TableHead>Last vendor</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {list.isLoading && (
-              <TableRow><TableCell colSpan={7} className="text-muted-foreground">Loading stock…</TableCell></TableRow>
+              <TableRow><TableCell colSpan={10} className="text-muted-foreground">Loading stock…</TableCell></TableRow>
             )}
             {list.isError && (
-              <TableRow><TableCell colSpan={7} className="text-destructive">Could not load stock. Refresh to try again.</TableCell></TableRow>
+              <TableRow><TableCell colSpan={10} className="text-destructive">Could not load stock. Refresh to try again.</TableCell></TableRow>
             )}
             {list.data && rows.length === 0 && (
-              <TableRow><TableCell colSpan={7} className="text-muted-foreground">No stock yet.</TableCell></TableRow>
+              <TableRow><TableCell colSpan={10} className="text-muted-foreground">No stock yet.</TableCell></TableRow>
             )}
             {rows.map((r) => (
               <TableRow
@@ -77,7 +80,10 @@ export function InventoryPage() {
                 <TableCell>{r.brand_name ?? '—'}</TableCell>
                 <TableCell>{r.category_name ?? '—'}</TableCell>
                 <TableCell className="text-right tabular-nums">{r.on_hand}</TableCell>
+                <TableCell className="text-right tabular-nums">{r.reserved}</TableCell>
+                <TableCell className="text-right tabular-nums">{r.available}</TableCell>
                 <TableCell className="text-right tabular-nums">{formatMoney(r.avg_cost)}</TableCell>
+                <TableCell className="text-right tabular-nums">{r.selling_price == null ? '—' : formatMoney(r.selling_price)}</TableCell>
                 <TableCell>{r.last_vendor_name ?? '—'}</TableCell>
               </TableRow>
             ))}

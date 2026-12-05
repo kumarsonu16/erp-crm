@@ -1,0 +1,203 @@
+import { zodResolver } from '@hookform/resolvers/zod'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useEffect, useState } from 'react'
+import { useForm, useWatch } from 'react-hook-form'
+import { toast } from 'sonner'
+import { z } from 'zod'
+import { companyKey, companyQueryOptions } from '@/api/company'
+import { useStates } from '@/api/meta'
+import type { components } from '@/api/schema'
+import { useAuth } from '@/auth/AuthProvider'
+import { Button } from '@/components/ui/button'
+import { Card } from '@/components/ui/card'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { formatApiError } from '@/lib/apiError'
+import { can } from '@/lib/can'
+
+type Out = components['schemas']['CompanyOut']
+type In = components['schemas']['CompanyIn']
+
+const GSTIN_RE = /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/
+const squash = (v: string) => v.replace(/\s+/g, '').toUpperCase()
+
+const schema = z.object({
+  legal_name: z.string().max(300, 'Too long (max 300)'),
+  trade_name: z.string().max(300, 'Too long (max 300)'),
+  gstin: z.string().refine((v) => !squash(v) || GSTIN_RE.test(squash(v)), 'Enter a valid 15-character GSTIN'),
+  state_code: z.string(),
+  address_line1: z.string(),
+  address_line2: z.string(),
+  city: z.string(),
+  pin: z.string(),
+  phone: z.string(),
+  email: z.string().refine((v) => !v.trim() || /^\S+@\S+\.\S+$/.test(v.trim()), 'Enter a valid email'),
+  quotation_terms: z.string(),
+  quotation_validity_days: z.string().refine((v) => /^\d+$/.test(v.trim()) && Number(v) >= 1 && Number(v) <= 365, 'Enter whole days (1 to 365)'),
+})
+type Values = z.infer<typeof schema>
+
+const toValues = (c: Out): Values => ({
+  legal_name: c.legal_name ?? '', trade_name: c.trade_name ?? '', gstin: c.gstin ?? '', state_code: c.state_code ?? '',
+  address_line1: c.address_line1 ?? '', address_line2: c.address_line2 ?? '', city: c.city ?? '', pin: c.pin ?? '',
+  phone: c.phone ?? '', email: c.email ?? '', quotation_terms: c.quotation_terms ?? '',
+  quotation_validity_days: String(c.quotation_validity_days),
+})
+
+const orNull = (v: string) => v.trim() || null
+
+function LogoPicker({ fileId, canEdit, onChange }: { fileId: string | null; canEdit: boolean; onChange: (id: string | null) => void }) {
+  const { api } = useAuth()
+  const [src, setSrc] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+  useEffect(() => {
+    if (!fileId) return
+    let url: string | null = null
+    let cancelled = false
+    void (async () => {
+      try {
+        const { data } = await api.GET('/api/crm/files/{file_id}/content', { params: { path: { file_id: fileId } }, parseAs: 'blob' })
+        if (!data || cancelled || typeof URL.createObjectURL !== 'function') return
+        url = URL.createObjectURL(data as Blob)
+        setSrc(url)
+      } catch {
+        /* preview is best effort */
+      }
+    })()
+    return () => {
+      cancelled = true
+      if (url && typeof URL.revokeObjectURL === 'function') URL.revokeObjectURL(url)
+    }
+  }, [api, fileId])
+
+  const upload = async (f: File) => {
+    setBusy(true)
+    try {
+      const { data, error, response } = await api.POST('/api/crm/files', {
+        body: { file: f as unknown as string, purpose: 'document' },
+        bodySerializer: (b) => {
+          const fd = new FormData()
+          fd.append('file', b.file as unknown as Blob)
+          fd.append('purpose', b.purpose)
+          return fd
+        },
+      })
+      if (!data) throw new Error(formatApiError(error, response.status, 'Could not upload the logo.').message)
+      onChange(data.id)
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : 'Could not upload the logo.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <div className="flex flex-col gap-1">
+      <Label htmlFor="co-logo">Logo</Label>
+      {fileId && (src ? <img src={src} alt="Company logo" className="h-16 w-auto max-w-48 object-contain" /> : <p className="text-xs text-muted-foreground">Logo uploaded</p>)}
+      {canEdit && (
+        <div className="flex items-center gap-2">
+          <input id="co-logo" type="file" accept="image/png,image/jpeg" disabled={busy} className="text-sm"
+            onChange={(e) => { const f = e.target.files?.[0]; if (f) void upload(f) }} />
+          {fileId && <Button type="button" variant="ghost" size="sm" onClick={() => onChange(null)}>Remove</Button>}
+        </div>
+      )}
+    </div>
+  )
+}
+
+export function CompanyPage() {
+  const { api, permissions } = useAuth()
+  const canEdit = can(permissions, 'settings.edit')
+  const qc = useQueryClient()
+  const states = useStates()
+  const query = useQuery(companyQueryOptions(api))
+  const company = query.data
+  const [logoPick, setLogoPick] = useState<string | null | undefined>(undefined)
+  const [error, setError] = useState<string | null>(null)
+
+  const form = useForm<Values>({ resolver: zodResolver(schema), defaultValues: company ? toValues(company) : undefined })
+  const { register, handleSubmit, reset, setValue, control, formState } = form
+  const errors = formState.errors
+  useEffect(() => {
+    if (!company) return
+    reset(toValues(company))
+  }, [company, reset])
+
+  const logoId = logoPick !== undefined ? logoPick : (company?.logo_file_id ?? null)
+  const rawGstin = useWatch({ control, name: 'gstin' }) ?? ''
+  useEffect(() => {
+    const g = squash(rawGstin)
+    if (GSTIN_RE.test(g) && states.some((s) => s.code === g.slice(0, 2))) setValue('state_code', g.slice(0, 2), { shouldDirty: true })
+  }, [rawGstin, states, setValue])
+
+  const save = useMutation({
+    mutationFn: async (v: Values) => {
+      const code = v.state_code
+      const body: In = {
+        legal_name: orNull(v.legal_name), trade_name: orNull(v.trade_name), gstin: squash(v.gstin) || null,
+        state_code: code || null, state: states.find((s) => s.code === code)?.name ?? null,
+        address_line1: orNull(v.address_line1), address_line2: orNull(v.address_line2), city: orNull(v.city), pin: orNull(v.pin),
+        phone: orNull(v.phone), email: orNull(v.email), logo_file_id: logoId,
+        quotation_terms: orNull(v.quotation_terms), quotation_validity_days: Number(v.quotation_validity_days),
+      }
+      const { data, error: err, response } = await api.PUT('/api/crm/company', { body })
+      if (!data) throw new Error(formatApiError(err, response.status, 'Could not save the company profile.').message)
+      return data
+    },
+    onSuccess: (d) => {
+      setError(null)
+      setLogoPick(undefined)
+      qc.setQueryData(companyKey, d)
+      toast.success('Company profile saved')
+    },
+    onError: (e) => setError(e.message),
+  })
+
+  if (query.isLoading) return <p className="text-sm text-muted-foreground">Loading company profile…</p>
+  if (query.isError || !company) return <p className="text-sm text-destructive">Could not load the company profile. Refresh to try again.</p>
+
+  const field = (k: keyof Values, label: string, extra: { inputMode?: 'numeric' } = {}) => (
+    <div className="flex flex-col gap-1">
+      <Label htmlFor={`co-${k}`}>{label}</Label>
+      <Input id={`co-${k}`} aria-invalid={!!errors[k]} {...extra} {...register(k)} />
+      {errors[k] && <p className="text-xs text-destructive">{errors[k]?.message}</p>}
+    </div>
+  )
+
+  return (
+    <div className="flex flex-col gap-4">
+      <h1 className="text-xl font-semibold">Company profile</h1>
+      <Card className="p-4">
+        <form onSubmit={handleSubmit((v) => save.mutate(v))} className="flex flex-col gap-4" noValidate>
+          <fieldset disabled={!canEdit} className="grid grid-cols-1 gap-3 md:grid-cols-3">
+            {field('legal_name', 'Legal name')}
+            {field('trade_name', 'Trade name')}
+            {field('gstin', 'GSTIN')}
+            <div className="flex flex-col gap-1">
+              <Label htmlFor="co-state_code">State</Label>
+              <select id="co-state_code" className="h-8 rounded-md border border-input bg-card px-2 text-sm" {...register('state_code')}>
+                <option value="">—</option>
+                {states.map((s) => <option key={s.code} value={s.code}>{s.name} ({s.code})</option>)}
+              </select>
+            </div>
+            {field('address_line1', 'Address line 1')}
+            {field('address_line2', 'Address line 2')}
+            {field('city', 'City')}
+            {field('pin', 'PIN code')}
+            {field('phone', 'Phone')}
+            {field('email', 'Email')}
+            {field('quotation_validity_days', 'Quotation validity (days)', { inputMode: 'numeric' })}
+            <div className="flex flex-col gap-1 md:col-span-3">
+              <Label htmlFor="co-quotation_terms">Quotation terms</Label>
+              <textarea id="co-quotation_terms" rows={4} className="rounded-md border border-input bg-card px-2 py-1 text-sm" {...register('quotation_terms')} />
+            </div>
+            <LogoPicker fileId={logoId} canEdit={canEdit} onChange={setLogoPick} />
+          </fieldset>
+          {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+          {canEdit && <div><Button type="submit" disabled={save.isPending}>Save</Button></div>}
+        </form>
+      </Card>
+    </div>
+  )
+}

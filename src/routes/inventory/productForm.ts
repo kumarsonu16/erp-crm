@@ -16,6 +16,13 @@ export const productSchema = z.object({
     const n = Number(t)
     return Number.isFinite(n) && n >= 0 && n <= 100
   }, 'GST % must be between 0 and 100'),
+  // Optional; '' means no selling price set.
+  selling_price: z.string().refine((v) => {
+    const t = v.trim()
+    if (!t) return true
+    const n = Number(t)
+    return /^\d+(\.\d{1,2})?$/.test(t) && Number.isFinite(n) && n >= 0
+  }, 'Selling price must be 0 or more, up to 2 decimals'),
   status: z.enum(['active', 'inactive']),
   tracking_type: z.enum(['quantity', 'serialized']),
   // Whole months; '' means none.
@@ -32,14 +39,14 @@ export const productSchema = z.object({
 export type ProductValues = z.infer<typeof productSchema>
 
 export const emptyProductValues: ProductValues = {
-  name: '', part_code: '', unit: 'pcs', gst_rate: '18', status: 'active', tracking_type: 'quantity',
+  name: '', part_code: '', unit: 'pcs', gst_rate: '18', selling_price: '', status: 'active', tracking_type: 'quantity',
   warranty_months: '', brand_id: '', category_id: '', subcategory_id: '', hsn_code_id: '',
 }
 
-export const TEXT_FIELDS = ['name', 'part_code', 'unit', 'gst_rate'] as const
+export const TEXT_FIELDS = ['name', 'part_code', 'unit', 'gst_rate', 'selling_price'] as const
 type TextField = (typeof TEXT_FIELDS)[number]
-export const LABELS: Record<TextField, string> = { name: 'Name', part_code: 'Part code', unit: 'Unit', gst_rate: 'GST %' }
-const OPTIONAL: TextField[] = ['part_code']
+export const LABELS: Record<TextField, string> = { name: 'Name', part_code: 'Part code', unit: 'Unit', gst_rate: 'GST %', selling_price: 'Selling price' }
+const OPTIONAL: TextField[] = ['part_code', 'selling_price']
 const ID_FIELDS = ['brand_id', 'category_id', 'subcategory_id', 'hsn_code_id'] as const
 
 export const productToValues = (p: Detail): ProductValues => ({
@@ -47,6 +54,7 @@ export const productToValues = (p: Detail): ProductValues => ({
   part_code: p.part_code ?? '',
   unit: p.unit,
   gst_rate: p.gst_rate,
+  selling_price: p.selling_price ?? '',
   status: p.status === 'inactive' ? 'inactive' : 'active',
   tracking_type: p.tracking_type === 'serialized' ? 'serialized' : 'quantity',
   warranty_months: p.warranty_months == null ? '' : String(p.warranty_months),
@@ -62,7 +70,7 @@ export function changedProductFields(values: ProductValues, product: Detail): Up
   const out: Record<string, string | number | null | undefined> = diffFields(values, orig, {
     keys: TEXT_FIELDS,
     nullable: OPTIONAL,
-    equal: (k, a, b) => (k === 'gst_rate' ? Number(a) === Number(b) : a === b),
+    equal: (k, a, b) => (k === 'gst_rate' ? Number(a) === Number(b) : k === 'selling_price' && a && b ? Number(a) === Number(b) : a === b),
   })
   if (values.status !== orig.status) out.status = values.status
   if (values.tracking_type !== orig.tracking_type) out.tracking_type = values.tracking_type
@@ -81,6 +89,7 @@ export function newProductBody(v: ProductValues): Create {
     gst_rate: v.gst_rate.trim(),
     tracking_type: v.tracking_type,
   }
+  if (v.selling_price.trim()) body.selling_price = v.selling_price.trim()
   if (v.part_code.trim()) body.part_code = v.part_code.trim()
   if (v.warranty_months.trim()) body.warranty_months = Number(v.warranty_months)
   for (const k of ID_FIELDS) if (v[k]) body[k] = v[k]

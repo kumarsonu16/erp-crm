@@ -185,6 +185,24 @@ export interface paths {
         patch: operations["patch_category_api_crm_categories__category_id__patch"];
         trace?: never;
     };
+    "/api/crm/company": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Company */
+        get: operations["get_company_api_crm_company_get"];
+        /** Put Company */
+        put: operations["put_company_api_crm_company_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/crm/customers": {
         parameters: {
             query?: never;
@@ -707,6 +725,191 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/crm/quotations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Quotations */
+        get: operations["get_quotations_api_crm_quotations_get"];
+        put?: never;
+        /** Post Quotation */
+        post: operations["post_quotation_api_crm_quotations_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/crm/quotations/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Post Preview
+         * @description Price a document without saving it or taking a number.
+         */
+        post: operations["post_preview_api_crm_quotations_preview_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/crm/quotations/{quotation_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get One */
+        get: operations["get_one_api_crm_quotations__quotation_id__get"];
+        /**
+         * Put Quotation
+         * @description Replace the whole document (draft or sent only).
+         */
+        put: operations["put_quotation_api_crm_quotations__quotation_id__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/crm/quotations/{quotation_id}/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Post Accept */
+        post: operations["post_accept_api_crm_quotations__quotation_id__accept_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/crm/quotations/{quotation_id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Post Cancel */
+        post: operations["post_cancel_api_crm_quotations__quotation_id__cancel_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/crm/quotations/{quotation_id}/convert": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Post Convert
+         * @description Accepted quote -> draft sales order (needs quotations.edit and
+         *     sales.create). Prices and GST rates are copied; GST is always included.
+         */
+        post: operations["post_convert_api_crm_quotations__quotation_id__convert_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/crm/quotations/{quotation_id}/duplicate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Post Duplicate */
+        post: operations["post_duplicate_api_crm_quotations__quotation_id__duplicate_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/crm/quotations/{quotation_id}/pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Pdf
+         * @description Customer-facing quotation PDF (never shows cost, margin or bank).
+         */
+        get: operations["get_pdf_api_crm_quotations__quotation_id__pdf_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/crm/quotations/{quotation_id}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Post Reject */
+        post: operations["post_reject_api_crm_quotations__quotation_id__reject_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/crm/quotations/{quotation_id}/send": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Post Send */
+        post: operations["post_send_api_crm_quotations__quotation_id__send_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/crm/roles": {
         parameters: {
             query?: never;
@@ -755,6 +958,150 @@ export interface paths {
         /** Set Role Permissions */
         put: operations["set_role_permissions_api_crm_roles__role_id__permissions_put"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/crm/sales-orders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Orders
+         * @description `shortfall=true`: confirmed orders with a line not fully reserved.
+         */
+        get: operations["get_orders_api_crm_sales_orders_get"];
+        put?: never;
+        /** Post Order */
+        post: operations["post_order_api_crm_sales_orders_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/crm/sales-orders/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Post Preview
+         * @description Price an order without saving it or taking a number.
+         */
+        post: operations["post_preview_api_crm_sales_orders_preview_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/crm/sales-orders/{order_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get One */
+        get: operations["get_one_api_crm_sales_orders__order_id__get"];
+        /**
+         * Put Order
+         * @description Replace lines (draft or confirmed). Confirmed: customer fixed; cutting a
+         *     qty below what's reserved releases the excess.
+         */
+        put: operations["put_order_api_crm_sales_orders__order_id__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/crm/sales-orders/{order_id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Post Cancel
+         * @description Draft: `sales.edit`. Confirmed: `sales.approve` and a reason. Releases
+         *     all reservations.
+         */
+        post: operations["post_cancel_api_crm_sales_orders__order_id__cancel_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/crm/sales-orders/{order_id}/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Post Confirm
+         * @description Confirm and reserve min(qty, available) per line.
+         */
+        post: operations["post_confirm_api_crm_sales_orders__order_id__confirm_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/crm/sales-orders/{order_id}/pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Pdf
+         * @description Order confirmation PDF (never shows cost, margin or bank).
+         */
+        get: operations["get_pdf_api_crm_sales_orders__order_id__pdf_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/crm/sales-orders/{order_id}/reserve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Post Reserve
+         * @description Reserve available: top up lines with a shortfall.
+         */
+        post: operations["post_reserve_api_crm_sales_orders__order_id__reserve_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1186,6 +1533,81 @@ export interface components {
             /** Status */
             status?: string | null;
         };
+        /** CompanyIn */
+        CompanyIn: {
+            /** Address Line1 */
+            address_line1?: string | null;
+            /** Address Line2 */
+            address_line2?: string | null;
+            /** City */
+            city?: string | null;
+            /** Email */
+            email?: string | null;
+            /** Gstin */
+            gstin?: string | null;
+            /** Legal Name */
+            legal_name?: string | null;
+            /** Logo File Id */
+            logo_file_id?: string | null;
+            /** Phone */
+            phone?: string | null;
+            /** Pin */
+            pin?: string | null;
+            /** Quotation Terms */
+            quotation_terms?: string | null;
+            /**
+             * Quotation Validity Days
+             * @default 15
+             */
+            quotation_validity_days: number;
+            /** State */
+            state?: string | null;
+            /** State Code */
+            state_code?: string | null;
+            /** Trade Name */
+            trade_name?: string | null;
+        };
+        /** CompanyOut */
+        CompanyOut: {
+            /** Address Line1 */
+            address_line1: string | null;
+            /** Address Line2 */
+            address_line2: string | null;
+            /** City */
+            city: string | null;
+            /** Email */
+            email: string | null;
+            /** Gstin */
+            gstin: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Legal Name */
+            legal_name: string | null;
+            /** Logo File Id */
+            logo_file_id: string | null;
+            /** Phone */
+            phone: string | null;
+            /** Pin */
+            pin: string | null;
+            /** Quotation Terms */
+            quotation_terms: string | null;
+            /** Quotation Validity Days */
+            quotation_validity_days: number;
+            /** State */
+            state: string | null;
+            /** State Code */
+            state_code: string | null;
+            /** Trade Name */
+            trade_name: string | null;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
         /** CorrectOut */
         CorrectOut: {
             cancelled: components["schemas"]["DraftOut"];
@@ -1362,6 +1784,15 @@ export interface components {
             status?: "active" | "inactive";
             /** Trade Name */
             trade_name?: string | null;
+        };
+        /** DocWarning */
+        DocWarning: {
+            /** Code */
+            code: string;
+            /** Line No */
+            line_no: number;
+            /** Message */
+            message: string;
         };
         /** DraftOut */
         DraftOut: {
@@ -2191,6 +2622,35 @@ export interface components {
             /** Name */
             name: string;
         };
+        /**
+         * OpenOrderRow
+         * @description A confirmed sales order with lines for the product (totals per order).
+         */
+        OpenOrderRow: {
+            /** Customer Name */
+            customer_name: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Number */
+            number: string;
+            /** Qty */
+            qty: string;
+            /** Reserved Qty */
+            reserved_qty: string;
+        };
+        /** OrderRef */
+        OrderRef: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Number */
+            number: string;
+        };
         /** PermissionCatalog */
         PermissionCatalog: {
             /** Actions */
@@ -2212,6 +2672,8 @@ export interface components {
             name: string;
             /** Part Code */
             part_code?: string | null;
+            /** Selling Price */
+            selling_price?: number | string | null;
             /** Subcategory Id */
             subcategory_id?: string | null;
             /**
@@ -2227,6 +2689,8 @@ export interface components {
         };
         /** ProductDetail */
         ProductDetail: {
+            /** Available */
+            available: string;
             /** Avg Cost */
             avg_cost: string;
             brand: components["schemas"]["Ref"] | null;
@@ -2247,8 +2711,14 @@ export interface components {
             name: string;
             /** On Hand */
             on_hand: string;
+            /** Open Orders */
+            open_orders: components["schemas"]["OpenOrderRow"][];
             /** Part Code */
             part_code: string | null;
+            /** Reserved */
+            reserved: string;
+            /** Selling Price */
+            selling_price: string | null;
             /** Serial Count */
             serial_count: number;
             /** Serials Pending */
@@ -2329,6 +2799,8 @@ export interface components {
             name?: string | null;
             /** Part Code */
             part_code?: string | null;
+            /** Selling Price */
+            selling_price?: number | string | null;
             /** Status */
             status?: ("active" | "inactive") | null;
             /** Subcategory Id */
@@ -2384,6 +2856,296 @@ export interface components {
          * @enum {string}
          */
         Purpose: "invoice_upload" | "document" | "product_image" | "pdf_output";
+        /**
+         * QuotationIn
+         * @description POST/PUT body (PUT replaces the whole document).
+         */
+        QuotationIn: {
+            /**
+             * Customer Id
+             * Format: uuid
+             */
+            customer_id: string;
+            /**
+             * Include Gst
+             * @default true
+             */
+            include_gst: boolean;
+            /** Lines */
+            lines: components["schemas"]["QuotationLineIn"][];
+            /** Notes */
+            notes?: string | null;
+            /** Quote Date */
+            quote_date?: string | null;
+            /** Terms */
+            terms?: string | null;
+            /** Valid Until */
+            valid_until?: string | null;
+        };
+        /** QuotationLineIn */
+        QuotationLineIn: {
+            /** Description */
+            description?: string | null;
+            /**
+             * Discount Pct
+             * @default 0
+             */
+            discount_pct: number | string;
+            /**
+             * Product Id
+             * Format: uuid
+             */
+            product_id: string;
+            /** Qty */
+            qty: number | string;
+            /** Unit Price */
+            unit_price: number | string;
+        };
+        /** QuotationLineOut */
+        QuotationLineOut: {
+            /** Cgst */
+            cgst: string;
+            /** Cost */
+            cost: string | null;
+            /** Description */
+            description: string;
+            /** Discount Pct */
+            discount_pct: string;
+            /** Gst Rate */
+            gst_rate: string;
+            /** Hsn Code */
+            hsn_code: string | null;
+            /** Id */
+            id?: string | null;
+            /** Igst */
+            igst: string;
+            /** Line No */
+            line_no: number;
+            /** Line Total */
+            line_total: string;
+            /** Margin Pct */
+            margin_pct: string | null;
+            /**
+             * Product Id
+             * Format: uuid
+             */
+            product_id: string;
+            /** Qty */
+            qty: string;
+            /** Sgst */
+            sgst: string;
+            /** Taxable Value */
+            taxable_value: string;
+            /** Unit */
+            unit: string;
+            /** Unit Price */
+            unit_price: string;
+        };
+        /** QuotationOut */
+        QuotationOut: {
+            /** Cgst Total */
+            cgst_total: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Created By */
+            created_by: string | null;
+            /**
+             * Customer Id
+             * Format: uuid
+             */
+            customer_id: string;
+            /** Customer Name */
+            customer_name: string;
+            /** Customer Snapshot */
+            customer_snapshot: {
+                [key: string]: unknown;
+            } | null;
+            /** Grand Total */
+            grand_total: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Igst Total */
+            igst_total: string;
+            /** Include Gst */
+            include_gst: boolean;
+            /** Is Expired */
+            is_expired: boolean;
+            /** Lines */
+            lines: components["schemas"]["QuotationLineOut"][];
+            /** Notes */
+            notes: string | null;
+            /** Number */
+            number: string;
+            /** Place Of Supply */
+            place_of_supply: string | null;
+            /**
+             * Quote Date
+             * Format: date
+             */
+            quote_date: string;
+            /** Round Off */
+            round_off: string;
+            sales_order: components["schemas"]["OrderRef"] | null;
+            /** Seller State Code */
+            seller_state_code: string | null;
+            /** Sgst Total */
+            sgst_total: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "draft" | "sent" | "accepted" | "rejected" | "converted" | "cancelled";
+            /** Taxable Total */
+            taxable_total: string;
+            /** Terms */
+            terms: string | null;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /**
+             * Valid Until
+             * Format: date
+             */
+            valid_until: string;
+            /** Warnings */
+            warnings: components["schemas"]["DocWarning"][];
+        };
+        /** QuotationPage */
+        QuotationPage: {
+            /** Items */
+            items: components["schemas"]["QuotationRow"][];
+            /** Total */
+            total: number;
+        };
+        /** QuotationPreview */
+        QuotationPreview: {
+            /** Cgst Total */
+            cgst_total: string;
+            /**
+             * Customer Id
+             * Format: uuid
+             */
+            customer_id: string;
+            /** Customer Name */
+            customer_name: string;
+            /** Customer Snapshot */
+            customer_snapshot: {
+                [key: string]: unknown;
+            } | null;
+            /** Grand Total */
+            grand_total: string;
+            /** Igst Total */
+            igst_total: string;
+            /** Include Gst */
+            include_gst: boolean;
+            /** Lines */
+            lines: components["schemas"]["QuotationLineOut"][];
+            /** Notes */
+            notes: string | null;
+            /** Place Of Supply */
+            place_of_supply: string | null;
+            /**
+             * Quote Date
+             * Format: date
+             */
+            quote_date: string;
+            /** Round Off */
+            round_off: string;
+            /** Seller State Code */
+            seller_state_code: string | null;
+            /** Sgst Total */
+            sgst_total: string;
+            /** Taxable Total */
+            taxable_total: string;
+            /** Terms */
+            terms: string | null;
+            /**
+             * Valid Until
+             * Format: date
+             */
+            valid_until: string;
+            /** Warnings */
+            warnings: components["schemas"]["DocWarning"][];
+        };
+        /** QuotationPreviewIn */
+        QuotationPreviewIn: {
+            /**
+             * Customer Id
+             * Format: uuid
+             */
+            customer_id: string;
+            /**
+             * Include Gst
+             * @default true
+             */
+            include_gst: boolean;
+            /** Lines */
+            lines: components["schemas"]["QuotationLineIn"][];
+            /** Notes */
+            notes?: string | null;
+            /** Quotation Id */
+            quotation_id?: string | null;
+            /** Quote Date */
+            quote_date?: string | null;
+            /** Terms */
+            terms?: string | null;
+            /** Valid Until */
+            valid_until?: string | null;
+        };
+        /** QuotationRef */
+        QuotationRef: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Number */
+            number: string;
+        };
+        /** QuotationRow */
+        QuotationRow: {
+            /**
+             * Customer Id
+             * Format: uuid
+             */
+            customer_id: string;
+            /** Customer Name */
+            customer_name: string;
+            /** Grand Total */
+            grand_total: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Is Expired */
+            is_expired: boolean;
+            /** Number */
+            number: string;
+            /**
+             * Quote Date
+             * Format: date
+             */
+            quote_date: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "draft" | "sent" | "accepted" | "rejected" | "converted" | "cancelled";
+            /**
+             * Valid Until
+             * Format: date
+             */
+            valid_until: string;
+        };
         /** Ref */
         Ref: {
             /**
@@ -2440,6 +3202,289 @@ export interface components {
             description?: string | null;
             /** Name */
             name?: string | null;
+        };
+        /** SalesOrderCancelIn */
+        SalesOrderCancelIn: {
+            /** Reason */
+            reason?: string | null;
+        };
+        /**
+         * SalesOrderIn
+         * @description POST/PUT body. On PUT, header fields left out keep their stored value
+         *     (null clears the optional ones); lines are replaced.
+         */
+        SalesOrderIn: {
+            /**
+             * Customer Id
+             * Format: uuid
+             */
+            customer_id: string;
+            /** Customer Po Number */
+            customer_po_number?: string | null;
+            /** Expected Dispatch Date */
+            expected_dispatch_date?: string | null;
+            /** Lines */
+            lines: components["schemas"]["SalesOrderLineIn"][];
+            /** Notes */
+            notes?: string | null;
+            /** Order Date */
+            order_date?: string | null;
+        };
+        /** SalesOrderLineIn */
+        SalesOrderLineIn: {
+            /** Description */
+            description?: string | null;
+            /**
+             * Discount Pct
+             * @default 0
+             */
+            discount_pct: number | string;
+            /**
+             * Product Id
+             * Format: uuid
+             */
+            product_id: string;
+            /** Qty */
+            qty: number | string;
+            /** Unit Price */
+            unit_price: number | string;
+        };
+        /** SalesOrderLineOut */
+        SalesOrderLineOut: {
+            /** Available Now */
+            available_now: string;
+            /** Cgst */
+            cgst: string;
+            /** Cost */
+            cost: string | null;
+            /** Description */
+            description: string;
+            /** Discount Pct */
+            discount_pct: string;
+            /** Gst Rate */
+            gst_rate: string;
+            /** Hsn Code */
+            hsn_code: string | null;
+            /** Id */
+            id?: string | null;
+            /** Igst */
+            igst: string;
+            /** Line No */
+            line_no: number;
+            /** Line Total */
+            line_total: string;
+            /** Margin Pct */
+            margin_pct: string | null;
+            /**
+             * Product Id
+             * Format: uuid
+             */
+            product_id: string;
+            /** Qty */
+            qty: string;
+            /** Reserved Qty */
+            reserved_qty: string;
+            /** Sgst */
+            sgst: string;
+            /** Short Qty */
+            short_qty: string;
+            /** Taxable Value */
+            taxable_value: string;
+            /** Unit */
+            unit: string;
+            /** Unit Price */
+            unit_price: string;
+        };
+        /** SalesOrderOut */
+        SalesOrderOut: {
+            /** Cancel Reason */
+            cancel_reason: string | null;
+            /** Cancelled At */
+            cancelled_at: string | null;
+            /** Cancelled By */
+            cancelled_by: string | null;
+            /** Cgst Total */
+            cgst_total: string;
+            /** Confirmed At */
+            confirmed_at: string | null;
+            /** Confirmed By */
+            confirmed_by: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Created By */
+            created_by: string | null;
+            /**
+             * Customer Id
+             * Format: uuid
+             */
+            customer_id: string;
+            /** Customer Name */
+            customer_name: string;
+            /** Customer Po Number */
+            customer_po_number: string | null;
+            /** Customer Snapshot */
+            customer_snapshot: {
+                [key: string]: unknown;
+            } | null;
+            /** Expected Dispatch Date */
+            expected_dispatch_date: string | null;
+            /** Grand Total */
+            grand_total: string;
+            /** Has Shortfall */
+            has_shortfall: boolean;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Igst Total */
+            igst_total: string;
+            /** Lines */
+            lines: components["schemas"]["SalesOrderLineOut"][];
+            /** Notes */
+            notes: string | null;
+            /** Number */
+            number: string;
+            /**
+             * Order Date
+             * Format: date
+             */
+            order_date: string;
+            /** Place Of Supply */
+            place_of_supply: string | null;
+            quotation: components["schemas"]["QuotationRef"] | null;
+            /** Round Off */
+            round_off: string;
+            /** Seller State Code */
+            seller_state_code: string | null;
+            /** Sgst Total */
+            sgst_total: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "draft" | "confirmed" | "cancelled";
+            /** Taxable Total */
+            taxable_total: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /** Warnings */
+            warnings: components["schemas"]["DocWarning"][];
+        };
+        /** SalesOrderPage */
+        SalesOrderPage: {
+            /** Items */
+            items: components["schemas"]["SalesOrderRow"][];
+            /** Total */
+            total: number;
+        };
+        /** SalesOrderPreview */
+        SalesOrderPreview: {
+            /** Cgst Total */
+            cgst_total: string;
+            /**
+             * Customer Id
+             * Format: uuid
+             */
+            customer_id: string;
+            /** Customer Name */
+            customer_name: string;
+            /** Customer Po Number */
+            customer_po_number: string | null;
+            /** Customer Snapshot */
+            customer_snapshot: {
+                [key: string]: unknown;
+            } | null;
+            /** Expected Dispatch Date */
+            expected_dispatch_date: string | null;
+            /** Grand Total */
+            grand_total: string;
+            /** Has Shortfall */
+            has_shortfall: boolean;
+            /** Igst Total */
+            igst_total: string;
+            /** Lines */
+            lines: components["schemas"]["SalesOrderLineOut"][];
+            /** Notes */
+            notes: string | null;
+            /**
+             * Order Date
+             * Format: date
+             */
+            order_date: string;
+            /** Place Of Supply */
+            place_of_supply: string | null;
+            /** Round Off */
+            round_off: string;
+            /** Seller State Code */
+            seller_state_code: string | null;
+            /** Sgst Total */
+            sgst_total: string;
+            /** Taxable Total */
+            taxable_total: string;
+            /** Warnings */
+            warnings: components["schemas"]["DocWarning"][];
+        };
+        /** SalesOrderPreviewIn */
+        SalesOrderPreviewIn: {
+            /**
+             * Customer Id
+             * Format: uuid
+             */
+            customer_id: string;
+            /** Customer Po Number */
+            customer_po_number?: string | null;
+            /** Expected Dispatch Date */
+            expected_dispatch_date?: string | null;
+            /** Lines */
+            lines: components["schemas"]["SalesOrderLineIn"][];
+            /** Notes */
+            notes?: string | null;
+            /** Order Date */
+            order_date?: string | null;
+            /** Sales Order Id */
+            sales_order_id?: string | null;
+        };
+        /** SalesOrderRow */
+        SalesOrderRow: {
+            /**
+             * Customer Id
+             * Format: uuid
+             */
+            customer_id: string;
+            /** Customer Name */
+            customer_name: string;
+            /** Customer Po Number */
+            customer_po_number: string | null;
+            /** Grand Total */
+            grand_total: string;
+            /** Has Shortfall */
+            has_shortfall: boolean;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Number */
+            number: string;
+            /**
+             * Order Date
+             * Format: date
+             */
+            order_date: string;
+            /** Quotation Id */
+            quotation_id: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "draft" | "confirmed" | "cancelled";
         };
         /** SerialBatchIn */
         SerialBatchIn: {
@@ -2578,6 +3623,8 @@ export interface components {
         };
         /** StockRow */
         StockRow: {
+            /** Available */
+            available: string;
             /** Avg Cost */
             avg_cost: string;
             /** Brand Name */
@@ -2597,6 +3644,10 @@ export interface components {
              * Format: uuid
              */
             product_id: string;
+            /** Reserved */
+            reserved: string;
+            /** Selling Price */
+            selling_price: string | null;
             /** Serials Pending */
             serials_pending: number;
             /** Status */
@@ -3386,6 +4437,70 @@ export interface operations {
                 content?: never;
             };
             /** @description Invalid input; field errors carry loc ['body', field] */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_company_api_crm_company_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CompanyOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    put_company_api_crm_company_put: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CompanyIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CompanyOut"];
+                };
+            };
+            /** @description Invalid GSTIN, state code or logo */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -5182,6 +6297,564 @@ export interface operations {
             };
         };
     };
+    get_quotations_api_crm_quotations_get: {
+        parameters: {
+            query?: {
+                status?: ("draft" | "sent" | "accepted" | "rejected" | "converted" | "cancelled" | "expired") | null;
+                customer_id?: string | null;
+                q?: string | null;
+                date_from?: string | null;
+                date_to?: string | null;
+                limit?: number;
+                offset?: number;
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuotationPage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    post_quotation_api_crm_quotations_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["QuotationIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuotationOut"];
+                };
+            };
+            /** @description Quotation not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Quotation status doesn't allow this */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid lines, expired quotation or company not set up */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    post_preview_api_crm_quotations_preview_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["QuotationPreviewIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuotationPreview"];
+                };
+            };
+            /** @description Quotation not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Quotation status doesn't allow this */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid lines, expired quotation or company not set up */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_one_api_crm_quotations__quotation_id__get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                quotation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuotationOut"];
+                };
+            };
+            /** @description Quotation not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Quotation status doesn't allow this */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid lines, expired quotation or company not set up */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    put_quotation_api_crm_quotations__quotation_id__put: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                quotation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["QuotationIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuotationOut"];
+                };
+            };
+            /** @description Quotation not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Quotation status doesn't allow this */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid lines, expired quotation or company not set up */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    post_accept_api_crm_quotations__quotation_id__accept_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                quotation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuotationOut"];
+                };
+            };
+            /** @description Quotation not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Quotation status doesn't allow this */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid lines, expired quotation or company not set up */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    post_cancel_api_crm_quotations__quotation_id__cancel_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                quotation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuotationOut"];
+                };
+            };
+            /** @description Quotation not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Quotation status doesn't allow this */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid lines, expired quotation or company not set up */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    post_convert_api_crm_quotations__quotation_id__convert_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                quotation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesOrderOut"];
+                };
+            };
+            /** @description Quotation not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Quotation status doesn't allow this */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid lines, expired quotation or company not set up */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    post_duplicate_api_crm_quotations__quotation_id__duplicate_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                quotation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuotationOut"];
+                };
+            };
+            /** @description Quotation not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Quotation status doesn't allow this */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid lines, expired quotation or company not set up */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_pdf_api_crm_quotations__quotation_id__pdf_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                quotation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": unknown;
+                };
+            };
+            /** @description Not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Missing permission */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Quotation not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description PDF engine is not available on this server */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    post_reject_api_crm_quotations__quotation_id__reject_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                quotation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuotationOut"];
+                };
+            };
+            /** @description Quotation not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Quotation status doesn't allow this */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid lines, expired quotation or company not set up */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    post_send_api_crm_quotations__quotation_id__send_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                quotation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuotationOut"];
+                };
+            };
+            /** @description Quotation not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Quotation status doesn't allow this */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid lines, expired quotation or company not set up */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     list_roles_api_crm_roles_get: {
         parameters: {
             query?: never;
@@ -5383,6 +7056,483 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
+            };
+        };
+    };
+    get_orders_api_crm_sales_orders_get: {
+        parameters: {
+            query?: {
+                status?: ("draft" | "confirmed" | "cancelled") | null;
+                customer_id?: string | null;
+                q?: string | null;
+                date_from?: string | null;
+                date_to?: string | null;
+                shortfall?: boolean | null;
+                limit?: number;
+                offset?: number;
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesOrderPage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    post_order_api_crm_sales_orders_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SalesOrderIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesOrderOut"];
+                };
+            };
+            /** @description Missing permission */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Sales order not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Order status doesn't allow this */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid lines, inactive product or company not set up */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    post_preview_api_crm_sales_orders_preview_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SalesOrderPreviewIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesOrderPreview"];
+                };
+            };
+            /** @description Missing permission */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Sales order not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Order status doesn't allow this */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid lines, inactive product or company not set up */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_one_api_crm_sales_orders__order_id__get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                order_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesOrderOut"];
+                };
+            };
+            /** @description Missing permission */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Sales order not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Order status doesn't allow this */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid lines, inactive product or company not set up */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    put_order_api_crm_sales_orders__order_id__put: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                order_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SalesOrderIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesOrderOut"];
+                };
+            };
+            /** @description Missing permission */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Sales order not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Order status doesn't allow this */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid lines, inactive product or company not set up */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    post_cancel_api_crm_sales_orders__order_id__cancel_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                order_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["SalesOrderCancelIn"] | null;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesOrderOut"];
+                };
+            };
+            /** @description Missing permission */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Sales order not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Order status doesn't allow this */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid lines, inactive product or company not set up */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    post_confirm_api_crm_sales_orders__order_id__confirm_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                order_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesOrderOut"];
+                };
+            };
+            /** @description Missing permission */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Sales order not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Order status doesn't allow this */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid lines, inactive product or company not set up */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_pdf_api_crm_sales_orders__order_id__pdf_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                order_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": unknown;
+                };
+            };
+            /** @description Not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Missing permission */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Sales order not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description PDF engine is not available on this server */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    post_reserve_api_crm_sales_orders__order_id__reserve_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                order_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesOrderOut"];
+                };
+            };
+            /** @description Missing permission */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Sales order not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Order status doesn't allow this */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid lines, inactive product or company not set up */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

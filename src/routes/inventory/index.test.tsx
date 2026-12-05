@@ -8,7 +8,7 @@ import { router as appRouter } from '@/router'
 import { authValue, json, mockFetch } from '@/test/utils'
 import { InventoryPage } from './index'
 
-const row = { product_id: 'x', name: 'Bolt', part_code: 'B-1', brand_name: 'Logi', category_name: 'Fasteners', on_hand: '12.000', avg_cost: '1234.5', last_vendor_name: null, status: 'active', tracking_type: 'quantity', serials_pending: 0 }
+const row = { product_id: 'x', name: 'Bolt', part_code: 'B-1', brand_name: 'Logi', category_name: 'Fasteners', on_hand: '12.000', avg_cost: '1234.5', last_vendor_name: null, status: 'active', tracking_type: 'quantity', serials_pending: 0, selling_price: '999.00', reserved: '2.000', available: '10.000' }
 
 let lastQc: QueryClient
 function renderAt(value: AuthState, qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })) {
@@ -27,6 +27,18 @@ function renderAt(value: AuthState, qc = new QueryClient({ defaultOptions: { que
 }
 
 describe('InventoryPage', () => {
+  it('inventory_list_shows_reserved_available', async () => {
+    mockFetch(() => json([row]))
+    renderAt(authValue(['inventory.view']))
+    const cell = await screen.findByText('Bolt')
+    const heads = screen.getAllByRole('columnheader').map((h) => h.textContent)
+    expect(heads).toEqual(expect.arrayContaining(['Selling price', 'Reserved', 'Available']))
+    const cells = Array.from(cell.closest('tr')!.querySelectorAll('td')).map((c) => c.textContent)
+    expect(cells[heads.indexOf('Selling price')]).toContain('999.00')
+    expect(cells[heads.indexOf('Reserved')]).toBe('2.000')
+    expect(cells[heads.indexOf('Available')]).toBe('10.000')
+  })
+
   it('inventory_list_renders_zero_stock_row', async () => {
     mockFetch(() => json([{ ...row, name: 'Shelf item', on_hand: '0', avg_cost: '0.0000' }]))
     renderAt(authValue(['inventory.view']))
