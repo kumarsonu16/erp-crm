@@ -12,6 +12,8 @@ export interface EditorLine {
   unit?: string
   /** Last price filled in from the product (never sent to the API); lets a product switch tell it from a typed price. */
   autoPrice?: string
+  /** Id of the saved order line this row was loaded from (never sent to the API); new rows have none. */
+  savedLineId?: string
 }
 
 let keyCounter = 0

@@ -75,6 +75,14 @@ function renderAt(perms: string[], url: string) {
   return { router, spy }
 }
 
+/** The cell of the first body row that sits under the given column header. */
+function cellUnder(header: string, rowIndex = 1) {
+  const heads = screen.getAllByRole('columnheader').map((h) => h.textContent?.trim())
+  const idx = heads.indexOf(header)
+  expect(idx).toBeGreaterThanOrEqual(0)
+  return screen.getAllByRole('row')[rowIndex].children[idx] as HTMLElement
+}
+
 const EDIT = ['sales.view', 'sales.create', 'sales.edit']
 
 describe('sales orders', () => {
@@ -122,11 +130,11 @@ describe('sales orders', () => {
     expect(screen.queryByRole('button', { name: 'Reserve available' })).toBeNull()
     await user.click(screen.getByRole('button', { name: 'Confirm order' }))
     await user.click(await within(await screen.findByRole('alertdialog')).findByRole('button', { name: 'Confirm order' }))
-    const row = (await screen.findByText('Short', { selector: 'span' })).closest('span')!
-    expect(row).toBeVisible()
-    const line = screen.getByRole('row', { name: /SSD 1TB/ })
-    expect(within(line).getByText('3')).toBeVisible() // reserved
-    expect(within(line).getByText('2')).toBeVisible() // short
+    expect(await screen.findByText('Short', { selector: 'span' })).toBeVisible()
+    expect(cellUnder('Ordered')).toHaveTextContent('5')
+    expect(cellUnder('Reserved')).toHaveTextContent('3')
+    expect(cellUnder('Short')).toHaveTextContent('2')
+    expect(cellUnder('Available now')).toHaveTextContent('0')
     expect(calls.some((c) => c.path === '/api/crm/sales-orders/o1/confirm')).toBe(true)
   })
 
@@ -285,5 +293,68 @@ describe('sales orders', () => {
     expect(screen.queryByLabelText(/Include GST/)).toBeNull()
     await user.click(screen.getByRole('button', { name: 'Save order' }))
     await waitFor(() => expect(calls.some((c) => c.method === 'POST' && c.path === '/api/crm/sales-orders')).toBe(true))
+  })
+
+  it.each([
+    ['confirm', 409, "Order is cancelled and can't be confirmed"],
+    ['reserve', 409, 'Order is draft; confirm it first'],
+    ['cancel', 422, 'Give a reason'],
+  ])('%s_error_is_shown', async (action, status, detail) => {
+    const state = action === 'confirm' ? order() : confirmed()
+    serve({
+      'GET /api/crm/sales-orders/o1': () => json(state),
+      [`POST /api/crm/sales-orders/o1/${action}`]: () => json({ detail }, status),
+    })
+    const user = userEvent.setup()
+    renderAt([...EDIT, 'sales.approve'], '/sales/orders/o1')
+    if (action === 'confirm') {
+      await user.click(await screen.findByRole('button', { name: 'Confirm order' }))
+      await user.click(await within(await screen.findByRole('alertdialog')).findByRole('button', { name: 'Confirm order' }))
+    } else if (action === 'reserve') {
+      await user.click(await screen.findByRole('button', { name: 'Reserve available' }))
+    } else {
+      await user.click(await screen.findByRole('button', { name: 'Cancel order' }))
+      const dialog = await screen.findByRole('alertdialog')
+      await user.type(within(dialog).getByLabelText('Reason'), 'x')
+      await user.click(within(dialog).getByRole('button', { name: 'Cancel order' }))
+    }
+    expect(await screen.findByRole('alert')).toHaveTextContent(detail)
+  })
+
+  it('save_error_is_shown', async () => {
+    serve({
+      'GET /api/crm/sales-orders/o1': () => json(confirmed()),
+      'PUT /api/crm/sales-orders/o1': () => json({ detail: "Customer can't change after the order is confirmed" }, 409),
+    })
+    const user = userEvent.setup()
+    renderAt(EDIT, '/sales/orders/o1')
+    await user.click(await screen.findByRole('button', { name: 'Edit' }))
+    await user.click(await screen.findByRole('button', { name: 'Save order' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent("Customer can't change after the order is confirmed")
+  })
+
+  it('edit_sends_sales_order_id_in_preview', async () => {
+    const calls = serve({ 'GET /api/crm/sales-orders/o1': () => json(order()) })
+    const user = userEvent.setup()
+    renderAt(EDIT, '/sales/orders/o1')
+    await user.click(await screen.findByRole('button', { name: 'Edit' }))
+    await waitFor(() => expect(calls.some((c) => c.path === '/api/crm/sales-orders/preview')).toBe(true))
+    expect(calls.filter((c) => c.path === '/api/crm/sales-orders/preview').at(-1)!.body.sales_order_id).toBe('o1')
+  })
+
+  it('reserved_column_follows_the_saved_line_after_removal', async () => {
+    serve({
+      'GET /api/crm/sales-orders/o1': () =>
+        json(confirmed({ lines: [oline({ id: 'la', line_no: 1, reserved_qty: '1' }), oline({ id: 'lb', line_no: 2, reserved_qty: '4' })] })),
+    })
+    const user = userEvent.setup()
+    renderAt(EDIT, '/sales/orders/o1')
+    await user.click(await screen.findByRole('button', { name: 'Edit' }))
+    await screen.findByLabelText('Remove line 2')
+    expect(cellUnder('Reserved', 1)).toHaveTextContent('1')
+    expect(cellUnder('Reserved', 2)).toHaveTextContent('4')
+    await user.click(screen.getByLabelText('Remove line 1'))
+    await waitFor(() => expect(screen.queryByLabelText('Remove line 2')).toBeNull())
+    expect(cellUnder('Reserved', 1)).toHaveTextContent('4')
   })
 })

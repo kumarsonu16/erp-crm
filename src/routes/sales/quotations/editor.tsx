@@ -2,9 +2,10 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate } from '@tanstack/react-router'
 import { useState } from 'react'
 import { toast } from 'sonner'
-import { COMPANY_NOT_READY, type DocWarning, invalidateQuotations, type Quotation, quotationKey } from '@/api/quotations'
+import { invalidateQuotations, type Quotation, quotationKey } from '@/api/quotations'
 import { companyQueryOptions } from '@/api/company'
 import { useAuth } from '@/auth/AuthProvider'
+import { ErrorNote, WarningsList } from '@/components/sales/notes'
 import { CustomerPicker, type PickedCustomer } from '@/components/sales/CustomerPicker'
 import { LinesEditor } from '@/components/sales/LinesEditor'
 import { type EditorLine, lineIsComplete, nextLineKey } from '@/components/sales/lines'
@@ -17,30 +18,6 @@ import { Label } from '@/components/ui/label'
 import { formatApiError } from '@/lib/apiError'
 import { addDays, istToday } from '@/lib/dateRange'
 import { ActionError } from '@/lib/recordDetail'
-
-/** An error message; the "company profile not ready" one gets a link to fix it. */
-export function ErrorNote({ message }: { message: string }) {
-  return (
-    <p role="alert" className="text-sm text-destructive">
-      {message}
-      {COMPANY_NOT_READY.test(message) && (
-        <>
-          {' '}
-          <Link to="/settings/company" className="underline">Company profile</Link>
-        </>
-      )}
-    </p>
-  )
-}
-
-export function WarningsList({ warnings }: { warnings: DocWarning[] }) {
-  if (warnings.length === 0) return null
-  return (
-    <ul aria-label="Warnings" className="list-disc pl-5 text-sm text-amber-700">
-      {warnings.map((w, i) => <li key={`${w.code}-${w.line_no}-${i}`}>Line {w.line_no}: {w.message}</li>)}
-    </ul>
-  )
-}
 
 /** New quotation or edit of a draft/sent one. Totals always come from POST /quotations/preview. */
 export function QuotationEditor({ quotation, defaults, onDone, onCancel }: {

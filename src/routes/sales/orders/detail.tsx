@@ -1,12 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { toast } from 'sonner'
 import { invalidateSalesOrders, SalesOrderError, salesOrderKey, salesOrderQueryOptions, type SalesOrder } from '@/api/salesOrders'
 import { useAuth } from '@/auth/AuthProvider'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
+import { ErrorNote, WarningsList } from '@/components/sales/notes'
 import { LinesEditor } from '@/components/sales/LinesEditor'
-import { type EditorLine } from '@/components/sales/lines'
 import { pdfName, saveBlob } from '@/components/sales/pdf'
 import { TotalsPanel } from '@/components/sales/TotalsPanel'
 import { Button } from '@/components/ui/button'
@@ -16,18 +16,12 @@ import { formatApiError } from '@/lib/apiError'
 import { can } from '@/lib/can'
 import { formatDate } from '@/lib/date'
 import { ActionError } from '@/lib/recordDetail'
-import { ErrorNote, WarningsList } from '../quotations/editor'
+import { orderToEditorLines } from './toEditorLines'
 import { OrderEditor } from './editor'
 import { OrderStatusBadge } from './StatusBadge'
 
 type Action = 'confirm' | 'reserve' | 'cancel'
 const DONE: Record<Action, string> = { confirm: 'confirmed', reserve: 'updated: available stock reserved', cancel: 'cancelled' }
-
-const toEditorLines = (o: SalesOrder): EditorLine[] =>
-  o.lines.map((l, i) => ({
-    key: i + 1, product_id: l.product_id, name: l.description, description: l.description, qty: l.qty,
-    unit_price: l.unit_price, discount_pct: l.discount_pct, unit: l.unit,
-  }))
 
 function OrderView({ order, onEdit }: { order: SalesOrder; onEdit: () => void }) {
   const { api, permissions } = useAuth()
@@ -37,6 +31,7 @@ function OrderView({ order, onEdit }: { order: SalesOrder; onEdit: () => void })
   const [cancelling, setCancelling] = useState(false)
   const [reason, setReason] = useState('')
   const id = order.id
+  const viewLines = useMemo(() => orderToEditorLines(order), [order])
   const status = order.status
   const canEdit = can(permissions, 'sales.edit')
   const needsReason = status === 'confirmed'
@@ -116,7 +111,7 @@ function OrderView({ order, onEdit }: { order: SalesOrder; onEdit: () => void })
       </Card>
       <Card className="overflow-x-auto p-2">
         <LinesEditor
-          lines={toEditorLines(order)}
+          lines={viewLines}
           priced={order.lines}
           showGst
           readOnly

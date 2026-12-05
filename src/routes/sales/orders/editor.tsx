@@ -5,8 +5,9 @@ import { toast } from 'sonner'
 import { invalidateSalesOrders, type SalesOrder, salesOrderKey } from '@/api/salesOrders'
 import { useAuth } from '@/auth/AuthProvider'
 import { CustomerPicker, type PickedCustomer } from '@/components/sales/CustomerPicker'
+import { ErrorNote, WarningsList } from '@/components/sales/notes'
 import { LinesEditor } from '@/components/sales/LinesEditor'
-import { type EditorLine, lineIsComplete, nextLineKey } from '@/components/sales/lines'
+import { type EditorLine, lineIsComplete } from '@/components/sales/lines'
 import { TotalsPanel } from '@/components/sales/TotalsPanel'
 import { useServerPreview } from '@/components/sales/useServerPreview'
 import { Button } from '@/components/ui/button'
@@ -15,7 +16,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { formatApiError } from '@/lib/apiError'
 import { ActionError } from '@/lib/recordDetail'
-import { ErrorNote, WarningsList } from '../quotations/editor'
+import { orderToEditorLines } from './toEditorLines'
 
 /** New order or edit of a draft/confirmed one. Totals always come from POST /sales-orders/preview; GST is always on. */
 export function OrderEditor({ order, onDone, onCancel }: {
@@ -31,12 +32,7 @@ export function OrderEditor({ order, onDone, onCancel }: {
   const [po, setPo] = useState(order?.customer_po_number ?? '')
   const [dispatch, setDispatch] = useState(order?.expected_dispatch_date ?? '')
   const [notes, setNotes] = useState(order?.notes ?? '')
-  const [lines, setLines] = useState<EditorLine[]>(() =>
-    (order?.lines ?? []).map((l) => ({
-      key: nextLineKey(), product_id: l.product_id, name: l.description, description: l.description, qty: l.qty,
-      unit_price: l.unit_price, discount_pct: l.discount_pct, unit: l.unit,
-    })),
-  )
+  const [lines, setLines] = useState<EditorLine[]>(() => (order ? orderToEditorLines(order) : []))
   const [error, setError] = useState<string | null>(null)
 
   const complete = !!customer && lines.length > 0 && lines.every(lineIsComplete)
@@ -74,9 +70,9 @@ export function OrderEditor({ order, onDone, onCancel }: {
   // Per-line figures are matched by position: only trust them when they describe exactly these lines.
   const pricedOk = !!preview && preview.lines.length === lines.length && preview.lines.every((l, i) => l.product_id === lines[i].product_id)
   const priced = pricedOk && !calculating ? preview.lines : undefined
-  // Reserved so far, by position, for lines that are still the saved product.
-  const reservedCell = (l: EditorLine, i: number) => {
-    const saved = order?.lines[i]
+  // Reserved so far comes from the saved line the row was loaded from, while its product is unchanged.
+  const reservedCell = (l: EditorLine) => {
+    const saved = l.savedLineId ? order?.lines.find((x) => x.id === l.savedLineId) : undefined
     return saved && saved.product_id === l.product_id ? saved.reserved_qty : '—'
   }
   return (
