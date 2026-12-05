@@ -298,6 +298,21 @@ describe('sales orders', () => {
     await waitFor(() => expect(calls.some((c) => c.method === 'POST' && c.path === '/api/crm/sales-orders')).toBe(true))
   })
 
+  it('typed_gst_rate_is_sent_in_preview_and_save', async () => {
+    const calls = serve({ 'POST /api/crm/sales-orders': () => json(order(), 201) })
+    const user = userEvent.setup()
+    renderAt(EDIT, '/sales/orders/new')
+    await user.type(await screen.findByLabelText('Search customer'), 'Glo')
+    await user.selectOptions(await screen.findByLabelText('Customer'), 'c1')
+    await user.click(screen.getByRole('button', { name: 'Add line' }))
+    await user.selectOptions(await screen.findByLabelText('Product 1'), 'p1')
+    await user.type(await screen.findByLabelText('GST % line 1'), '12')
+    await waitFor(() => expect(calls.filter((c) => c.path === '/api/crm/sales-orders/preview').at(-1)!.body.lines[0].gst_rate).toBe('12'))
+    await user.click(screen.getByRole('button', { name: 'Save order' }))
+    await waitFor(() => expect(calls.some((c) => c.method === 'POST' && c.path === '/api/crm/sales-orders')).toBe(true))
+    expect(calls.find((c) => c.method === 'POST' && c.path === '/api/crm/sales-orders')!.body.lines[0].gst_rate).toBe('12')
+  })
+
   it.each([
     ['confirm', 409, "Order is cancelled and can't be confirmed"],
     ['reserve', 409, 'Order is draft; confirm it first'],

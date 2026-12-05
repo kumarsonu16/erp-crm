@@ -8,11 +8,11 @@ import { pdfName, saveBlob } from '@/components/sales/pdf'
 import { ErrorNote, WarningsList } from '@/components/sales/notes'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
 import { type EditorLine, LinesEditor } from '@/components/sales/LinesEditor'
+import { storedGstRate } from '@/components/sales/lines'
 import { TotalsPanel } from '@/components/sales/TotalsPanel'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { formatApiError } from '@/lib/apiError'
-import { storedGstRate } from '@/components/sales/lines'
 import { can } from '@/lib/can'
 import { formatDate } from '@/lib/date'
 import { ActionError } from '@/lib/recordDetail'
@@ -41,7 +41,7 @@ function ConvertDialog({ quotation, open, onOpenChange, onConfirm }: { quotation
       const { data, error, response } = await api.POST('/api/crm/quotations/preview', {
         body: {
           customer_id: quotation.customer_id, include_gst: true, quotation_id: quotation.id,
-          lines: quotation.lines.map((l) => ({ id: l.id ?? null, product_id: l.product_id, description: l.description, qty: l.qty, unit_price: l.unit_price, discount_pct: l.discount_pct, gst_rate: l.gst_rate_manual ? String(l.gst_rate) : null })),
+          lines: quotation.lines.map((l) => ({ id: l.id ?? null, product_id: l.product_id, description: l.description, qty: l.qty, unit_price: l.unit_price, discount_pct: l.discount_pct, gst_rate: storedGstRate(l) || null })),
         },
       })
       if (!data) throw new Error(formatApiError(error, response.status, 'Could not calculate the order total.').message)

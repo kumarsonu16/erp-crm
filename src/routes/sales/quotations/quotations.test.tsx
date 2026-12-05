@@ -445,12 +445,13 @@ describe('quotations', () => {
   it('gst_rate_input_shows_priced_rate_and_sends_typed_rate_then_hsn_reset', async () => {
     const { calls, user } = await newQuoteWithLine({ 'POST /api/crm/quotations': () => json(quote(), 201) })
     const input = screen.getByLabelText('GST % line 1')
-    await waitFor(() => expect(input).toHaveValue('18'))
+    await waitFor(() => expect(input).toHaveAttribute('placeholder', '18'))
+    expect(input).toHaveValue('')
     expect(screen.queryByLabelText('Use HSN rate line 1')).not.toBeInTheDocument()
     expect(lastPreview(calls).body.lines[0].gst_rate).toBeNull()
     expect(document.querySelectorAll('datalist option')).toHaveLength(8)
     expect(Array.from(document.querySelectorAll('datalist option')).map((o) => o.getAttribute('value'))).toEqual(['0', '0.25', '3', '5', '12', '18', '28', '40'])
-    await user.type(input, '12', { initialSelectionStart: 0, initialSelectionEnd: 2 })
+    await user.type(input, '12')
     await waitFor(() => expect(lastPreview(calls).body.lines[0].gst_rate).toBe('12'))
     await user.click(screen.getByRole('button', { name: 'Save quotation' }))
     await waitFor(() => expect(calls.some((c) => c.method === 'POST' && c.path === '/api/crm/quotations')).toBe(true))
@@ -459,7 +460,7 @@ describe('quotations', () => {
 
   it('use_hsn_rate_button_sends_null', async () => {
     const { calls, user } = await newQuoteWithLine()
-    await user.type(screen.getByLabelText('GST % line 1'), '12', { initialSelectionStart: 0, initialSelectionEnd: 2 })
+    await user.type(screen.getByLabelText('GST % line 1'), '12')
     await user.click(await screen.findByLabelText('Use HSN rate line 1'))
     await waitFor(() => expect(lastPreview(calls).body.lines[0].gst_rate).toBeNull())
     expect(screen.queryByLabelText('Use HSN rate line 1')).not.toBeInTheDocument()
@@ -474,6 +475,7 @@ describe('quotations', () => {
       expect(await screen.findByText('GST % must be 0–100 with up to 2 decimals')).toBeVisible()
     }
     await user.click(screen.getByRole('button', { name: 'Save quotation' }))
+    expect(await screen.findByText(/Line 1: .*GST % between 0 and 100/)).toBeVisible()
     expect(calls.some((c) => c.method === 'POST' && c.path === '/api/crm/quotations')).toBe(false)
   })
 

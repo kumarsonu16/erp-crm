@@ -145,9 +145,8 @@ export function LinesEditor({ lines, onChange, priced, pending, showGst, readOnl
                       <div className="flex flex-col items-end gap-1">
                         <Input
                           aria-label={`GST % line ${n}`} inputMode="decimal" list="gst-rate-options" className="w-20 text-right"
-                          value={l.gstRate !== '' ? l.gstRate : (p ? String(p.gst_rate) : '')} disabled={locked}
+                          value={l.gstRate} placeholder={p ? String(p.gst_rate) : undefined} disabled={locked}
                           aria-invalid={!gstRateValid(l.gstRate) || undefined}
-                          onFocus={(e) => e.currentTarget.select()}
                           onChange={(e) => patch(l.key, { gstRate: e.target.value })}
                         />
                         {!gstRateValid(l.gstRate) && <span role="alert" className="text-xs text-destructive">GST % must be 0–100 with up to 2 decimals</span>}

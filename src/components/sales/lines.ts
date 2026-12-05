@@ -40,7 +40,7 @@ export const gstRateValid = (v: string) => {
 }
 
 /** Editor GST % for a stored line: only a manual rate is kept; otherwise blank (HSN rate). */
-export const storedGstRate = (l: { gst_rate: number | string; gst_rate_manual?: boolean }) => (l.gst_rate_manual ? String(l.gst_rate) : '')
+export const storedGstRate = (l: { gst_rate: number | string; gst_rate_manual: boolean }) => (l.gst_rate_manual ? String(l.gst_rate) : '')
 
 let keyCounter = 0
 export const nextLineKey = () => ++keyCounter
