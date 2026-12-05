@@ -18,7 +18,7 @@ export function istToday(now: Date = new Date()): string {
 }
 
 /** Shifts a YYYY-MM-DD date by whole days (calendar arithmetic, no time zone involved). */
-function addDays(iso: string, days: number): string {
+export function addDays(iso: string, days: number): string {
   const [y, m, d] = iso.split('-').map(Number)
   return new Date(Date.UTC(y, m - 1, d + days)).toISOString().slice(0, 10)
 }

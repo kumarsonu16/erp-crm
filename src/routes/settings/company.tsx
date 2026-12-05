@@ -46,6 +46,7 @@ const toValues = (c: Out): Values => ({
 
 const orNull = (v: string) => v.trim() || null
 
+/** Remounted per logo (key = file id), so the preview starts empty and never shows the previous logo. */
 function LogoPicker({ fileId, canEdit, onChange }: { fileId: string | null; canEdit: boolean; onChange: (id: string | null) => void }) {
   const { api } = useAuth()
   const [src, setSrc] = useState<string | null>(null)
@@ -117,8 +118,9 @@ export function CompanyPage() {
   const [error, setError] = useState<string | null>(null)
 
   const form = useForm<Values>({ resolver: zodResolver(schema), defaultValues: company ? toValues(company) : undefined })
-  const { register, handleSubmit, reset, setValue, control, formState } = form
+  const { register, handleSubmit, reset, setValue, getValues, control, formState } = form
   const errors = formState.errors
+  const gstinDirty = !!formState.dirtyFields.gstin
   useEffect(() => {
     if (!company) return
     reset(toValues(company))
@@ -128,8 +130,10 @@ export function CompanyPage() {
   const rawGstin = useWatch({ control, name: 'gstin' }) ?? ''
   useEffect(() => {
     const g = squash(rawGstin)
+    // Only fill from a GSTIN the user typed, or into an empty state: never overwrite a saved state on load.
+    if (!gstinDirty && getValues('state_code')) return
     if (GSTIN_RE.test(g) && states.some((s) => s.code === g.slice(0, 2))) setValue('state_code', g.slice(0, 2), { shouldDirty: true })
-  }, [rawGstin, states, setValue])
+  }, [rawGstin, states, setValue, getValues, gstinDirty])
 
   const save = useMutation({
     mutationFn: async (v: Values) => {
@@ -192,7 +196,7 @@ export function CompanyPage() {
               <Label htmlFor="co-quotation_terms">Quotation terms</Label>
               <textarea id="co-quotation_terms" rows={4} className="rounded-md border border-input bg-card px-2 py-1 text-sm" {...register('quotation_terms')} />
             </div>
-            <LogoPicker fileId={logoId} canEdit={canEdit} onChange={setLogoPick} />
+            <LogoPicker key={logoId ?? 'none'} fileId={logoId} canEdit={canEdit} onChange={setLogoPick} />
           </fieldset>
           {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
           {canEdit && <div><Button type="submit" disabled={save.isPending}>Save</Button></div>}

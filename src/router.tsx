@@ -25,6 +25,10 @@ import { PurchasesPage } from '@/routes/purchases/index'
 import { ReviewInvoice } from '@/routes/purchases/review'
 import { validatePurchasesSearch } from '@/routes/purchases/search'
 import { UploadPage } from '@/routes/purchases/upload'
+import { QuotationDetailPage } from '@/routes/sales/quotations/detail'
+import { NewQuotationPage } from '@/routes/sales/quotations/editor'
+import { QuotationsPage } from '@/routes/sales/quotations/index'
+import { validateQuotationsSearch } from '@/routes/sales/quotations/search'
 import { CompanyPage } from '@/routes/settings/company'
 import { RoleDetailPage } from '@/routes/roles/detail'
 import { RolesPage } from '@/routes/roles/index'
@@ -159,7 +163,21 @@ const comingSoon = (title: string) => () => (
     <p className="text-sm text-muted-foreground">Coming soon</p>
   </div>
 )
-const quotations = createRoute({ getParentRoute: () => shell, path: '/sales/quotations', component: comingSoon('Quotations') })
+const quotations = createRoute({
+  getParentRoute: () => shell,
+  path: '/sales/quotations',
+  component: QuotationsPage,
+  validateSearch: validateQuotationsSearch,
+})
+const quotationNew = createRoute({ getParentRoute: () => shell, path: '/sales/quotations/new', component: NewQuotationPage })
+const quotationDetail = createRoute({
+  getParentRoute: () => shell,
+  path: '/sales/quotations/$id',
+  component: function QuotationDetailRoute() {
+    const { id } = quotationDetail.useParams()
+    return <QuotationDetailPage key={id} id={id} />
+  },
+})
 const orders = createRoute({ getParentRoute: () => shell, path: '/sales/orders', component: comingSoon('Orders') })
 const orderDetail = createRoute({ getParentRoute: () => shell, path: '/sales/orders/$id', component: comingSoon('Order') })
 const companyProfile = createRoute({ getParentRoute: () => shell, path: '/settings/company', component: CompanyPage })
@@ -171,7 +189,7 @@ const fallback = createRoute({
   },
 })
 
-const routeTree = root.addChildren([login, shell.addChildren([index, users, roles, roleDetail, customers, customerNew, customerDetail, purchases, vendors, vendorDetail, inventory, productNew, openingStock, openingStockNew, openingStockDetail, serialLookup, productDetail, purchaseUpload, purchaseReview, brands, categories, hsn, hsnDetail, quotations, orders, orderDetail, companyProfile]), stockRedirect, fallback])
+const routeTree = root.addChildren([login, shell.addChildren([index, users, roles, roleDetail, customers, customerNew, customerDetail, purchases, vendors, vendorDetail, inventory, productNew, openingStock, openingStockNew, openingStockDetail, serialLookup, productDetail, purchaseUpload, purchaseReview, brands, categories, hsn, hsnDetail, quotations, quotationNew, quotationDetail, orders, orderDetail, companyProfile]), stockRedirect, fallback])
 export const router = createRouter({ routeTree })
 
 declare module '@tanstack/react-router' {

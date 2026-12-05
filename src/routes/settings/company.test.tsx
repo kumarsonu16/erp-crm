@@ -47,4 +47,13 @@ describe('CompanyPage', () => {
     await waitFor(() => expect(screen.getByLabelText('Legal name')).toHaveValue('Acme Pvt Ltd'))
     expect(screen.queryByRole('button', { name: 'Save' })).not.toBeInTheDocument()
   })
+
+  it('gstin_does_not_overwrite_saved_state_on_load', async () => {
+    serve({ legal_name: 'Acme', gstin: '27AAPFU0939F1ZV', state_code: '29', state: 'Karnataka' })
+    renderWithAuth(<CompanyPage />, authValue(['settings.view', 'settings.edit']))
+    await waitFor(() => expect(screen.getByLabelText('GSTIN')).toHaveValue('27AAPFU0939F1ZV'))
+    await waitFor(() => expect(screen.getByLabelText('State')).toHaveValue('29'))
+    await new Promise((r) => setTimeout(r, 50))
+    expect(screen.getByLabelText('State')).toHaveValue('29')
+  })
 })

@@ -1,0 +1,285 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { createMemoryHistory, createRootRoute, createRoute, createRouter, Outlet, RouterProvider } from '@tanstack/react-router'
+import { render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { vi } from 'vitest'
+import { AuthContext } from '@/auth/AuthProvider'
+import { addDays, istToday } from '@/lib/dateRange'
+import { authValue, json, mockFetch } from '@/test/utils'
+import { QuotationDetailPage } from './detail'
+import { NewQuotationPage } from './editor'
+import { QuotationsPage } from './index'
+import { validateQuotationsSearch } from './search'
+
+const hits = [
+  { id: 'p1', name: 'SSD 1TB', part_code: 'SSD-1', tracking_type: 'serialized', status: 'active' },
+  { id: 'p2', name: 'HDMI cable', part_code: null, tracking_type: 'quantity', status: 'active' },
+]
+const customers = [{ id: 'c1', company_name: 'Globex Ltd', contact_name: 'Hank', customer_type: 'company', status: 'active' }]
+const company = { id: 'co', legal_name: 'Acme', quotation_validity_days: 15, quotation_terms: 'Payment within 30 days', state_code: '27' }
+
+const qline = (over: Record<string, unknown> = {}) => ({
+  id: 'l1', line_no: 1, product_id: 'p1', description: 'SSD 1TB', hsn_code: '8471', qty: '2', unit: 'nos', unit_price: '50000.00',
+  discount_pct: '0', taxable_value: '100000.00', gst_rate: '18', cgst: '9000.00', sgst: '9000.00', igst: '0.00', line_total: '118000.00',
+  cost: '40000.00', margin_pct: '20.00', ...over,
+})
+const totals = { taxable_total: '100000.00', cgst_total: '9000.00', sgst_total: '9000.00', igst_total: '0.00', round_off: '0.00', grand_total: '118000.00' }
+const quote = (over: Record<string, unknown> = {}) => ({
+  id: 'q1', number: 'QT/26-27/00001', status: 'draft', is_expired: false, quote_date: '2026-12-01', valid_until: '2026-12-31', include_gst: true,
+  customer_id: 'c1', customer_name: 'Globex Ltd', customer_snapshot: null, place_of_supply: '27', seller_state_code: '27', notes: null, terms: 'T&C',
+  lines: [qline()], warnings: [], sales_order: null, created_by: null, created_at: '2026-12-01T00:00:00Z', updated_at: '2026-12-01T00:00:00Z', ...totals, ...over,
+})
+
+interface Calls { method: string; path: string; body: any; search: URLSearchParams }
+function serve(handlers: Record<string, (c: Calls) => Response | Promise<Response>> = {}) {
+  const calls: Calls[] = []
+  mockFetch(async (req) => {
+    const url = new URL(req.url)
+    const text = req.method === 'GET' ? '' : await req.text()
+    const c: Calls = { method: req.method, path: url.pathname, body: text ? JSON.parse(text) : null, search: url.searchParams }
+    calls.push(c)
+    const h = handlers[`${req.method} ${url.pathname}`]
+    if (h) return h(c)
+    if (url.pathname === '/api/crm/company') return json(company)
+    if (url.pathname === '/api/crm/customers') return json({ items: customers, total: 1 })
+    if (url.pathname === '/api/crm/products/p1') return json({ id: 'p1', name: 'SSD 1TB', selling_price: '50000.00', unit: 'nos' })
+    if (url.pathname === '/api/crm/products/p2') return json({ id: 'p2', name: 'HDMI cable', selling_price: null, unit: 'nos' })
+    if (url.pathname === '/api/crm/products') return json(hits)
+    if (req.method === 'POST' && url.pathname === '/api/crm/quotations/preview') {
+      return json({ ...totals, lines: [qline()], warnings: [], include_gst: c.body.include_gst, customer_id: 'c1', customer_name: 'Globex Ltd' })
+    }
+    return json({ detail: 'unexpected' }, 404)
+  })
+  return calls
+}
+
+function renderAt(perms: string[], url: string) {
+  const root = createRootRoute({ component: Outlet })
+  const list = createRoute({ getParentRoute: () => root, path: '/sales/quotations', component: QuotationsPage, validateSearch: validateQuotationsSearch })
+  const nw = createRoute({ getParentRoute: () => root, path: '/sales/quotations/new', component: NewQuotationPage })
+  const detail = createRoute({
+    getParentRoute: () => root,
+    path: '/sales/quotations/$id',
+    component: function D() {
+      const { id } = detail.useParams()
+      return <QuotationDetailPage id={id} />
+    },
+  })
+  const order = createRoute({ getParentRoute: () => root, path: '/sales/orders/$id', component: () => <p>Order page</p> })
+  const settings = createRoute({ getParentRoute: () => root, path: '/settings/company', component: () => <p>Company settings page</p> })
+  const router = createRouter({ routeTree: root.addChildren([list, nw, detail, order, settings]), history: createMemoryHistory({ initialEntries: [url] }) })
+  render(
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <AuthContext.Provider value={authValue(perms)}>
+        <RouterProvider router={router} />
+      </AuthContext.Provider>
+    </QueryClientProvider>,
+  )
+  return router
+}
+
+const EDIT = ['quotations.view', 'quotations.create', 'quotations.edit']
+
+describe('quotations', () => {
+  it('quote_list_filters_and_expired_badge', async () => {
+    const calls = serve({
+      'GET /api/crm/quotations': (c) => {
+        const status = c.search.get('status')
+        const items = [
+          { id: 'q1', number: 'QT/26-27/00001', quote_date: '2026-11-02', valid_until: '2026-11-20', customer_id: 'c1', customer_name: 'Globex Ltd', status: 'sent', is_expired: true, grand_total: '118000.00' },
+          { id: 'q2', number: 'QT/26-27/00002', quote_date: '2026-11-03', valid_until: '2027-01-01', customer_id: 'c1', customer_name: 'Initech', status: 'draft', is_expired: false, grand_total: '10.00' },
+        ].filter((r) => status !== 'expired' || r.is_expired)
+        return json({ items, total: items.length })
+      },
+    })
+    const user = userEvent.setup()
+    renderAt(['quotations.view', 'quotations.create'], '/sales/quotations')
+    expect(await screen.findByText('QT/26-27/00001')).toBeVisible()
+    expect(screen.getByText('1,18,000.00')).toBeVisible()
+    expect(screen.getByText('Expired', { selector: 'span' })).toBeVisible()
+    expect(screen.getByRole('link', { name: 'New quotation' })).toBeVisible()
+    await user.selectOptions(screen.getByLabelText('Status'), 'expired')
+    await waitFor(() => expect(screen.queryByText('QT/26-27/00002')).toBeNull())
+    expect(calls.some((c) => c.path === '/api/crm/quotations' && c.search.get('status') === 'expired')).toBe(true)
+    await user.type(screen.getByLabelText('Search quotations'), 'Globex')
+    await waitFor(() => expect(calls.some((c) => c.search.get('q') === 'Globex')).toBe(true))
+  })
+
+  it('list_hides_new_quotation_without_create', async () => {
+    serve({ 'GET /api/crm/quotations': () => json({ items: [], total: 0 }) })
+    renderAt(['quotations.view'], '/sales/quotations')
+    expect(await screen.findByText('No quotations')).toBeVisible()
+    expect(screen.queryByRole('link', { name: 'New quotation' })).toBeNull()
+  })
+
+  it('new_quote_defaults_and_preview_totals_from_server', async () => {
+    const calls = serve({
+      'POST /api/crm/quotations': () => json(quote(), 201),
+    })
+    const user = userEvent.setup()
+    renderAt(EDIT, '/sales/quotations/new')
+    expect(await screen.findByLabelText('Terms')).toHaveValue('Payment within 30 days')
+    expect(screen.getByLabelText('Valid until')).toHaveValue(addDays(istToday(), 15))
+    await user.type(screen.getByLabelText('Search customer'), 'Glo')
+    await user.selectOptions(await screen.findByLabelText('Customer'), 'c1')
+    await user.click(screen.getByRole('button', { name: 'Add line' }))
+    await user.selectOptions(await screen.findByLabelText('Product 1'), 'p1')
+    await waitFor(() => expect(screen.getByLabelText('Unit price 1')).toHaveValue('50000.00'))
+    const totalsPanel = await screen.findByRole('region', { name: 'Totals' })
+    await waitFor(() => expect(within(totalsPanel).getByText('1,18,000.00')).toBeVisible())
+    const preview = calls.filter((c) => c.path === '/api/crm/quotations/preview').at(-1)!
+    expect(preview.body).toMatchObject({ customer_id: 'c1', include_gst: true, lines: [{ product_id: 'p1', qty: '1', unit_price: '50000.00', discount_pct: '0' }] })
+    await user.click(screen.getByRole('button', { name: 'Save quotation' }))
+    await waitFor(() => expect(calls.some((c) => c.method === 'POST' && c.path === '/api/crm/quotations')).toBe(true))
+  })
+
+  it('price_defaults_to_selling_price', async () => {
+    serve()
+    const user = userEvent.setup()
+    renderAt(EDIT, '/sales/quotations/new')
+    await screen.findByLabelText('Terms')
+    await user.click(screen.getByRole('button', { name: 'Add line' }))
+    await user.selectOptions(await screen.findByLabelText('Product 1'), 'p1')
+    await waitFor(() => expect(screen.getByLabelText('Unit price 1')).toHaveValue('50000.00'))
+    expect(screen.getByLabelText('Description 1')).toHaveValue('SSD 1TB')
+    // no selling price: stays empty for the user to fill
+    await user.click(screen.getByRole('button', { name: 'Add line' }))
+    await user.selectOptions(await screen.findByLabelText('Product 2'), 'p2')
+    await waitFor(() => expect(screen.getByLabelText('Description 2')).toHaveValue('HDMI cable'))
+    expect(screen.getByLabelText('Unit price 2')).toHaveValue('')
+    expect(screen.getAllByRole('option', { name: 'SSD 1TB · SSD-1' }).length).toBeGreaterThan(0)
+  })
+
+  it('include_gst_off_hides_tax_columns', async () => {
+    serve()
+    const user = userEvent.setup()
+    renderAt(EDIT, '/sales/quotations/new')
+    await screen.findByLabelText('Terms')
+    await user.click(screen.getByRole('button', { name: 'Add line' }))
+    await user.selectOptions(await screen.findByLabelText('Product 1'), 'p1')
+    await user.selectOptions(await screen.findByLabelText('Customer'), 'c1')
+    expect(await screen.findByRole('columnheader', { name: 'GST %' })).toBeVisible()
+    expect(await screen.findByText('CGST')).toBeVisible()
+    await user.click(screen.getByLabelText('Include GST?'))
+    expect(screen.queryByRole('columnheader', { name: 'GST %' })).toBeNull()
+    expect(screen.queryByText('CGST')).toBeNull()
+    expect(screen.getByRole('columnheader', { name: 'Margin %' })).toBeVisible()
+  })
+
+  it('company_not_ready_links_settings', async () => {
+    serve({
+      'POST /api/crm/quotations': () => json({ detail: 'Set up the company profile first (legal name, GSTIN/state)' }, 422),
+    })
+    const user = userEvent.setup()
+    renderAt(EDIT, '/sales/quotations/new')
+    await screen.findByLabelText('Terms')
+    await user.click(screen.getByRole('button', { name: 'Add line' }))
+    await user.selectOptions(await screen.findByLabelText('Product 1'), 'p1')
+    await user.selectOptions(await screen.findByLabelText('Customer'), 'c1')
+    await waitFor(() => expect(screen.getByLabelText('Unit price 1')).toHaveValue('50000.00'))
+    await user.click(screen.getByRole('button', { name: 'Save quotation' }))
+    expect(await screen.findByText(/Set up the company profile first/)).toBeVisible()
+    await user.click(screen.getByRole('link', { name: 'Company profile' }))
+    expect(await screen.findByText('Company settings page')).toBeVisible()
+  })
+
+  it('actions_by_status_and_permission', async () => {
+    const all = [...EDIT, 'sales.create', 'quotations.download']
+    const btn = (n: string) => screen.queryByRole('button', { name: n })
+    serve({ 'GET /api/crm/quotations/q1': () => json(quote({ status: 'draft' })) })
+    renderAt(all, '/sales/quotations/q1')
+    expect(await screen.findByRole('heading', { name: /QT\/26-27\/00001/ })).toBeVisible()
+    expect(btn('Send')).not.toBeNull()
+    expect(btn('Mark accepted')).toBeNull()
+    expect(btn('Mark rejected')).toBeNull()
+    expect(btn('Convert to order')).toBeNull()
+    expect(btn('Cancel')).not.toBeNull()
+    expect(btn('Duplicate')).not.toBeNull()
+    expect(btn('Download PDF')).not.toBeNull()
+  })
+
+  it('actions_sent_and_accepted_and_view_only', async () => {
+    const btn = (n: string) => screen.queryByRole('button', { name: n })
+    serve({ 'GET /api/crm/quotations/q1': () => json(quote({ status: 'sent' })) })
+    renderAt([...EDIT, 'sales.create'], '/sales/quotations/q1')
+    await screen.findByRole('heading', { name: /QT\/26-27\/00001/ })
+    expect(btn('Send')).toBeNull()
+    expect(btn('Mark accepted')).not.toBeNull()
+    expect(btn('Mark rejected')).not.toBeNull()
+  })
+
+  it('actions_accepted_convert_needs_sales_create', async () => {
+    serve({ 'GET /api/crm/quotations/q1': () => json(quote({ status: 'accepted' })) })
+    renderAt(['quotations.view', 'quotations.edit'], '/sales/quotations/q1')
+    await screen.findByRole('heading', { name: /QT\/26-27\/00001/ })
+    expect(screen.queryByRole('button', { name: 'Convert to order' })).toBeNull()
+    expect(screen.getByRole('button', { name: 'Cancel' })).toBeVisible()
+    expect(screen.queryByRole('button', { name: 'Duplicate' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Download PDF' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Send' })).toBeNull()
+  })
+
+  it('actions_view_only_has_none', async () => {
+    serve({ 'GET /api/crm/quotations/q1': () => json(quote({ status: 'draft' })) })
+    renderAt(['quotations.view'], '/sales/quotations/q1')
+    await screen.findByRole('heading', { name: /QT\/26-27\/00001/ })
+    for (const n of ['Send', 'Cancel', 'Duplicate', 'Download PDF', 'Edit']) expect(screen.queryByRole('button', { name: n })).toBeNull()
+  })
+
+  it('expired_blocks_send_with_message', async () => {
+    serve({
+      'GET /api/crm/quotations/q1': () => json(quote({ status: 'sent', is_expired: true })),
+      'POST /api/crm/quotations/q1/accept': () => json({ detail: 'Quotation expired on 20-12-2026; extend Valid until first' }, 422),
+    })
+    const user = userEvent.setup()
+    renderAt(EDIT, '/sales/quotations/q1')
+    expect(await screen.findByText('Expired')).toBeVisible()
+    await user.click(screen.getByRole('button', { name: 'Mark accepted' }))
+    expect(await screen.findByText('Quotation expired on 20-12-2026; extend Valid until first')).toBeVisible()
+  })
+
+  it('convert_dialog_shows_gst_total_and_navigates', async () => {
+    const calls = serve({
+      'GET /api/crm/quotations/q1': () => json(quote({ status: 'accepted', include_gst: false, grand_total: '100000.00' })),
+      'POST /api/crm/quotations/preview': (c) => json({ ...totals, lines: [qline()], warnings: [], include_gst: c.body.include_gst }),
+      'POST /api/crm/quotations/q1/convert': () => json({ id: 'o9', number: 'SO/26-27/00001' }, 201),
+    })
+    const user = userEvent.setup()
+    renderAt([...EDIT, 'sales.create'], '/sales/quotations/q1')
+    await user.click(await screen.findByRole('button', { name: 'Convert to order' }))
+    const dialog = await screen.findByRole('alertdialog')
+    expect(await within(dialog).findByText(/1,18,000\.00/)).toBeVisible()
+    const pv = calls.find((c) => c.path === '/api/crm/quotations/preview')!
+    expect(pv.body).toMatchObject({ quotation_id: 'q1', include_gst: true })
+    await user.click(within(dialog).getByRole('button', { name: 'Convert to order' }))
+    expect(await screen.findByText('Order page')).toBeVisible()
+  })
+
+  it('converted_links_to_order', async () => {
+    serve({ 'GET /api/crm/quotations/q1': () => json(quote({ status: 'converted', sales_order: { id: 'o9', number: 'SO/26-27/00001' } })) })
+    renderAt(EDIT, '/sales/quotations/q1')
+    expect(await screen.findByRole('link', { name: 'SO/26-27/00001' })).toHaveAttribute('href', '/sales/orders/o9')
+  })
+
+  it('download_pdf_link', async () => {
+    const calls = serve({
+      'GET /api/crm/quotations/q1': () => json(quote()),
+      'GET /api/crm/quotations/q1/pdf': () => new Response('%PDF', { status: 200, headers: { 'content-type': 'application/pdf' } }),
+    })
+    const create = vi.fn(() => 'blob:x')
+    vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: create, revokeObjectURL: vi.fn() }))
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+    const user = userEvent.setup()
+    renderAt([...EDIT, 'quotations.download'], '/sales/quotations/q1')
+    await user.click(await screen.findByRole('button', { name: 'Download PDF' }))
+    await waitFor(() => expect(click).toHaveBeenCalled())
+    expect(calls.some((c) => c.path === '/api/crm/quotations/q1/pdf')).toBe(true)
+    expect(create).toHaveBeenCalled()
+    click.mockRestore()
+  })
+
+  it('search_validation', () => {
+    expect(validateQuotationsSearch({ status: 'expired', q: ' x ', page: '3', bogus: 1 })).toEqual({ status: 'expired', q: 'x', page: 3 })
+    expect(validateQuotationsSearch({ status: 'nope' })).toEqual({})
+  })
+})
