@@ -10,6 +10,8 @@ export interface EditorLine {
   unit_price: string
   discount_pct: string
   unit?: string
+  /** Last price filled in from the product (never sent to the API); lets a product switch tell it from a typed price. */
+  autoPrice?: string
 }
 
 let keyCounter = 0

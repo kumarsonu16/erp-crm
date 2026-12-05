@@ -70,8 +70,14 @@ export function LinesEditor({ lines, onChange, priced, pending, showGst, readOnl
     try {
       const { data } = await api.GET('/api/crm/products/{product_id}', { params: { path: { product_id: product.id } } })
       if (!data) return
-      // Default the price only into an empty field, and only if the line still has this product.
-      update(key, (l) => (l.product_id !== product.id ? l : { ...l, unit: data.unit, unit_price: l.unit_price.trim() === '' && data.selling_price ? data.selling_price : l.unit_price }))
+      // Replace the price only if it is still empty or the one auto-filled earlier (never a typed price),
+      // and only if the line still has this product.
+      update(key, (l) => {
+        if (l.product_id !== product.id) return l
+        const price = data.selling_price ?? ''
+        const replace = l.unit_price.trim() === '' || l.unit_price === l.autoPrice
+        return replace ? { ...l, unit: data.unit, unit_price: price, autoPrice: price || undefined } : { ...l, unit: data.unit }
+      })
     } catch {
       /* the user can type the price */
     }

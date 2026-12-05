@@ -14,6 +14,7 @@ import { validateQuotationsSearch } from './search'
 const hits = [
   { id: 'p1', name: 'SSD 1TB', part_code: 'SSD-1', tracking_type: 'serialized', status: 'active' },
   { id: 'p2', name: 'HDMI cable', part_code: null, tracking_type: 'quantity', status: 'active' },
+  { id: 'p3', name: 'Keyboard', part_code: null, tracking_type: 'quantity', status: 'active' },
 ]
 const customers = [{ id: 'c1', company_name: 'Globex Ltd', contact_name: 'Hank', customer_type: 'company', status: 'active' }]
 const company = { id: 'co', legal_name: 'Acme', quotation_validity_days: 15, quotation_terms: 'Payment within 30 days', state_code: '27' }
@@ -43,6 +44,7 @@ function serve(handlers: Record<string, (c: Calls) => Response | Promise<Respons
     if (url.pathname === '/api/crm/company') return json(company)
     if (url.pathname === '/api/crm/customers') return json({ items: customers, total: 1 })
     if (url.pathname === '/api/crm/products/p1') return json({ id: 'p1', name: 'SSD 1TB', selling_price: '50000.00', unit: 'nos' })
+    if (url.pathname === '/api/crm/products/p3') return json({ id: 'p3', name: 'Keyboard', selling_price: '700.00', unit: 'nos' })
     if (url.pathname === '/api/crm/products/p2') return json({ id: 'p2', name: 'HDMI cable', selling_price: null, unit: 'nos' })
     if (url.pathname === '/api/crm/products') return json(hits)
     if (req.method === 'POST' && url.pathname === '/api/crm/quotations/preview') {
@@ -326,6 +328,38 @@ describe('quotations', () => {
     expect(screen.getByLabelText('Unit price 1')).toHaveValue('77')
   })
 
+  async function startLine() {
+    serve()
+    const user = userEvent.setup()
+    renderAt(EDIT, '/sales/quotations/new')
+    await screen.findByLabelText('Terms')
+    await user.click(screen.getByRole('button', { name: 'Add line' }))
+    await user.selectOptions(await screen.findByLabelText('Product 1'), 'p1')
+    await waitFor(() => expect(screen.getByLabelText('Unit price 1')).toHaveValue('50000.00'))
+    return user
+  }
+
+  it('product_switch_replaces_autofilled_price', async () => {
+    const user = await startLine()
+    await user.selectOptions(screen.getByLabelText('Product 1'), 'p3')
+    await waitFor(() => expect(screen.getByLabelText('Unit price 1')).toHaveValue('700.00'))
+  })
+
+  it('product_switch_keeps_edited_price', async () => {
+    const user = await startLine()
+    await user.type(screen.getByLabelText('Unit price 1'), '5')
+    await user.selectOptions(screen.getByLabelText('Product 1'), 'p3')
+    await waitFor(() => expect(screen.getByLabelText('Description 1')).toHaveValue('Keyboard'))
+    await new Promise((r) => setTimeout(r, 50))
+    expect(screen.getByLabelText('Unit price 1')).toHaveValue('50000.005')
+  })
+
+  it('product_switch_without_selling_price_clears_autofilled', async () => {
+    const user = await startLine()
+    await user.selectOptions(screen.getByLabelText('Product 1'), 'p2')
+    await waitFor(() => expect(screen.getByLabelText('Unit price 1')).toHaveValue(''))
+  })
+
   it('per_line_figures_hidden_while_recalculating', async () => {
     let defer = false
     let release: (r: Response) => void = () => {}
@@ -355,7 +389,14 @@ describe('quotations', () => {
     await waitFor(() => expect(within(rows()[1]).queryByText('50,000.00', { selector: 'td' })).toBeNull())
     expect(within(rows()[1]).queryByText('10.00', { selector: 'td' })).toBeNull()
     expect(within(rows()[1]).getAllByText('…').length).toBeGreaterThan(0)
-    release(new Response())
+    // adding a line while the preview is pending must not show anyone's old figures either
+    await user.click(screen.getByRole('button', { name: 'Add line' }))
+    await waitFor(() => expect(screen.getAllByRole('row')).toHaveLength(3))
+    for (const r of screen.getAllByRole('row').slice(1)) {
+      expect(within(r).queryByText('50,000.00', { selector: 'td' })).toBeNull()
+      expect(within(r).queryByText('10.00', { selector: 'td' })).toBeNull()
+    }
+    release(json({ ...totals, lines: [qline({ taxable_value: '10.00', line_total: '10.00' })], warnings: [], include_gst: true }))
   })
 
   it('convert_confirm_disabled_until_total_loads', async () => {
