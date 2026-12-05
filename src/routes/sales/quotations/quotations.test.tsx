@@ -267,15 +267,125 @@ describe('quotations', () => {
       'GET /api/crm/quotations/q1/pdf': () => new Response('%PDF', { status: 200, headers: { 'content-type': 'application/pdf' } }),
     })
     const create = vi.fn(() => 'blob:x')
-    vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: create, revokeObjectURL: vi.fn() }))
+    const origCreate = URL.createObjectURL
+    const origRevoke = URL.revokeObjectURL
+    URL.createObjectURL = create
+    URL.revokeObjectURL = vi.fn()
     const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+    try {
+      const user = userEvent.setup()
+      renderAt([...EDIT, 'quotations.download'], '/sales/quotations/q1')
+      await user.click(await screen.findByRole('button', { name: 'Download PDF' }))
+      await waitFor(() => expect(click).toHaveBeenCalled())
+      expect(calls.some((c) => c.path === '/api/crm/quotations/q1/pdf')).toBe(true)
+      expect(create).toHaveBeenCalled()
+    } finally {
+      click.mockRestore()
+      URL.createObjectURL = origCreate
+      URL.revokeObjectURL = origRevoke
+    }
+  })
+
+  it('no_gst_lines_show_taxable_amount_not_gst_inclusive', async () => {
+    serve({ 'GET /api/crm/quotations/q1': () => json(quote({ include_gst: false, grand_total: '100000.00' })) })
+    renderAt(EDIT, '/sales/quotations/q1')
+    await screen.findByRole('heading', { name: /QT\/26-27\/00001/ })
+    expect(screen.getByRole('columnheader', { name: 'Amount' })).toBeVisible()
+    expect(screen.queryByRole('columnheader', { name: 'Line total' })).toBeNull()
+    const row = screen.getAllByRole('row')[1]
+    expect(within(row).getAllByText('1,00,000.00').length).toBeGreaterThan(0)
+    expect(within(row).queryByText('1,18,000.00')).toBeNull()
+  })
+
+  it('typed_price_survives_slow_product_pick', async () => {
+    let release: (r: Response) => void = () => {}
+    serve({ 'GET /api/crm/products/p1': () => new Promise<Response>((r) => { release = r }) })
     const user = userEvent.setup()
-    renderAt([...EDIT, 'quotations.download'], '/sales/quotations/q1')
-    await user.click(await screen.findByRole('button', { name: 'Download PDF' }))
-    await waitFor(() => expect(click).toHaveBeenCalled())
-    expect(calls.some((c) => c.path === '/api/crm/quotations/q1/pdf')).toBe(true)
-    expect(create).toHaveBeenCalled()
-    click.mockRestore()
+    renderAt(EDIT, '/sales/quotations/new')
+    await screen.findByLabelText('Terms')
+    await user.click(screen.getByRole('button', { name: 'Add line' }))
+    await user.selectOptions(await screen.findByLabelText('Product 1'), 'p1')
+    await user.type(screen.getByLabelText('Unit price 1'), '123')
+    release(json({ id: 'p1', name: 'SSD 1TB', selling_price: '50000.00', unit: 'nos' }))
+    await waitFor(() => expect(screen.getByLabelText('Description 1')).toHaveValue('SSD 1TB'))
+    await new Promise((r) => setTimeout(r, 50))
+    expect(screen.getByLabelText('Unit price 1')).toHaveValue('123')
+  })
+
+  it('no_selling_price_leaves_typed_price_alone', async () => {
+    let release: (r: Response) => void = () => {}
+    serve({ 'GET /api/crm/products/p2': () => new Promise<Response>((r) => { release = r }) })
+    const user = userEvent.setup()
+    renderAt(EDIT, '/sales/quotations/new')
+    await screen.findByLabelText('Terms')
+    await user.click(screen.getByRole('button', { name: 'Add line' }))
+    await user.selectOptions(await screen.findByLabelText('Product 1'), 'p2')
+    await user.type(screen.getByLabelText('Unit price 1'), '77')
+    release(json({ id: 'p2', name: 'HDMI cable', selling_price: null, unit: 'nos' }))
+    await new Promise((r) => setTimeout(r, 50))
+    expect(screen.getByLabelText('Unit price 1')).toHaveValue('77')
+  })
+
+  it('per_line_figures_hidden_while_recalculating', async () => {
+    let defer = false
+    let release: (r: Response) => void = () => {}
+    serve({
+      'POST /api/crm/quotations/preview': (c) => {
+        const lines = c.body.lines.map((l: any, i: number) => qline({ line_no: i + 1, product_id: l.product_id, taxable_value: `${l.unit_price}.00`, line_total: `${l.unit_price}.00` }))
+        const res = json({ ...totals, lines, warnings: [], include_gst: true })
+        if (!defer) return res
+        return new Promise<Response>((r) => { release = () => r(res) })
+      },
+    })
+    const user = userEvent.setup()
+    renderAt(EDIT, '/sales/quotations/new')
+    await screen.findByLabelText('Terms')
+    await user.selectOptions(await screen.findByLabelText('Customer'), 'c1')
+    await user.click(screen.getByRole('button', { name: 'Add line' }))
+    await user.selectOptions(await screen.findByLabelText('Product 1'), 'p1')
+    await waitFor(() => expect(screen.getByLabelText('Unit price 1')).toHaveValue('50000.00'))
+    await user.click(screen.getByRole('button', { name: 'Add line' }))
+    await user.selectOptions(await screen.findByLabelText('Product 2'), 'p2')
+    await user.type(screen.getByLabelText('Unit price 2'), '10')
+    await waitFor(() => expect(within(screen.getAllByRole('row')[2]).getAllByText('10.00', { selector: 'td' }).length).toBeGreaterThan(0))
+    defer = true
+    await user.click(screen.getByRole('button', { name: 'Remove line 1' }))
+    // preview for the remaining line is pending: line 2's old figures must not show as line 1's
+    const rows = () => screen.getAllByRole('row')
+    await waitFor(() => expect(within(rows()[1]).queryByText('50,000.00', { selector: 'td' })).toBeNull())
+    expect(within(rows()[1]).queryByText('10.00', { selector: 'td' })).toBeNull()
+    expect(within(rows()[1]).getAllByText('…').length).toBeGreaterThan(0)
+    release(new Response())
+  })
+
+  it('convert_confirm_disabled_until_total_loads', async () => {
+    let release: (r: Response) => void = () => {}
+    serve({
+      'GET /api/crm/quotations/q1': () => json(quote({ status: 'accepted', include_gst: false })),
+      'POST /api/crm/quotations/preview': () => new Promise<Response>((r) => { release = r }),
+    })
+    const user = userEvent.setup()
+    renderAt([...EDIT, 'sales.create'], '/sales/quotations/q1')
+    await user.click(await screen.findByRole('button', { name: 'Convert to order' }))
+    const dialog = await screen.findByRole('alertdialog')
+    expect(within(dialog).getByRole('button', { name: 'Convert to order' })).toBeDisabled()
+    release(json({ ...totals, lines: [qline()], warnings: [], include_gst: true }))
+    await waitFor(() => expect(within(dialog).getByRole('button', { name: 'Convert to order' })).toBeEnabled())
+  })
+
+  it('edit_existing_quote_previews_with_id_and_puts', async () => {
+    const calls = serve({ 'GET /api/crm/quotations/q1': () => json(quote({ valid_until: '2020-01-01', is_expired: true, status: 'sent' })), 'PUT /api/crm/quotations/q1': () => json(quote()) })
+    const user = userEvent.setup()
+    renderAt(EDIT, '/sales/quotations/q1')
+    await user.click(await screen.findByRole('button', { name: 'Edit' }))
+    expect(await screen.findByLabelText('Valid until')).not.toHaveAttribute('min')
+    await waitFor(() => expect(calls.some((c) => c.path === '/api/crm/quotations/preview' && c.body.quotation_id === 'q1')).toBe(true))
+    await user.click(screen.getByRole('button', { name: 'Save quotation' }))
+    await waitFor(() => expect(calls.some((c) => c.method === 'PUT')).toBe(true))
+    expect(calls.find((c) => c.method === 'PUT')!.body).toEqual({
+      customer_id: 'c1', include_gst: true, valid_until: '2020-01-01', notes: null, terms: 'T&C',
+      lines: [{ product_id: 'p1', description: 'SSD 1TB', qty: '2', unit_price: '50000.00', discount_pct: '0' }],
+    })
   })
 
   it('search_validation', () => {

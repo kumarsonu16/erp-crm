@@ -125,7 +125,9 @@ export function QuotationEditor({ quotation, defaults, onDone, onCancel }: {
     onError: (e) => setError(e instanceof ActionError ? e.message : 'Something went wrong, try again.'),
   })
 
-  const priced = preview?.lines
+  // Per-line figures are matched by position: only trust them when they describe exactly these lines.
+  const pricedOk = !!preview && preview.lines.length === lines.length && preview.lines.every((l, i) => l.product_id === lines[i].product_id)
+  const priced = pricedOk && !calculating ? preview.lines : undefined
   return (
     <div className="flex flex-col gap-4">
       <div className="flex items-center gap-2">
@@ -140,7 +142,7 @@ export function QuotationEditor({ quotation, defaults, onDone, onCancel }: {
         </div>
         <div className="flex flex-col gap-1">
           <Label htmlFor="q-valid">Valid until</Label>
-          <Input id="q-valid" type="date" min={istToday()} value={validUntil} onChange={(e) => setValidUntil(e.target.value)} />
+          <Input id="q-valid" type="date" min={quotation ? undefined : istToday()} value={validUntil} onChange={(e) => setValidUntil(e.target.value)} />
         </div>
         <div className="flex items-end gap-2 pb-1">
           <input id="q-gst" type="checkbox" className="h-4 w-4" checked={includeGst} onChange={(e) => setIncludeGst(e.target.checked)} />
@@ -148,7 +150,7 @@ export function QuotationEditor({ quotation, defaults, onDone, onCancel }: {
         </div>
       </Card>
       <Card className="overflow-x-auto p-2">
-        <LinesEditor lines={lines} onChange={setLines} priced={priced} showGst={includeGst} disabled={save.isPending} />
+        <LinesEditor lines={lines} onChange={setLines} priced={priced} pending={calculating} showGst={includeGst} disabled={save.isPending} />
       </Card>
       <TotalsPanel totals={preview} showGst={includeGst} calculating={calculating} />
       {previewError && <ErrorNote message={previewError} />}

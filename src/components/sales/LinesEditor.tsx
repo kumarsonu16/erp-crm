@@ -42,11 +42,13 @@ const taxText = (p: PricedLine) => {
  * - `priced[i]`: server figures for `lines[i]` (taxable, tax, line total, cost, margin).
  * - `extraColumn`: one more column (e.g. "Reserved") rendered per line.
  */
-export function LinesEditor({ lines, onChange, priced, showGst, readOnly, disabled, extraColumn }: {
+export function LinesEditor({ lines, onChange, priced, pending, showGst, readOnly, disabled, extraColumn }: {
   lines: EditorLine[]
   /** Like a state setter: takes the next lines or an updater (async product picks need the latest lines). */
   onChange?: (next: EditorLine[] | ((prev: EditorLine[]) => EditorLine[])) => void
   priced?: (PricedLine | undefined)[]
+  /** Server figures are being recalculated: per-line figures show "…" instead of stale numbers. */
+  pending?: boolean
   showGst: boolean
   readOnly?: boolean
   disabled?: boolean
@@ -57,12 +59,19 @@ export function LinesEditor({ lines, onChange, priced, showGst, readOnly, disabl
   const patch = (key: number, p: Partial<EditorLine>) => onChange?.((prev) => prev.map((l) => (l.key === key ? { ...l, ...p } : l)))
   const known = new Map(lines.filter((l) => l.product_id).map((l) => [l.product_id, l.name]))
 
+  const update = (key: number, fn: (l: EditorLine) => EditorLine) => onChange?.((prev) => prev.map((l) => (l.key === key ? fn(l) : l)))
   const pick = async (key: number, product: { id: string; name: string } | null) => {
-    if (!product) return void patch(key, { product_id: '', name: '' })
-    patch(key, { product_id: product.id, name: product.name, description: product.name })
+    if (!product) return void update(key, (l) => ({ ...l, product_id: '', name: '' }))
+    // The description follows the product unless the user wrote their own.
+    update(key, (l) => ({
+      ...l, product_id: product.id, name: product.name,
+      description: l.description.trim() === '' || l.description === l.name ? product.name : l.description,
+    }))
     try {
       const { data } = await api.GET('/api/crm/products/{product_id}', { params: { path: { product_id: product.id } } })
-      if (data) patch(key, { unit_price: data.selling_price ?? '', unit: data.unit })
+      if (!data) return
+      // Default the price only into an empty field, and only if the line still has this product.
+      update(key, (l) => (l.product_id !== product.id ? l : { ...l, unit: data.unit, unit_price: l.unit_price.trim() === '' && data.selling_price ? data.selling_price : l.unit_price }))
     } catch {
       /* the user can type the price */
     }
@@ -85,7 +94,7 @@ export function LinesEditor({ lines, onChange, priced, showGst, readOnly, disabl
             {showGst && <TableHead>Tax</TableHead>}
             <TableHead className="text-right">Cost</TableHead>
             <TableHead className="text-right">Margin %</TableHead>
-            <TableHead className="text-right">Line total</TableHead>
+            <TableHead className="text-right">{showGst ? 'Line total' : 'Amount'}</TableHead>
             {extraColumn && <TableHead>{extraColumn.header}</TableHead>}
             {!readOnly && <TableHead><span className="sr-only">Remove</span></TableHead>}
           </TableRow>
@@ -96,7 +105,8 @@ export function LinesEditor({ lines, onChange, priced, showGst, readOnly, disabl
           )}
           {lines.map((l, i) => {
             const n = i + 1
-            const p = priced?.[i]
+            const p = pending ? undefined : priced?.[i]
+            const dash = pending ? '…' : '—'
             return (
               <TableRow key={l.key} className="align-top">
                 <TableCell>{n}</TableCell>
@@ -115,12 +125,12 @@ export function LinesEditor({ lines, onChange, priced, showGst, readOnly, disabl
                 <TableCell className={num}>
                   {readOnly ? l.discount_pct : <Input aria-label={`Discount % ${n}`} inputMode="decimal" className="w-20 text-right" value={l.discount_pct} disabled={locked} onChange={(e) => patch(l.key, { discount_pct: e.target.value })} />}
                 </TableCell>
-                {showGst && <TableCell className={num}>{p ? p.gst_rate : '—'}</TableCell>}
-                <TableCell className={num}>{p ? formatMoney(p.taxable_value) : '—'}</TableCell>
-                {showGst && <TableCell className="whitespace-nowrap text-xs">{p ? taxText(p) : '—'}</TableCell>}
-                <TableCell className={num}>{p?.cost != null ? formatMoney(p.cost) : '—'}</TableCell>
-                <TableCell className={num}>{p?.margin_pct != null ? p.margin_pct : '—'}</TableCell>
-                <TableCell className={num}>{p ? formatMoney(p.line_total) : '—'}</TableCell>
+                {showGst && <TableCell className={num}>{p ? p.gst_rate : dash}</TableCell>}
+                <TableCell className={num}>{p ? formatMoney(p.taxable_value) : dash}</TableCell>
+                {showGst && <TableCell className="whitespace-nowrap text-xs">{p ? taxText(p) : dash}</TableCell>}
+                <TableCell className={num}>{p?.cost != null ? formatMoney(p.cost) : dash}</TableCell>
+                <TableCell className={num}>{p?.margin_pct != null ? p.margin_pct : dash}</TableCell>
+                <TableCell className={num}>{p ? formatMoney(showGst ? p.line_total : p.taxable_value) : dash}</TableCell>
                 {extraColumn && <TableCell>{extraColumn.cell(l, i)}</TableCell>}
                 {!readOnly && (
                   <TableCell>

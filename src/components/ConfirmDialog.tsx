@@ -20,6 +20,7 @@ export interface ConfirmDialogProps {
   /** Label of the dismiss button (default "Cancel"). */
   cancelLabel?: string
   destructive?: boolean
+  confirmDisabled?: boolean
   onConfirm: () => void
   /** Extra content between the description and the buttons (e.g. a reason field). */
   children?: ReactNode
@@ -34,6 +35,7 @@ export function ConfirmDialog({
   confirmLabel,
   cancelLabel = 'Cancel',
   destructive,
+  confirmDisabled,
   onConfirm,
   children,
 }: ConfirmDialogProps) {
@@ -47,7 +49,7 @@ export function ConfirmDialog({
         {children}
         <AlertDialogFooter>
           <AlertDialogCancel>{cancelLabel}</AlertDialogCancel>
-          <AlertDialogAction variant={destructive ? 'destructive' : 'default'} onClick={onConfirm}>
+          <AlertDialogAction variant={destructive ? 'destructive' : 'default'} disabled={confirmDisabled} onClick={onConfirm}>
             {confirmLabel}
           </AlertDialogAction>
         </AlertDialogFooter>

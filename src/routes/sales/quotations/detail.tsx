@@ -58,6 +58,7 @@ function ConvertDialog({ quotation, open, onOpenChange, onConfirm }: { quotation
         </>
       }
       confirmLabel="Convert to order"
+      confirmDisabled={!total}
       cancelLabel="Keep quotation"
       onConfirm={onConfirm}
     >
