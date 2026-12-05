@@ -190,7 +190,6 @@ const orderDetail = createRoute({
     return <SalesOrderDetailPage key={id} id={id} />
   },
 })
-// List and detail are placeholders until Task 7.
 const invoices = createRoute({ getParentRoute: () => shell, path: '/sales/invoices', component: InvoicesPage, validateSearch: validateInvoicesSearch })
 const invoiceNew = createRoute({
   getParentRoute: () => shell,

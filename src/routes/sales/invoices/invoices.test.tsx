@@ -39,6 +39,7 @@ function serve(handlers: Record<string, (c: Calls) => Response> = {}) {
     calls.push(c)
     const h = handlers[`${req.method} ${url.pathname}`]
     if (h) return h(c)
+    if (url.pathname === '/api/crm/meta/states') return json([{ code: '27', name: 'Maharashtra' }, { code: '29', name: 'Karnataka' }])
     if (url.pathname === '/api/crm/sales-orders/o1') return json(order)
     if (url.pathname === '/api/crm/sales-invoices/i1') return json(draft)
     if (url.pathname === '/api/crm/products/p1') return json({ id: 'p1', tracking_type: 'serialized' })
@@ -273,8 +274,8 @@ const row = (id: string, number: string | null, date: string | null, status: str
 })
 const issued = {
   ...draft, id: 'i2', number: 'INV/26-27/00001', status: 'issued', invoice_date: '2026-12-05', customer_name: 'ZZ Traders',
-  customer_snapshot: { name: 'ZZ Traders', gstin: '27AAAAA0000A1Z5', billing_address: '1 Main Road, Pune' },
-  ship_to: null, place_of_supply: 'Maharashtra', irn: 'IRN123', irn_ack_no: null, irn_ack_date: null, eway_bill_number: 'EW99', eway_bill_date: null,
+  customer_snapshot: { name: 'ZZ Traders', gstin: '27AAAAA0000A1Z5', billing_address: { line1: '1 Main Road', line2: 'Near Park', city: 'Pune', pincode: '411001', state_code: '27' } },
+  ship_to: { line1: 'Plot 5', city: 'Bengaluru', pincode: '560001', state_code: '29' }, place_of_supply: 'Maharashtra', irn: 'IRN123', irn_ack_no: null, irn_ack_date: null, eway_bill_number: 'EW99', eway_bill_date: null,
   grand_total: '5900.00', taxable_total: '5000.00', cgst_total: '450.00', sgst_total: '450.00', igst_total: '0.00', round_off: '0.00', warnings: [],
   lines: [{
     id: 'il1', line_no: 1, product_id: 'p1', sales_order_line_id: 'l1', description: 'SSD 1TB', hsn_code: '8471', qty: '2', unit: 'nos', unit_price: '2500.00', discount_pct: '0',
@@ -372,6 +373,12 @@ describe('invoice detail', () => {
     expect(screen.getByText('S/N: SN-1001')).toBeVisible()
     expect(screen.getByText('27AAAAA0000A1Z5')).toBeVisible()
     expect(screen.getByText('Maharashtra')).toBeVisible()
+    expect(screen.getByText('1 Main Road')).toBeVisible()
+    expect(screen.getByText('Near Park')).toBeVisible()
+    expect(screen.getByText('Pune 411001')).toBeVisible()
+    expect(await screen.findByText('Karnataka')).toBeVisible()
+    expect(screen.getByText('Plot 5')).toBeVisible()
+    expect(screen.getByText('Bengaluru 560001')).toBeVisible()
     expect(screen.getByText('20.00%')).toBeVisible()
     expect(screen.getByText('IRN123')).toBeVisible()
     expect(screen.getByText('EW99')).toBeVisible()
@@ -379,6 +386,33 @@ describe('invoice detail', () => {
     expect(screen.queryByRole('button', { name: 'Cancel invoice' })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Edit IRN / e-way' })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Download PDF' })).toBeNull()
+  })
+
+  it('draft_ship_to_dash_when_empty', async () => {
+    serve()
+    renderPage(['invoices.view'], '/sales/invoices/i1', <InvoiceDetailPage id="i1" />)
+    await screen.findByRole('heading', { name: 'Draft' })
+    expect(within(screen.getByRole('heading', { name: 'Ship to' }).parentElement!).getByText('—')).toBeVisible()
+  })
+
+  it('cancelled_shows_reason_pdf_copy_and_no_actions', async () => {
+    serve({ 'GET /api/crm/sales-invoices/i2': () => json({ ...issued, status: 'cancelled', cancel_reason: 'Wrong customer' }) })
+    renderPage(['invoices.view', 'invoices.download', 'invoices.delete', 'invoices.edit'], '/sales/invoices/i2', <InvoiceDetailPage id="i2" />)
+    expect(await screen.findByText('Cancelled: Wrong customer')).toBeVisible()
+    expect(screen.getByLabelText('PDF copy')).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Download PDF' })).toBeVisible()
+    expect(screen.queryByRole('button', { name: 'Cancel invoice' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Edit IRN / e-way' })).toBeNull()
+  })
+
+  it('draft_pdf_has_no_copy_select_and_requests_original', async () => {
+    const calls = serve({ 'GET /api/crm/sales-invoices/i1/pdf': () => new Response('%PDF', { headers: { 'content-type': 'application/pdf' } }) })
+    vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: () => 'blob:x', revokeObjectURL: () => {} }))
+    const user = userEvent.setup()
+    renderPage(['invoices.view', 'invoices.download'], '/sales/invoices/i1', <InvoiceDetailPage id="i1" />)
+    await user.click(await screen.findByRole('button', { name: 'Download PDF' }))
+    expect(screen.queryByLabelText('PDF copy')).toBeNull()
+    await waitFor(() => expect(calls.find((c) => c.path.endsWith('/pdf'))?.search.get('copy')).toBe('original'))
   })
 
   it('cancel_needs_reason_and_shows_warning', async () => {

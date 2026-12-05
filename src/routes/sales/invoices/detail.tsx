@@ -3,6 +3,7 @@ import { Link, useNavigate } from '@tanstack/react-router'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import { invalidateInvoices, InvoiceError, invoiceKey, invoiceQueryOptions, type Invoice } from '@/api/invoices'
+import { type State, useStates } from '@/api/meta'
 import { useAuth } from '@/auth/AuthProvider'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
 import { ErrorNote, WarningsList } from '@/components/sales/notes'
@@ -28,27 +29,25 @@ const SELECT_CLASS = 'h-8 rounded-md border border-input bg-card px-2 text-sm'
 const TEXTAREA_CLASS = 'rounded-md border border-input bg-card px-2 py-1 text-sm'
 const CANCEL_WARNING = "Cancel only if this invoice hasn't been reported in GSTR-1. Otherwise a credit note is needed (coming later)."
 
-/** Snapshot values are free-form JSON: a string, or an object of address parts. */
-function text(v: unknown): string {
-  if (typeof v === 'string') return v
-  if (v && typeof v === 'object') return Object.values(v).filter((x) => typeof x === 'string' && x.trim()).join(', ')
-  return ''
+/** Address dict (line1, line2, city, pincode, state_code) as printed lines, like the PDF. */
+function addressLines(a: unknown, states: State[]): string[] {
+  if (!a || typeof a !== 'object') return []
+  const d = a as Record<string, unknown>
+  const str = (k: string) => (typeof d[k] === 'string' ? (d[k] as string).trim() : '')
+  const code = str('state_code')
+  const state = code ? (states.find((x) => x.code === code)?.name ?? code) : ''
+  return [str('line1'), str('line2'), [str('city'), str('pincode')].filter(Boolean).join(' '), state].filter(Boolean)
 }
 
-function Party({ title, party, extra }: { title: string; party: Record<string, unknown> | null; extra?: string | null }) {
-  const name = text(party?.name)
-  const gstin = text(party?.gstin)
-  const address = text(party?.billing_address ?? party?.address ?? party?.shipping_address)
-  const rest = party && !party.name && !party.billing_address && !party.address && !party.shipping_address ? text(party) : ''
+function Party({ title, name, gstin, lines, extra }: { title: string; name?: string; gstin?: string; lines: string[]; extra?: string | null }) {
   return (
     <Card className="flex flex-col gap-1 p-4 text-sm">
       <h2 className="font-semibold">{title}</h2>
       {name && <p>{name}</p>}
       {gstin && <p>GSTIN: <span>{gstin}</span></p>}
-      {address && <p>{address}</p>}
-      {rest && <p>{rest}</p>}
+      {lines.map((l, i) => <p key={i}>{l}</p>)}
       {extra && <p>Place of supply: <span>{extra}</span></p>}
-      {!party && !extra && <p className="text-muted-foreground">—</p>}
+      {!name && !gstin && lines.length === 0 && !extra && <p className="text-muted-foreground">—</p>}
     </Card>
   )
 }
@@ -109,6 +108,8 @@ function InvoiceView({ invoice }: { invoice: Invoice }) {
   const [reason, setReason] = useState('')
   const [copy, setCopy] = useState<Copy>('original')
   const canDraft = can(permissions, 'invoices.create')
+  const states = useStates()
+  const snap = invoice.customer_snapshot ?? {}
 
   const fail = (e: unknown) => {
     const msg = e instanceof ActionError ? e.message : 'Something went wrong, try again.'
@@ -175,7 +176,7 @@ function InvoiceView({ invoice }: { invoice: Invoice }) {
   })
   const pdf = useMutation({
     mutationFn: async () => {
-      const { data, error: err, response } = await api.GET('/api/crm/sales-invoices/{invoice_id}/pdf', { params: { path: { invoice_id: id }, query: { copy } }, parseAs: 'blob' })
+      const { data, error: err, response } = await api.GET('/api/crm/sales-invoices/{invoice_id}/pdf', { params: { path: { invoice_id: id }, query: { copy: status === 'draft' ? 'original' : copy } }, parseAs: 'blob' })
       if (!data) throw new ActionError(formatApiError(err, response.status, 'Could not download the PDF.').message)
       saveBlob(data as Blob, pdfName(invoice.number ?? 'invoice'))
     },
@@ -210,11 +211,11 @@ function InvoiceView({ invoice }: { invoice: Invoice }) {
               <Button type="button" variant="outline" className="text-destructive" disabled={busy} onClick={open(setDeleting)}>Delete</Button>
             </>
           )}
-          {status === 'issued' && can(permissions, 'invoices.download') && (
+          {can(permissions, 'invoices.download') && (
             <>
-              <select aria-label="PDF copy" className={SELECT_CLASS} value={copy} onChange={(e) => setCopy(e.target.value as Copy)}>
+              {status !== 'draft' && <select aria-label="PDF copy" className={SELECT_CLASS} value={copy} onChange={(e) => setCopy(e.target.value as Copy)}>
                 {COPIES.map(([v, label]) => <option key={v} value={v}>{label}</option>)}
-              </select>
+              </select>}
               <Button type="button" variant="outline" disabled={pdf.isPending} onClick={() => { setError(null); pdf.mutate() }}>Download PDF</Button>
             </>
           )}
@@ -229,8 +230,14 @@ function InvoiceView({ invoice }: { invoice: Invoice }) {
       {error && <ErrorNote message={error} />}
       {status === 'cancelled' && <p className="text-sm text-destructive">Cancelled{invoice.cancel_reason ? `: ${invoice.cancel_reason}` : ''}</p>}
       <div className="grid gap-3 sm:grid-cols-2">
-        <Party title="Bill to" party={invoice.customer_snapshot} extra={invoice.place_of_supply} />
-        <Party title="Ship to" party={invoice.ship_to} />
+        <Party
+          title="Bill to"
+          name={typeof snap.name === 'string' ? snap.name : invoice.customer_name}
+          gstin={typeof snap.gstin === 'string' ? snap.gstin : undefined}
+          lines={addressLines(snap.billing_address, states)}
+          extra={invoice.place_of_supply}
+        />
+        <Party title="Ship to" lines={addressLines(invoice.ship_to, states)} />
       </div>
       <Card className="overflow-x-auto p-2">
         <Table>
