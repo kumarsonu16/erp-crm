@@ -6,7 +6,9 @@ import { Input } from '@/components/ui/input'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { ProductPicker } from '@/routes/inventory/opening/ProductPicker'
 import { formatMoney, parseFixed } from '@/routes/purchases/money'
-import { blankLine, type EditorLine } from './lines'
+import { blankLine, type EditorLine, gstRateValid } from './lines'
+
+const GST_SUGGESTIONS = ['0', '0.25', '3', '5', '12', '18', '28', '40']
 
 /** Server-computed figures for one line (preview or saved document). */
 export interface PricedLine {
@@ -91,6 +93,7 @@ export function LinesEditor({ lines, onChange, priced, pending, showGst, readOnl
   const num = 'text-right tabular-nums'
   return (
     <div className="flex flex-col gap-2">
+      {showGst && !readOnly && <datalist id="gst-rate-options">{GST_SUGGESTIONS.map((r) => <option key={r} value={r} />)}</datalist>}
       <Table>
         <TableHeader>
           <TableRow>
@@ -136,7 +139,25 @@ export function LinesEditor({ lines, onChange, priced, pending, showGst, readOnl
                 <TableCell className={num}>
                   {readOnly ? l.discount_pct : <Input aria-label={`Discount % ${n}`} inputMode="decimal" className="w-20 text-right" value={l.discount_pct} disabled={locked} onChange={(e) => patch(l.key, { discount_pct: e.target.value })} />}
                 </TableCell>
-                {showGst && <TableCell className={num}>{p ? p.gst_rate : dash}</TableCell>}
+                {showGst && (
+                  <TableCell className={num}>
+                    {readOnly ? (p ? p.gst_rate : dash) : (
+                      <div className="flex flex-col items-end gap-1">
+                        <Input
+                          aria-label={`GST % line ${n}`} inputMode="decimal" list="gst-rate-options" className="w-20 text-right"
+                          value={l.gstRate !== '' ? l.gstRate : (p ? String(p.gst_rate) : '')} disabled={locked}
+                          aria-invalid={!gstRateValid(l.gstRate) || undefined}
+                          onFocus={(e) => e.currentTarget.select()}
+                          onChange={(e) => patch(l.key, { gstRate: e.target.value })}
+                        />
+                        {!gstRateValid(l.gstRate) && <span role="alert" className="text-xs text-destructive">GST % must be 0–100 with up to 2 decimals</span>}
+                        {l.gstRate.trim() !== '' && (
+                          <Button type="button" variant="ghost" size="sm" className="h-auto px-1 py-0 text-xs underline" aria-label={`Use HSN rate line ${n}`} disabled={locked} onClick={() => patch(l.key, { gstRate: '' })}>Use HSN rate</Button>
+                        )}
+                      </div>
+                    )}
+                  </TableCell>
+                )}
                 <TableCell className={num}>{p ? formatMoney(p.taxable_value) : dash}</TableCell>
                 {showGst && <TableCell className="whitespace-nowrap text-xs">{p ? taxText(p) : dash}</TableCell>}
                 <TableCell className={num}>{p?.cost != null ? formatMoney(p.cost) : dash}</TableCell>

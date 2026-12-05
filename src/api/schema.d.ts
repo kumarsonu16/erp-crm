@@ -2917,6 +2917,8 @@ export interface components {
              * @default 0
              */
             discount_pct: number | string;
+            /** Gst Rate */
+            gst_rate?: number | string | null;
             /** Id */
             id?: string | null;
             /**
@@ -2941,6 +2943,8 @@ export interface components {
             discount_pct: string;
             /** Gst Rate */
             gst_rate: string;
+            /** Gst Rate Manual */
+            gst_rate_manual: boolean;
             /** Hsn Code */
             hsn_code: string | null;
             /** Id */
@@ -3269,6 +3273,8 @@ export interface components {
              * @default 0
              */
             discount_pct: number | string;
+            /** Gst Rate */
+            gst_rate?: number | string | null;
             /** Id */
             id?: string | null;
             /**
@@ -3295,6 +3301,8 @@ export interface components {
             discount_pct: string;
             /** Gst Rate */
             gst_rate: string;
+            /** Gst Rate Manual */
+            gst_rate_manual: boolean;
             /** Hsn Code */
             hsn_code: string | null;
             /** Id */

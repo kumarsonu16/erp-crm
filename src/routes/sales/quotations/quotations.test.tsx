@@ -425,8 +425,95 @@ describe('quotations', () => {
     await waitFor(() => expect(calls.some((c) => c.method === 'PUT')).toBe(true))
     expect(calls.find((c) => c.method === 'PUT')!.body).toEqual({
       customer_id: 'c1', include_gst: true, valid_until: '2020-01-01', notes: '', terms: 'T&C',
-      lines: [{ id: 'l1', product_id: 'p1', description: 'SSD 1TB', qty: '2', unit_price: '50000.00', discount_pct: '0' }],
+      lines: [{ id: 'l1', product_id: 'p1', description: 'SSD 1TB', qty: '2', unit_price: '50000.00', discount_pct: '0', gst_rate: null }],
     })
+  })
+
+  async function newQuoteWithLine(calls_: Parameters<typeof serve>[0] = {}) {
+    const calls = serve(calls_)
+    const user = userEvent.setup()
+    renderAt(EDIT, '/sales/quotations/new')
+    await user.type(await screen.findByLabelText('Search customer'), 'Glo')
+    await user.selectOptions(await screen.findByLabelText('Customer'), 'c1')
+    await user.click(screen.getByRole('button', { name: 'Add line' }))
+    await user.selectOptions(await screen.findByLabelText('Product 1'), 'p1')
+    await waitFor(() => expect(screen.getByLabelText('Unit price 1')).toHaveValue('50000.00'))
+    return { calls, user }
+  }
+  const lastPreview = (calls: Calls[]) => calls.filter((c) => c.path === '/api/crm/quotations/preview').at(-1)!
+
+  it('gst_rate_input_shows_priced_rate_and_sends_typed_rate_then_hsn_reset', async () => {
+    const { calls, user } = await newQuoteWithLine({ 'POST /api/crm/quotations': () => json(quote(), 201) })
+    const input = screen.getByLabelText('GST % line 1')
+    await waitFor(() => expect(input).toHaveValue('18'))
+    expect(screen.queryByLabelText('Use HSN rate line 1')).not.toBeInTheDocument()
+    expect(lastPreview(calls).body.lines[0].gst_rate).toBeNull()
+    expect(document.querySelectorAll('datalist option')).toHaveLength(8)
+    expect(Array.from(document.querySelectorAll('datalist option')).map((o) => o.getAttribute('value'))).toEqual(['0', '0.25', '3', '5', '12', '18', '28', '40'])
+    await user.type(input, '12', { initialSelectionStart: 0, initialSelectionEnd: 2 })
+    await waitFor(() => expect(lastPreview(calls).body.lines[0].gst_rate).toBe('12'))
+    await user.click(screen.getByRole('button', { name: 'Save quotation' }))
+    await waitFor(() => expect(calls.some((c) => c.method === 'POST' && c.path === '/api/crm/quotations')).toBe(true))
+    expect(calls.find((c) => c.method === 'POST' && c.path === '/api/crm/quotations')!.body.lines[0].gst_rate).toBe('12')
+  })
+
+  it('use_hsn_rate_button_sends_null', async () => {
+    const { calls, user } = await newQuoteWithLine()
+    await user.type(screen.getByLabelText('GST % line 1'), '12', { initialSelectionStart: 0, initialSelectionEnd: 2 })
+    await user.click(await screen.findByLabelText('Use HSN rate line 1'))
+    await waitFor(() => expect(lastPreview(calls).body.lines[0].gst_rate).toBeNull())
+    expect(screen.queryByLabelText('Use HSN rate line 1')).not.toBeInTheDocument()
+  })
+
+  it('gst_rate_invalid_shows_error_and_blocks_save', async () => {
+    const { calls, user } = await newQuoteWithLine()
+    const input = screen.getByLabelText('GST % line 1')
+    for (const bad of ['101', '12.345', '-1']) {
+      await user.clear(input)
+      await user.type(input, bad)
+      expect(await screen.findByText('GST % must be 0–100 with up to 2 decimals')).toBeVisible()
+    }
+    await user.click(screen.getByRole('button', { name: 'Save quotation' }))
+    expect(calls.some((c) => c.method === 'POST' && c.path === '/api/crm/quotations')).toBe(false)
+  })
+
+  it('gst_rate_hidden_without_gst', async () => {
+    const { user } = await newQuoteWithLine()
+    await user.click(screen.getByLabelText('Include GST?'))
+    expect(screen.queryByLabelText('GST % line 1')).not.toBeInTheDocument()
+  })
+
+  it('rate_mismatch_warning_is_shown', async () => {
+    await newQuoteWithLine({
+      'POST /api/crm/quotations/preview': (c) => json({ ...totals, lines: [qline()], warnings: [{ code: 'rate_mismatch', line_no: 1, message: 'Rate differs from HSN rate' }], include_gst: c.body.include_gst }),
+    })
+    expect(await screen.findByText(/Rate differs from HSN rate/)).toBeVisible()
+  })
+
+  it('edit_resends_manual_gst_rate_and_nulls_hsn_lines', async () => {
+    const calls = serve({
+      'GET /api/crm/quotations/q1': () => json(quote({ lines: [qline({ gst_rate: '12', gst_rate_manual: true }), qline({ id: 'l2', line_no: 2, gst_rate_manual: false })] })),
+      'PUT /api/crm/quotations/q1': () => json(quote()),
+    })
+    const user = userEvent.setup()
+    renderAt(EDIT, '/sales/quotations/q1')
+    await user.click(await screen.findByRole('button', { name: 'Edit' }))
+    await waitFor(() => expect(screen.getByLabelText('GST % line 1')).toHaveValue('12'))
+    await waitFor(() => expect(lastPreview(calls).body.lines.map((l: any) => l.gst_rate)).toEqual(['12', null]))
+    await user.click(screen.getByRole('button', { name: 'Save quotation' }))
+    await waitFor(() => expect(calls.some((c) => c.method === 'PUT')).toBe(true))
+    expect(calls.find((c) => c.method === 'PUT')!.body.lines.map((l: any) => l.gst_rate)).toEqual(['12', null])
+  })
+
+  it('convert_preview_resends_manual_gst_rate', async () => {
+    const calls = serve({
+      'GET /api/crm/quotations/q1': () => json(quote({ status: 'accepted', include_gst: false, lines: [qline({ gst_rate: '12', gst_rate_manual: true }), qline({ id: 'l2', line_no: 2, gst_rate_manual: false })] })),
+    })
+    const user = userEvent.setup()
+    renderAt([...EDIT, 'sales.create'], '/sales/quotations/q1')
+    await user.click(await screen.findByRole('button', { name: 'Convert to order' }))
+    await waitFor(() => expect(calls.some((c) => c.path === '/api/crm/quotations/preview')).toBe(true))
+    expect(lastPreview(calls).body.lines.map((l: any) => l.gst_rate)).toEqual(['12', null])
   })
 
   it('search_validation', () => {

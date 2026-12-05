@@ -405,4 +405,21 @@ describe('sales orders', () => {
     await waitFor(() => expect(calls.some((c) => c.method === 'PUT')).toBe(true))
     expect(ids(calls.find((c) => c.method === 'PUT')!.body)).toEqual(['lb', null])
   })
+
+  it('edit_loads_manual_gst_rate_and_resends_it', async () => {
+    const calls = serve({
+      'GET /api/crm/sales-orders/o1': () => json(order({ lines: [oline({ id: 'la', gst_rate: '12', gst_rate_manual: true }), oline({ id: 'lb', line_no: 2, gst_rate_manual: false })] })),
+      'PUT /api/crm/sales-orders/o1': () => json(order()),
+    })
+    const user = userEvent.setup()
+    renderAt(EDIT, '/sales/orders/o1')
+    await user.click(await screen.findByRole('button', { name: 'Edit' }))
+    expect(await screen.findByLabelText('GST % line 1')).toHaveValue('12')
+    expect(screen.getByLabelText('Use HSN rate line 1')).toBeVisible()
+    expect(screen.queryByLabelText('Use HSN rate line 2')).not.toBeInTheDocument()
+    await waitFor(() => expect(calls.some((c) => c.path === '/api/crm/sales-orders/preview')).toBe(true))
+    await user.click(screen.getByRole('button', { name: 'Save order' }))
+    await waitFor(() => expect(calls.some((c) => c.method === 'PUT')).toBe(true))
+    expect(calls.find((c) => c.method === 'PUT')!.body.lines.map((l: any) => l.gst_rate)).toEqual(['12', null])
+  })
 })

@@ -46,7 +46,7 @@ export function OrderEditor({ order, onDone, onCancel }: {
       if (!customer) throw new ActionError('Choose a customer')
       if (lines.length === 0) throw new ActionError('Add at least one line')
       const bad = lines.findIndex((l) => !lineIsComplete(l))
-      if (bad >= 0) throw new ActionError(`Line ${bad + 1}: choose a product, a quantity above 0, a price and a discount between 0 and 100`)
+      if (bad >= 0) throw new ActionError(`Line ${bad + 1}: choose a product, a quantity above 0, a price, a discount between 0 and 100 and a GST % between 0 and 100`)
       const body = { customer_id: customer.id, ...head, lines: linesBody }
       const res = order
         ? await api.PUT('/api/crm/sales-orders/{order_id}', { params: { path: { order_id: order.id } }, body })

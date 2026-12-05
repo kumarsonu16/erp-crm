@@ -8,7 +8,7 @@ import { useAuth } from '@/auth/AuthProvider'
 import { ErrorNote, WarningsList } from '@/components/sales/notes'
 import { CustomerPicker, type PickedCustomer } from '@/components/sales/CustomerPicker'
 import { LinesEditor } from '@/components/sales/LinesEditor'
-import { type EditorLine, lineBody, lineIsComplete, nextLineKey } from '@/components/sales/lines'
+import { type EditorLine, lineBody, lineIsComplete, nextLineKey, storedGstRate } from '@/components/sales/lines'
 import { TotalsPanel } from '@/components/sales/TotalsPanel'
 import { useServerPreview } from '@/components/sales/useServerPreview'
 import { Button } from '@/components/ui/button'
@@ -37,7 +37,7 @@ export function QuotationEditor({ quotation, defaults, onDone, onCancel }: {
   const [lines, setLines] = useState<EditorLine[]>(() =>
     (quotation?.lines ?? []).map((l) => ({
       key: nextLineKey(), product_id: l.product_id, name: l.description, description: l.description, qty: l.qty,
-      unit_price: l.unit_price, discount_pct: l.discount_pct, unit: l.unit, savedLineId: l.id ?? undefined,
+      unit_price: l.unit_price, discount_pct: l.discount_pct, gstRate: storedGstRate(l), unit: l.unit, savedLineId: l.id ?? undefined,
     })),
   )
   const [error, setError] = useState<string | null>(null)
@@ -53,7 +53,7 @@ export function QuotationEditor({ quotation, defaults, onDone, onCancel }: {
       if (!customer) throw new ActionError('Choose a customer')
       if (lines.length === 0) throw new ActionError('Add at least one line')
       const bad = lines.findIndex((l) => !lineIsComplete(l))
-      if (bad >= 0) throw new ActionError(`Line ${bad + 1}: choose a product, a quantity above 0, a price and a discount between 0 and 100`)
+      if (bad >= 0) throw new ActionError(`Line ${bad + 1}: choose a product, a quantity above 0, a price, a discount between 0 and 100 and a GST % between 0 and 100`)
       const body = {
         customer_id: customer.id, include_gst: includeGst, valid_until: validUntil || null,
         // Always sent: an empty string clears the field (left out would keep it / take the company default).

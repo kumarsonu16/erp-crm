@@ -12,6 +12,7 @@ import { TotalsPanel } from '@/components/sales/TotalsPanel'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { formatApiError } from '@/lib/apiError'
+import { storedGstRate } from '@/components/sales/lines'
 import { can } from '@/lib/can'
 import { formatDate } from '@/lib/date'
 import { ActionError } from '@/lib/recordDetail'
@@ -25,7 +26,7 @@ const DONE: Record<Action, string> = { send: 'sent', accept: 'marked accepted', 
 function toEditorLines(q: Quotation): EditorLine[] {
   return q.lines.map((l, i) => ({
     key: i + 1, product_id: l.product_id, name: l.description, description: l.description, qty: l.qty,
-    unit_price: l.unit_price, discount_pct: l.discount_pct, unit: l.unit,
+    unit_price: l.unit_price, discount_pct: l.discount_pct, gstRate: storedGstRate(l), unit: l.unit,
   }))
 }
 
@@ -40,7 +41,7 @@ function ConvertDialog({ quotation, open, onOpenChange, onConfirm }: { quotation
       const { data, error, response } = await api.POST('/api/crm/quotations/preview', {
         body: {
           customer_id: quotation.customer_id, include_gst: true, quotation_id: quotation.id,
-          lines: quotation.lines.map((l) => ({ id: l.id ?? null, product_id: l.product_id, description: l.description, qty: l.qty, unit_price: l.unit_price, discount_pct: l.discount_pct })),
+          lines: quotation.lines.map((l) => ({ id: l.id ?? null, product_id: l.product_id, description: l.description, qty: l.qty, unit_price: l.unit_price, discount_pct: l.discount_pct, gst_rate: l.gst_rate_manual ? String(l.gst_rate) : null })),
         },
       })
       if (!data) throw new Error(formatApiError(error, response.status, 'Could not calculate the order total.').message)
