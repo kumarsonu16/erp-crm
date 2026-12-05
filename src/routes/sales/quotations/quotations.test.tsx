@@ -466,6 +466,26 @@ describe('quotations', () => {
     expect(screen.queryByLabelText('Use HSN rate line 1')).not.toBeInTheDocument()
   })
 
+  it('changing_product_clears_manual_gst_rate', async () => {
+    const { calls, user } = await newQuoteWithLine()
+    await user.type(screen.getByLabelText('GST % line 1'), '12')
+    await waitFor(() => expect(lastPreview(calls).body.lines[0].gst_rate).toBe('12'))
+    await user.selectOptions(screen.getByLabelText('Product 1'), 'p2')
+    await waitFor(() => expect(screen.getByLabelText('GST % line 1')).toHaveValue(''))
+    expect(screen.queryByLabelText('Use HSN rate line 1')).not.toBeInTheDocument()
+  })
+
+  it('manual_gst_rate_visible_and_clearable_when_gst_off', async () => {
+    const { calls, user } = await newQuoteWithLine()
+    await user.type(screen.getByLabelText('GST % line 1'), '12')
+    await user.click(screen.getByLabelText('Include GST?'))
+    expect(screen.queryByLabelText('GST % line 1')).not.toBeInTheDocument()
+    expect(screen.getByText('GST 12% (set manually)')).toBeVisible()
+    await user.click(screen.getByLabelText('Use HSN rate line 1'))
+    expect(screen.queryByText(/set manually/)).not.toBeInTheDocument()
+    await waitFor(() => expect(lastPreview(calls).body.lines[0].gst_rate).toBeNull())
+  })
+
   it('gst_rate_invalid_shows_error_and_blocks_save', async () => {
     const { calls, user } = await newQuoteWithLine()
     const input = screen.getByLabelText('GST % line 1')

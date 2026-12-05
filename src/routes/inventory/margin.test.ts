@@ -1,6 +1,13 @@
-import { marginFromPrice, priceFromMargin } from './margin'
+import { hasCost, marginFromPrice, priceFromMargin } from './margin'
 
 describe('margin helpers', () => {
+  it('hasCost is true only for a positive cost', () => {
+    expect(hasCost('2966.1000')).toBe(true)
+    expect(hasCost('0.0000')).toBe(false)
+    expect(hasCost('-1')).toBe(false)
+    expect(hasCost(null)).toBe(false)
+    expect(hasCost(undefined)).toBe(false)
+  })
   const cost = '2966.1000'
   it('price from margin', () => {
     expect(priceFromMargin('20', cost)).toBe('3707.63')

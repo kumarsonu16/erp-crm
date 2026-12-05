@@ -209,7 +209,9 @@ describe('ProductDetailPage', () => {
     const user = userEvent.setup()
     expect(await screen.findByLabelText('Name')).toBeVisible()
     expect(screen.queryByLabelText(/on hand/i)).not.toBeInTheDocument()
-    expect(screen.queryByRole('textbox', { name: /on hand|avg/i })).not.toBeInTheDocument()
+    // Cost is shown read-only (with cost, as below); no editable cost / quantity textbox exists.
+    const editable = screen.queryAllByRole('textbox', { name: /cost|on hand|avg/i }).filter((el) => !el.hasAttribute('readonly'))
+    expect(editable).toEqual([])
     const gst = screen.getByLabelText('GST %')
     await user.clear(gst)
     await user.type(gst, '12')
@@ -528,11 +530,34 @@ describe('ProductDetailPage', () => {
       expect(patches(calls)).toHaveLength(0)
     })
 
+    it('margin_hint_is_only_referenced_when_rendered', async () => {
+      serve(withCost)
+      renderDetail(ALL)
+      const margin = await screen.findByLabelText('Margin %')
+      expect(margin).not.toHaveAttribute('aria-describedby')
+      const user = userEvent.setup()
+      await user.type(margin, '100')
+      const hint = screen.getByText('Margin must be below 100%')
+      expect(margin).toHaveAttribute('aria-describedby', hint.id)
+    })
+
+    it('margin_input_resets_to_computed_after_save', async () => {
+      const calls = serve(withCost)
+      renderDetail(ALL)
+      const user = userEvent.setup()
+      const margin = await screen.findByLabelText('Margin %')
+      await user.type(margin, '20')
+      await user.click(screen.getByRole('button', { name: 'Save' }))
+      await waitFor(() => expect(patches(calls)).toHaveLength(1))
+      await waitFor(() => expect(margin).toHaveValue('20.00'))
+    })
+
     it('disables margin when there is no cost', async () => {
       serve({ avg_cost: '0.0000' })
       renderDetail(ALL)
       expect(await screen.findByLabelText('Margin %')).toBeDisabled()
       expect(screen.getByText('Margin appears once the product has a purchase cost')).toBeVisible()
+      expect(screen.getByLabelText('Margin %')).toHaveAttribute('aria-describedby', screen.getByText('Margin appears once the product has a purchase cost').id)
     })
   })
 })

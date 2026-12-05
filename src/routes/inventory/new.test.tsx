@@ -52,6 +52,23 @@ describe('NewProductPage', () => {
     expect(screen.getByText('Margin appears once the product has a purchase cost')).toBeVisible()
   })
 
+  it('new_product_margin_cannot_block_save_without_cost', async () => {
+    // A new product has no cost, so Margin % is disabled and a margin >= 100 can't be entered.
+    const posts: unknown[] = []
+    mockFetch(async (req) => {
+      if (req.method === 'POST') { posts.push(JSON.parse(await req.text())); return json({ id: 'np1', name: 'X' }, 201) }
+      return new URL(req.url).pathname === '/api/crm/categories' ? json([]) : json({ items: [], total: 0 })
+    })
+    renderNew(['products.create'])
+    const user = userEvent.setup()
+    await user.type(await screen.findByLabelText('Name'), 'X')
+    await user.type(screen.getByLabelText('Margin %'), '100')
+    expect(screen.getByLabelText('Margin %')).toHaveValue('')
+    expect(screen.queryByText('Margin must be below 100%')).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Create product' }))
+    await waitFor(() => expect(posts).toHaveLength(1))
+  })
+
   it('shows_server_error', async () => {
     mockFetch((req) => (req.method === 'POST' ? json({ detail: 'Part code already used by another product' }, 409) : new URL(req.url).pathname === '/api/crm/categories' ? json([]) : json({ items: [], total: 0 })))
     renderNew(['products.create'])

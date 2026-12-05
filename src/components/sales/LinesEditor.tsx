@@ -69,9 +69,11 @@ export function LinesEditor({ lines, onChange, priced, pending, showGst, readOnl
   const update = (key: number, fn: (l: EditorLine) => EditorLine) => onChange?.((prev) => prev.map((l) => (l.key === key ? fn(l) : l)))
   const pick = async (key: number, product: { id: string; name: string } | null) => {
     if (!product) return void update(key, (l) => ({ ...l, product_id: '', name: '' }))
+    // A manual GST rate belongs to the old product: the new one starts on its HSN rate.
     // The description follows the product unless the user wrote their own.
     update(key, (l) => ({
       ...l, product_id: product.id, name: product.name,
+      gstRate: l.product_id === product.id ? l.gstRate : '',
       description: l.description.trim() === '' || l.description === l.name ? product.name : l.description,
     }))
     try {
@@ -126,6 +128,12 @@ export function LinesEditor({ lines, onChange, priced, pending, showGst, readOnl
                 <TableCell>{n}</TableCell>
                 <TableCell className="min-w-48">
                   {readOnly ? l.name : <ProductPicker n={n} value={l.product_id} known={known} disabled={locked} onPick={(x) => void pick(l.key, x)} />}
+                  {!showGst && !readOnly && l.gstRate.trim() !== '' && (
+                    <div className="mt-1 flex items-center gap-2 text-xs text-muted-foreground">
+                      <span>GST {l.gstRate.trim()}% (set manually)</span>
+                      <Button type="button" variant="ghost" size="sm" className="h-auto px-1 py-0 text-xs underline" aria-label={`Use HSN rate line ${n}`} disabled={locked} onClick={() => patch(l.key, { gstRate: '' })}>Use HSN rate</Button>
+                    </div>
+                  )}
                 </TableCell>
                 <TableCell className="min-w-40">
                   {readOnly ? l.description : <Input aria-label={`Description ${n}`} value={l.description} disabled={locked} onChange={(e) => patch(l.key, { description: e.target.value })} />}

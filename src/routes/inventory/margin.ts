@@ -20,6 +20,9 @@ const positiveCost = (cost: string | null) => {
   return c !== null && c > 0n ? c : null
 }
 
+/** True when the product has a positive average cost (margin is computable). */
+export const hasCost = (cost: string | null | undefined) => positiveCost(cost ?? null) !== null
+
 /** Margin % = (price - cost) / price * 100, 2 dp; null when not computable. */
 export function marginFromPrice(price: string, cost: string | null): string | null {
   const c = positiveCost(cost)

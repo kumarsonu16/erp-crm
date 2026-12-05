@@ -7,7 +7,7 @@ import { useAuth } from '@/auth/AuthProvider'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { formatMoney } from '../purchases/money'
-import { marginFromPrice, priceFromMargin } from './margin'
+import { hasCost as costKnown, marginFromPrice, priceFromMargin } from './margin'
 import { LABELS, type ProductValues, TEXT_FIELDS } from './productForm'
 
 type Detail = components['schemas']['ProductDetail']
@@ -85,6 +85,7 @@ export function ProductFields({
 }) {
   const { api } = useAuth()
   const { register, formState, control, setValue } = form
+  const { isDirty } = formState
   const brands = useQuery({
     queryKey: brandsKey({ status: 'active', limit: 200 }),
     queryFn: async () => {
@@ -109,9 +110,15 @@ export function ProductFields({
   const price = useWatch({ control, name: 'selling_price' })
   // Margin % is local only; non-null while the user is typing in it (it is then never recomputed).
   const [marginInput, setMarginInput] = useState<string | null>(null)
-  const hasCost = marginFromPrice('1', cost ?? null) !== null || priceFromMargin('0', cost ?? null) !== null
+  const hasCost = costKnown(cost)
   const marginValue = marginInput ?? marginFromPrice(price ?? '', cost ?? null) ?? ''
   const marginTooHigh = marginInput !== null && /^-?\d+(\.\d+)?$/.test(marginInput.trim()) && priceFromMargin(marginInput.trim(), cost ?? null) === null && hasCost
+  // A reset (save, refetch) or a new cost drops what was typed in Margin % so it shows the computed figure.
+  const [seen, setSeen] = useState({ isDirty, cost })
+  if (seen.isDirty !== isDirty || seen.cost !== cost) {
+    setSeen({ isDirty, cost })
+    if (!isDirty || seen.cost !== cost) setMarginInput(null)
+  }
   useEffect(() => { onMarginInvalid?.(marginTooHigh) }, [marginTooHigh, onMarginInvalid])
   const activeNodes = (nodes: { id: string; name: string; status: string }[]): Opt[] =>
     nodes.filter((n) => n.status === 'active').map((n) => ({ id: n.id, name: n.name }))
@@ -144,7 +151,7 @@ export function ProductFields({
           value={marginValue}
           disabled={!hasCost}
           aria-invalid={marginTooHigh}
-          aria-describedby="p-margin-hint"
+          aria-describedby={marginTooHigh || !hasCost ? 'p-margin-hint' : undefined}
           onChange={(e) => {
             const text = e.target.value
             setMarginInput(text)
