@@ -24,7 +24,9 @@ export function InventoryPage() {
             <input type="checkbox" checked={includeInactive} onChange={(e) => setIncludeInactive(e.target.checked)} />
             Show inactive
           </label>
-          <Link to="/inventory/opening-stock" className="text-sm hover:underline">Opening stock</Link>
+          {can(permissions, 'inventory.view') && (
+            <Link to="/inventory/opening-stock" className="text-sm hover:underline">Opening stock</Link>
+          )}
           <Link to="/inventory/serials" className="text-sm hover:underline">Serial lookup</Link>
           {can(permissions, 'products.create') && (
             <Link to="/inventory/new" className="inline-flex h-8 items-center rounded-md bg-primary px-3 text-sm font-medium text-primary-foreground hover:bg-primary/90">

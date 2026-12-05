@@ -27,7 +27,10 @@ export function LineSerials({ invoiceId, lineNo, productId, entered, pending }: 
   return (
     <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
       <span>{entered} of {total} serials</span>
-      {canAdd && (
+      {canAdd && lines.isError && <span role="alert" className="text-destructive">Could not load serial source</span>}
+      {canAdd && !lines.isError && lines.data && !src && <span>Serial source not found</span>}
+      {canAdd && src && !Number.isInteger(Number(src.qty)) && <span>quantity not whole</span>}
+      {canAdd && !lines.isError && (lines.isPending || (src && Number.isInteger(Number(src.qty)))) && (
         <>
           <Button type="button" variant="outline" size="sm" disabled={!src} onClick={() => setOpen(true)}>Add serials</Button>
           {src && (

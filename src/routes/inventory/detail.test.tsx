@@ -16,6 +16,7 @@ const product = {
     { created_at: '2026-11-02T10:00:00Z', type: 'purchase_receipt', qty: '10.000', unit_cost: '100', vendor_name: 'Acme Traders', invoice_id: 'i1', invoice_number: 'PUR-0001' },
     { created_at: '2026-11-05T10:00:00Z', type: 'purchase_return', qty: '-3.000', unit_cost: '100', vendor_name: 'Acme Traders', invoice_id: 'i1', invoice_number: 'PUR-0001' },
     { created_at: '2026-11-06T10:00:00Z', type: 'manual_adjustment', qty: '1.000', unit_cost: '100', vendor_name: null, invoice_id: null, invoice_number: null },
+    { created_at: '2026-11-07T10:00:00Z', type: 'opening_stock', qty: '4.000', unit_cost: '100', vendor_name: null, invoice_id: null, invoice_number: null, opening_stock_entry_id: 'e1', opening_stock_number: 'OS/26-27/00001' },
   ],
 }
 const brandsList = { items: [{ id: 'b1', name: 'Logi', status: 'active' }, { id: 'b2', name: 'Acme', status: 'active' }], total: 2 }
@@ -173,7 +174,8 @@ describe('ProductDetailPage', () => {
     expect(screen.getByText('02-11-2026')).toBeVisible()
     expect(screen.getAllByText('PUR-0001')).toHaveLength(2)
     expect(screen.getByText('15,10,400.50')).toBeVisible()
-    expect(screen.getByText('Stock changes only through purchases and cancellations.')).toBeVisible()
+    expect(screen.getByRole('link', { name: 'OS/26-27/00001' })).toHaveAttribute('href', '/inventory/opening-stock/e1')
+    expect(screen.getByText('Stock changes only through purchases, opening stock and cancellations.')).toBeVisible()
   })
 
   it('edit_saves_patch_without_quantity_fields', async () => {

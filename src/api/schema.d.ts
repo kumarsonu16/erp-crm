@@ -2290,6 +2290,10 @@ export interface components {
             invoice_id: string | null;
             /** Invoice Number */
             invoice_number: string | null;
+            /** Opening Stock Entry Id */
+            opening_stock_entry_id?: string | null;
+            /** Opening Stock Number */
+            opening_stock_number?: string | null;
             /** Qty */
             qty: string;
             /** Type */

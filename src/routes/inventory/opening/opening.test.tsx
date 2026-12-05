@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { createMemoryHistory, createRootRoute, createRoute, createRouter, Outlet, RouterProvider } from '@tanstack/react-router'
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { vi } from 'vitest'
 import { AuthContext } from '@/auth/AuthProvider'
 import { authValue, json, mockFetch } from '@/test/utils'
 import { OpeningStockDetailPage } from './detail'
@@ -137,7 +138,7 @@ describe('opening stock', () => {
     await user.click(await screen.findByRole('button', { name: 'Add line' }))
     await user.type(screen.getByLabelText('Search product 1'), 'hdmi')
     await waitFor(() => expect(screen.queryByRole('option', { name: 'SSD 1TB' })).toBeNull())
-    await screen.findByRole('option', { name: 'HDMI cable' })
+    await screen.findByRole('option', { name: 'HDMI cable · HD-1' })
     await user.selectOptions(screen.getByLabelText('Product 1'), 'p2')
     expect(screen.getByLabelText('Product 1')).toHaveValue('p2')
     expect(calls.some((c) => c.path === '/api/crm/products' && c.search.get('q') === 'hdmi')).toBe(true)
@@ -147,6 +148,27 @@ describe('opening stock', () => {
     await user.type(screen.getByLabelText('Search product 1'), 'ssd')
     await waitFor(() => expect(screen.getByRole('option', { name: 'SSD 1TB' })).toBeInTheDocument())
     expect(screen.getByLabelText('Product 1')).toHaveValue('p2')
+  })
+
+  it('picker_options_show_part_code_when_present', async () => {
+    serve()
+    const user = userEvent.setup()
+    renderAt(['inventory.create'], '/inventory/opening-stock/new')
+    await user.click(await screen.findByRole('button', { name: 'Add line' }))
+    expect(await screen.findByRole('option', { name: 'HDMI cable · HD-1' })).toBeInTheDocument()
+    expect(screen.getByRole('option', { name: 'SSD 1TB' })).toBeInTheDocument()
+  })
+
+  it('new_entry_date_defaults_to_the_ist_day', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    try {
+      vi.setSystemTime(new Date('2026-12-04T20:00:00Z')) // 01:30 IST on 5 Dec
+      serve()
+      renderAt(['inventory.create'], '/inventory/opening-stock/new')
+      expect(await screen.findByLabelText('Date')).toHaveValue('2026-12-05')
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('plus_new_product_hidden_without_permission', async () => {

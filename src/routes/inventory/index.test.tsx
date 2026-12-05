@@ -46,6 +46,13 @@ describe('InventoryPage', () => {
     expect(screen.getByRole('link', { name: 'Serial lookup' })).toHaveAttribute('href', '/inventory/serials')
   })
 
+  it('opening_stock_link_hidden_without_inventory_view', async () => {
+    mockFetch(() => json([row]))
+    renderAt(authValue([]))
+    await screen.findByRole('heading', { name: 'Inventory' })
+    expect(screen.queryByRole('link', { name: 'Opening stock' })).not.toBeInTheDocument()
+  })
+
   it('new_product_link_hidden_without_permission', async () => {
     mockFetch(() => json([row]))
     renderAt(authValue(['inventory.view']))

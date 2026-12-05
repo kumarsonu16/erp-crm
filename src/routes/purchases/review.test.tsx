@@ -904,6 +904,22 @@ describe('ReviewInvoice', () => {
       await waitFor(() => expect(add).toBeEnabled())
     })
 
+    it('fractional_quantity_shows_hint_instead_of_add', async () => {
+      sourceLines = [{ ...srcLine, qty: '2.500' }]
+      serve(confirmedWith([serialLine({ serials_entered: 0, serials_pending: 2 })]))
+      renderReview(SERIAL_PERMS)
+      expect(await screen.findByText('quantity not whole')).toBeVisible()
+      expect(screen.queryByRole('button', { name: 'Add serials' })).not.toBeInTheDocument()
+    })
+
+    it('missing_source_line_shows_hint', async () => {
+      sourceLines = []
+      serve(confirmedWith([serialLine()]))
+      renderReview(SERIAL_PERMS)
+      expect(await screen.findByText('Serial source not found')).toBeVisible()
+      expect(screen.queryByRole('button', { name: 'Add serials' })).not.toBeInTheDocument()
+    })
+
     it('quantity_tracked_and_complete_lines_have_no_add_button', async () => {
       serve(confirmedWith([serialLine({ serialized: false, serials_entered: 0, serials_pending: 0 })]))
       renderReview(SERIAL_PERMS)

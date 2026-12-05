@@ -12,6 +12,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { formatApiError } from '@/lib/apiError'
 import { can } from '@/lib/can'
+import { istToday } from '@/lib/dateRange'
 import { ActionError } from '@/lib/recordDetail'
 import { DECIMAL_RE, formatFixed, mulFixed, parseFixed, sumFixed } from '@/routes/purchases/money'
 import { NewProductDialog } from './NewProductDialog'
@@ -29,7 +30,6 @@ interface LineState {
 const SELECT_CLASS = 'h-8 w-full rounded-md border border-input bg-card px-2 text-sm'
 let keyCounter = 0
 const nextKey = () => ++keyCounter
-const today = () => new Date().toISOString().slice(0, 10)
 
 /** Returns the first problem with the lines, or null. The API still has the last word (422). */
 function lineProblem(lines: LineState[]): string | null {
@@ -51,7 +51,7 @@ export function OpeningStockEditor({ entry }: { entry?: Entry }) {
   const qc = useQueryClient()
   const canEdit = can(permissions, 'inventory.create')
   const canApprove = can(permissions, 'inventory.approve')
-  const [date, setDate] = useState(entry?.entry_date ?? today())
+  const [date, setDate] = useState(entry?.entry_date ?? istToday())
   const [notes, setNotes] = useState(entry?.notes ?? '')
   const [lines, setLines] = useState<LineState[]>(() =>
     (entry?.lines ?? []).map((l) => ({

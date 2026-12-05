@@ -113,7 +113,7 @@ export function ProductDetailPage({ id }: { id: string }) {
             <dt className="text-xs text-muted-foreground">Average cost</dt>
             <dd className="tabular-nums">{formatMoney(product.avg_cost)}</dd>
           </div>
-          <p className="col-span-2 self-end text-xs text-muted-foreground">Stock changes only through purchases and cancellations.</p>
+          <p className="col-span-2 self-end text-xs text-muted-foreground">Stock changes only through purchases, opening stock and cancellations.</p>
         </dl>
         <form onSubmit={handleSubmit(onSubmit)} className="flex flex-col gap-4" noValidate>
           <fieldset disabled={!canEdit} className="grid grid-cols-1 gap-3 md:grid-cols-3">
@@ -179,6 +179,8 @@ export function ProductDetailPage({ id }: { id: string }) {
                   <TableCell>
                     {m.invoice_id ? (
                       <Link to="/purchases/$id" params={{ id: m.invoice_id }} className="hover:underline">{m.invoice_number ?? 'View'}</Link>
+                    ) : m.opening_stock_entry_id ? (
+                      <Link to="/inventory/opening-stock/$id" params={{ id: m.opening_stock_entry_id }} className="hover:underline">{m.opening_stock_number ?? 'View'}</Link>
                     ) : (
                       '—'
                     )}

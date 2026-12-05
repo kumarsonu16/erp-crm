@@ -33,9 +33,9 @@ export function ProductPicker({ n, value, known, disabled, onPick }: {
     },
     enabled: !disabled,
   })
-  const opts = new Map<string, string>()
-  if (value && known.has(value)) opts.set(value, known.get(value) as string)
-  for (const h of hits.data ?? []) opts.set(h.id, h.name)
+  const opts = new Map<string, { name: string; label: string }>()
+  if (value && known.has(value)) opts.set(value, { name: known.get(value) as string, label: known.get(value) as string })
+  for (const h of hits.data ?? []) opts.set(h.id, { name: h.name, label: h.part_code ? `${h.name} · ${h.part_code}` : h.name })
   return (
     <div className="flex flex-col gap-1">
       <Input aria-label={`Search product ${n}`} placeholder="Search name or part code" value={text} disabled={disabled} onChange={(e) => setText(e.target.value)} />
@@ -46,11 +46,11 @@ export function ProductPicker({ n, value, known, disabled, onPick }: {
         disabled={disabled}
         onChange={(e) => {
           const id = e.target.value
-          onPick(id ? { id, name: opts.get(id) ?? '' } : null)
+          onPick(id ? { id, name: opts.get(id)?.name ?? '' } : null)
         }}
       >
         <option value="">{hits.isError ? "Couldn't load products" : 'Select product…'}</option>
-        {[...opts].map(([id, name]) => <option key={id} value={id}>{name}</option>)}
+        {[...opts].map(([id, o]) => <option key={id} value={id}>{o.label}</option>)}
       </select>
     </div>
   )
