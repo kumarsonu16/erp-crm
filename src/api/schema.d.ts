@@ -983,6 +983,157 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/crm/sales-invoices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Invoices
+         * @description `q` matches invoice number, customer name and order number. Newest
+         *     first; undated drafts sort on top and are left out once `date_from` or
+         *     `date_to` is set.
+         */
+        get: operations["get_invoices_api_crm_sales_invoices_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/crm/sales-invoices/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Post Preview
+         * @description Price a draft without saving it.
+         */
+        post: operations["post_preview_api_crm_sales_invoices_preview_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/crm/sales-invoices/{invoice_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get One */
+        get: operations["get_one_api_crm_sales_invoices__invoice_id__get"];
+        /**
+         * Put Draft
+         * @description Drafts only: replace lines and header (an issued or cancelled invoice
+         *     -> 409; use `/references` after issue).
+         */
+        put: operations["put_draft_api_crm_sales_invoices__invoice_id__put"];
+        post?: never;
+        /** Delete Draft */
+        delete: operations["delete_draft_api_crm_sales_invoices__invoice_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/crm/sales-invoices/{invoice_id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Post Cancel
+         * @description Cancel an issued invoice (reason required; number kept). Stock,
+         *     serials and the order's reservation are restored.
+         */
+        post: operations["post_cancel_api_crm_sales_invoices__invoice_id__cancel_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/crm/sales-invoices/{invoice_id}/issue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Post Issue
+         * @description Take the next invoice number and remove the stock. `invoice_date`
+         *     defaults to today; not in the future, not before the last issued invoice
+         *     of its fiscal year.
+         */
+        post: operations["post_issue_api_crm_sales_invoices__invoice_id__issue_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/crm/sales-invoices/{invoice_id}/pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Pdf
+         * @description Tax invoice PDF; `copy` picks the recipient/transporter/supplier label.
+         *     Never shows cost or margin.
+         */
+        get: operations["get_pdf_api_crm_sales_invoices__invoice_id__pdf_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/crm/sales-invoices/{invoice_id}/references": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Put References
+         * @description Issued invoices only: IRN, ack, e-way bill, transporter, vehicle,
+         *     notes; fields left out keep their value (a draft or cancelled invoice
+         *     -> 409).
+         */
+        put: operations["put_references_api_crm_sales_invoices__invoice_id__references_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/crm/sales-orders": {
         parameters: {
             query?: never;
@@ -1067,6 +1218,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/crm/sales-orders/{order_id}/close": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Post Close
+         * @description Close remaining (partly invoiced only, reason required): releases all
+         *     reservations; line quantities and the order total are unchanged.
+         */
+        post: operations["post_close_api_crm_sales_orders__order_id__close_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/crm/sales-orders/{order_id}/confirm": {
         parameters: {
             query?: never;
@@ -1081,6 +1253,26 @@ export interface paths {
          * @description Confirm and reserve min(qty, available) per line.
          */
         post: operations["post_confirm_api_crm_sales_orders__order_id__confirm_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/crm/sales-orders/{order_id}/invoices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Post Draft
+         * @description Draft invoice for part or all of what's left on an open order.
+         */
+        post: operations["post_draft_api_crm_sales_orders__order_id__invoices_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1563,12 +1755,24 @@ export interface components {
             address_line1?: string | null;
             /** Address Line2 */
             address_line2?: string | null;
+            /** Bank Account Name */
+            bank_account_name?: string | null;
+            /** Bank Account Number */
+            bank_account_number?: string | null;
+            /** Bank Branch */
+            bank_branch?: string | null;
+            /** Bank Ifsc */
+            bank_ifsc?: string | null;
+            /** Bank Name */
+            bank_name?: string | null;
             /** City */
             city?: string | null;
             /** Email */
             email?: string | null;
             /** Gstin */
             gstin?: string | null;
+            /** Invoice Terms */
+            invoice_terms?: string | null;
             /** Legal Name */
             legal_name?: string | null;
             /** Logo File Id */
@@ -1590,6 +1794,8 @@ export interface components {
             state_code?: string | null;
             /** Trade Name */
             trade_name?: string | null;
+            /** Upi Id */
+            upi_id?: string | null;
         };
         /** CompanyOut */
         CompanyOut: {
@@ -1597,6 +1803,16 @@ export interface components {
             address_line1: string | null;
             /** Address Line2 */
             address_line2: string | null;
+            /** Bank Account Name */
+            bank_account_name: string | null;
+            /** Bank Account Number */
+            bank_account_number: string | null;
+            /** Bank Branch */
+            bank_branch: string | null;
+            /** Bank Ifsc */
+            bank_ifsc: string | null;
+            /** Bank Name */
+            bank_name: string | null;
             /** City */
             city: string | null;
             /** Email */
@@ -1608,6 +1824,8 @@ export interface components {
              * Format: uuid
              */
             id: string;
+            /** Invoice Terms */
+            invoice_terms: string | null;
             /** Legal Name */
             legal_name: string | null;
             /** Logo File Id */
@@ -1631,6 +1849,8 @@ export interface components {
              * Format: date-time
              */
             updated_at: string;
+            /** Upi Id */
+            upi_id: string | null;
         };
         /** CorrectOut */
         CorrectOut: {
@@ -2295,6 +2515,11 @@ export interface components {
             /** Status */
             status?: string | null;
         };
+        /** InvoiceCancelIn */
+        InvoiceCancelIn: {
+            /** Reason */
+            reason?: string | null;
+        };
         /** InvoiceData */
         "InvoiceData-Input": {
             /** Ack Date */
@@ -2411,6 +2636,33 @@ export interface components {
             /** Vendor State Code */
             vendor_state_code?: string | null;
         };
+        /**
+         * InvoiceIn
+         * @description POST/PUT body for a draft. Lines are replaced; header fields left out
+         *     keep their stored value on PUT (`terms` takes the company default on
+         *     create); null or blank clears them. A draft keeps only an `invoice_date`
+         *     the client sent (null = decide at issue: body date, else today); it must
+         *     fall in this or the previous financial year.
+         */
+        InvoiceIn: {
+            /** Invoice Date */
+            invoice_date?: string | null;
+            /** Lines */
+            lines: components["schemas"]["InvoiceLineIn"][];
+            /** Notes */
+            notes?: string | null;
+            /** Terms */
+            terms?: string | null;
+            /** Transporter Name */
+            transporter_name?: string | null;
+            /** Vehicle Number */
+            vehicle_number?: string | null;
+        };
+        /** InvoiceIssueIn */
+        InvoiceIssueIn: {
+            /** Invoice Date */
+            invoice_date?: string | null;
+        };
         /** InvoiceLine */
         "InvoiceLine-Input": {
             /** Cess */
@@ -2480,6 +2732,305 @@ export interface components {
             total?: string | null;
             /** Unit */
             unit?: string | null;
+        };
+        /** InvoiceLineIn */
+        InvoiceLineIn: {
+            /** Qty */
+            qty: number | string;
+            /**
+             * Sales Order Line Id
+             * Format: uuid
+             */
+            sales_order_line_id: string;
+            /**
+             * Serial Unit Ids
+             * @default []
+             */
+            serial_unit_ids: string[];
+        };
+        /** InvoiceLineOut */
+        InvoiceLineOut: {
+            /** Cgst */
+            cgst: string;
+            /** Cost */
+            cost: string | null;
+            /** Description */
+            description: string;
+            /** Discount Pct */
+            discount_pct: string;
+            /** Gst Rate */
+            gst_rate: string;
+            /** Gst Rate Manual */
+            gst_rate_manual: boolean;
+            /** Hsn Code */
+            hsn_code: string | null;
+            /** Id */
+            id?: string | null;
+            /** Igst */
+            igst: string;
+            /** Line No */
+            line_no: number;
+            /** Line Total */
+            line_total: string;
+            /** Margin Pct */
+            margin_pct: string | null;
+            /**
+             * Product Id
+             * Format: uuid
+             */
+            product_id: string;
+            /** Qty */
+            qty: string;
+            /**
+             * Sales Order Line Id
+             * Format: uuid
+             */
+            sales_order_line_id: string;
+            /** Serials */
+            serials: components["schemas"]["SerialRef"][];
+            /** Sgst */
+            sgst: string;
+            /** Taxable Value */
+            taxable_value: string;
+            /** Unit */
+            unit: string;
+            /** Unit Price */
+            unit_price: string;
+        };
+        /** InvoiceOut */
+        InvoiceOut: {
+            /** Cancel Reason */
+            cancel_reason: string | null;
+            /** Cancelled At */
+            cancelled_at: string | null;
+            /** Cancelled By */
+            cancelled_by: string | null;
+            /** Cgst Total */
+            cgst_total: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Created By */
+            created_by: string | null;
+            /**
+             * Customer Id
+             * Format: uuid
+             */
+            customer_id: string;
+            /** Customer Name */
+            customer_name: string;
+            /** Customer Po Number */
+            customer_po_number: string | null;
+            /** Customer Snapshot */
+            customer_snapshot: {
+                [key: string]: unknown;
+            } | null;
+            /** Eway Bill Date */
+            eway_bill_date: string | null;
+            /** Eway Bill Number */
+            eway_bill_number: string | null;
+            /** Grand Total */
+            grand_total: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Igst Total */
+            igst_total: string;
+            /**
+             * Invoice Date
+             * @description Null on a draft saved without a date (issue uses today)
+             */
+            invoice_date: string | null;
+            /** Irn */
+            irn: string | null;
+            /** Irn Ack Date */
+            irn_ack_date: string | null;
+            /** Irn Ack No */
+            irn_ack_no: string | null;
+            /** Issued At */
+            issued_at: string | null;
+            /** Issued By */
+            issued_by: string | null;
+            /** Lines */
+            lines: components["schemas"]["InvoiceLineOut"][];
+            /** Notes */
+            notes: string | null;
+            /** Number */
+            number: string | null;
+            /** Place Of Supply */
+            place_of_supply: string | null;
+            /** Round Off */
+            round_off: string;
+            sales_order: components["schemas"]["OrderRef"];
+            /** Seller State Code */
+            seller_state_code: string | null;
+            /** Sgst Total */
+            sgst_total: string;
+            /** Ship To */
+            ship_to: {
+                [key: string]: unknown;
+            } | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "draft" | "issued" | "cancelled";
+            /** Taxable Total */
+            taxable_total: string;
+            /** Terms */
+            terms: string | null;
+            /** Transporter Name */
+            transporter_name: string | null;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /** Vehicle Number */
+            vehicle_number: string | null;
+            /** Warnings */
+            warnings: components["schemas"]["DocWarning"][];
+        };
+        /** InvoicePage */
+        InvoicePage: {
+            /** Items */
+            items: components["schemas"]["InvoiceRow"][];
+            /** Total */
+            total: number;
+        };
+        /** InvoicePreview */
+        InvoicePreview: {
+            /** Cgst Total */
+            cgst_total: string;
+            /**
+             * Customer Id
+             * Format: uuid
+             */
+            customer_id: string;
+            /** Customer Name */
+            customer_name: string;
+            /** Customer Po Number */
+            customer_po_number: string | null;
+            /** Customer Snapshot */
+            customer_snapshot: {
+                [key: string]: unknown;
+            } | null;
+            /** Grand Total */
+            grand_total: string;
+            /** Igst Total */
+            igst_total: string;
+            /**
+             * Invoice Date
+             * @description Null on a draft saved without a date (issue uses today)
+             */
+            invoice_date: string | null;
+            /** Lines */
+            lines: components["schemas"]["InvoiceLineOut"][];
+            /** Notes */
+            notes: string | null;
+            /** Place Of Supply */
+            place_of_supply: string | null;
+            /** Round Off */
+            round_off: string;
+            sales_order: components["schemas"]["OrderRef"];
+            /** Seller State Code */
+            seller_state_code: string | null;
+            /** Sgst Total */
+            sgst_total: string;
+            /** Ship To */
+            ship_to: {
+                [key: string]: unknown;
+            } | null;
+            /** Taxable Total */
+            taxable_total: string;
+            /** Terms */
+            terms: string | null;
+            /** Transporter Name */
+            transporter_name: string | null;
+            /** Vehicle Number */
+            vehicle_number: string | null;
+            /** Warnings */
+            warnings: components["schemas"]["DocWarning"][];
+        };
+        /** InvoicePreviewIn */
+        InvoicePreviewIn: {
+            /** Invoice Date */
+            invoice_date?: string | null;
+            /** Lines */
+            lines: components["schemas"]["InvoiceLineIn"][];
+            /** Notes */
+            notes?: string | null;
+            /**
+             * Sales Order Id
+             * Format: uuid
+             */
+            sales_order_id: string;
+            /** Terms */
+            terms?: string | null;
+            /** Transporter Name */
+            transporter_name?: string | null;
+            /** Vehicle Number */
+            vehicle_number?: string | null;
+        };
+        /**
+         * InvoiceReferencesIn
+         * @description PUT body for an issued invoice: reference fields only. Fields left out
+         *     keep their stored value; null or blank clears them.
+         */
+        InvoiceReferencesIn: {
+            /** Eway Bill Date */
+            eway_bill_date?: string | null;
+            /** Eway Bill Number */
+            eway_bill_number?: string | null;
+            /** Irn */
+            irn?: string | null;
+            /** Irn Ack Date */
+            irn_ack_date?: string | null;
+            /** Irn Ack No */
+            irn_ack_no?: string | null;
+            /** Notes */
+            notes?: string | null;
+            /** Transporter Name */
+            transporter_name?: string | null;
+            /** Vehicle Number */
+            vehicle_number?: string | null;
+        };
+        /** InvoiceRow */
+        InvoiceRow: {
+            /**
+             * Customer Id
+             * Format: uuid
+             */
+            customer_id: string;
+            /** Customer Name */
+            customer_name: string;
+            /** Grand Total */
+            grand_total: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Invoice Date */
+            invoice_date: string | null;
+            /** Number */
+            number: string | null;
+            /** Order Number */
+            order_number: string;
+            /**
+             * Sales Order Id
+             * Format: uuid
+             */
+            sales_order_id: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "draft" | "issued" | "cancelled";
         };
         /** Issue */
         Issue: {
@@ -2648,7 +3199,7 @@ export interface components {
         };
         /**
          * OpenOrderRow
-         * @description A confirmed sales order with lines for the product (totals per order).
+         * @description An open sales order with lines for the product (totals per order).
          */
         OpenOrderRow: {
             /** Customer Name */
@@ -2660,10 +3211,32 @@ export interface components {
             id: string;
             /** Number */
             number: string;
-            /** Qty */
+            /**
+             * Qty
+             * @description Still to invoice (ordered - invoiced)
+             */
             qty: string;
             /** Reserved Qty */
             reserved_qty: string;
+        };
+        /** OrderInvoiceRef */
+        OrderInvoiceRef: {
+            /** Grand Total */
+            grand_total: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Invoice Date */
+            invoice_date: string | null;
+            /** Number */
+            number: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "draft" | "issued" | "cancelled";
         };
         /** OrderRef */
         OrderRef: {
@@ -3242,6 +3815,11 @@ export interface components {
             /** Reason */
             reason?: string | null;
         };
+        /** SalesOrderCloseIn */
+        SalesOrderCloseIn: {
+            /** Reason */
+            reason?: string | null;
+        };
         /**
          * SalesOrderIn
          * @description POST/PUT body. On PUT, header fields left out keep their stored value
@@ -3291,6 +3869,8 @@ export interface components {
         SalesOrderLineOut: {
             /** Available Now */
             available_now: string;
+            /** Can Invoice Now */
+            can_invoice_now: string;
             /** Cgst */
             cgst: string;
             /** Cost */
@@ -3309,6 +3889,8 @@ export interface components {
             id?: string | null;
             /** Igst */
             igst: string;
+            /** Invoiced Qty */
+            invoiced_qty: string;
             /** Line No */
             line_no: number;
             /** Line Total */
@@ -3322,6 +3904,8 @@ export interface components {
             product_id: string;
             /** Qty */
             qty: string;
+            /** Remaining Qty */
+            remaining_qty: string;
             /** Reserved Qty */
             reserved_qty: string;
             /** Sgst */
@@ -3345,6 +3929,12 @@ export interface components {
             cancelled_by: string | null;
             /** Cgst Total */
             cgst_total: string;
+            /** Close Reason */
+            close_reason: string | null;
+            /** Closed At */
+            closed_at: string | null;
+            /** Closed By */
+            closed_by: string | null;
             /** Confirmed At */
             confirmed_at: string | null;
             /** Confirmed By */
@@ -3382,12 +3972,18 @@ export interface components {
             id: string;
             /** Igst Total */
             igst_total: string;
+            /** Invoiced Total */
+            invoiced_total: string;
+            /** Invoices */
+            invoices: components["schemas"]["OrderInvoiceRef"][];
             /** Lines */
             lines: components["schemas"]["SalesOrderLineOut"][];
             /** Notes */
             notes: string | null;
             /** Number */
             number: string;
+            /** Open Draft Invoice Id */
+            open_draft_invoice_id: string | null;
             /**
              * Order Date
              * Format: date
@@ -3406,7 +4002,7 @@ export interface components {
              * Status
              * @enum {string}
              */
-            status: "draft" | "confirmed" | "cancelled";
+            status: "draft" | "confirmed" | "cancelled" | "partly_invoiced" | "invoiced" | "closed";
             /** Taxable Total */
             taxable_total: string;
             /**
@@ -3524,7 +4120,7 @@ export interface components {
              * Status
              * @enum {string}
              */
-            status: "draft" | "confirmed" | "cancelled";
+            status: "draft" | "confirmed" | "cancelled" | "partly_invoiced" | "invoiced" | "closed";
         };
         /** SerialBatchIn */
         SerialBatchIn: {
@@ -3578,6 +4174,20 @@ export interface components {
             items: components["schemas"]["SerialOut"][];
             /** Total */
             total: number;
+        };
+        /** SerialRef */
+        SerialRef: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Imei */
+            imei: string | null;
+            /** Serial */
+            serial: string;
+            /** Status */
+            status: string;
         };
         /** SerialSource */
         SerialSource: {
@@ -7230,10 +7840,492 @@ export interface operations {
             };
         };
     };
+    get_invoices_api_crm_sales_invoices_get: {
+        parameters: {
+            query?: {
+                status?: ("draft" | "issued" | "cancelled") | null;
+                customer_id?: string | null;
+                q?: string | null;
+                date_from?: string | null;
+                date_to?: string | null;
+                limit?: number;
+                offset?: number;
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvoicePage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    post_preview_api_crm_sales_invoices_preview_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InvoicePreviewIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvoicePreview"];
+                };
+            };
+            /** @description Missing permission */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invoice or order not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Order or invoice status doesn't allow this */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid lines, quantities or serials */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_one_api_crm_sales_invoices__invoice_id__get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                invoice_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvoiceOut"];
+                };
+            };
+            /** @description Missing permission */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invoice or order not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Order or invoice status doesn't allow this */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid lines, quantities or serials */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    put_draft_api_crm_sales_invoices__invoice_id__put: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                invoice_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InvoiceIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvoiceOut"];
+                };
+            };
+            /** @description Missing permission */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invoice or order not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Order or invoice status doesn't allow this */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid lines, quantities or serials */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    delete_draft_api_crm_sales_invoices__invoice_id__delete: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                invoice_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Missing permission */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invoice or order not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Order or invoice status doesn't allow this */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid lines, quantities or serials */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    post_cancel_api_crm_sales_invoices__invoice_id__cancel_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                invoice_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["InvoiceCancelIn"] | null;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvoiceOut"];
+                };
+            };
+            /** @description Missing permission */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invoice or order not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Order or invoice status doesn't allow this */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid lines, quantities or serials */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    post_issue_api_crm_sales_invoices__invoice_id__issue_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                invoice_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["InvoiceIssueIn"] | null;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvoiceOut"];
+                };
+            };
+            /** @description Missing permission */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invoice or order not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Order or invoice status doesn't allow this */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid lines, quantities or serials */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_pdf_api_crm_sales_invoices__invoice_id__pdf_get: {
+        parameters: {
+            query?: {
+                copy?: "original" | "duplicate" | "triplicate";
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                invoice_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": unknown;
+                };
+            };
+            /** @description Not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Missing permission */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invoice not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description PDF engine is not available on this server */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    put_references_api_crm_sales_invoices__invoice_id__references_put: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                invoice_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InvoiceReferencesIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvoiceOut"];
+                };
+            };
+            /** @description Missing permission */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invoice or order not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Order or invoice status doesn't allow this */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid lines, quantities or serials */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     get_orders_api_crm_sales_orders_get: {
         parameters: {
             query?: {
-                status?: ("draft" | "confirmed" | "cancelled") | null;
+                status?: ("draft" | "confirmed" | "cancelled" | "partly_invoiced" | "invoiced" | "closed") | null;
                 customer_id?: string | null;
                 q?: string | null;
                 date_from?: string | null;
@@ -7542,6 +8634,62 @@ export interface operations {
             };
         };
     };
+    post_close_api_crm_sales_orders__order_id__close_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                order_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["SalesOrderCloseIn"] | null;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesOrderOut"];
+                };
+            };
+            /** @description Missing permission */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Sales order not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Order status doesn't allow this */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid lines, inactive product or company not set up */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     post_confirm_api_crm_sales_orders__order_id__confirm_post: {
         parameters: {
             query?: never;
@@ -7586,6 +8734,62 @@ export interface operations {
                 content?: never;
             };
             /** @description Invalid lines, inactive product or company not set up */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    post_draft_api_crm_sales_orders__order_id__invoices_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                order_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InvoiceIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvoiceOut"];
+                };
+            };
+            /** @description Missing permission */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invoice or order not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Order or invoice status doesn't allow this */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid lines, quantities or serials */
             422: {
                 headers: {
                     [name: string]: unknown;

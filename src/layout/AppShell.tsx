@@ -13,6 +13,7 @@ import {
   LayoutDashboard,
   LogOut,
   Receipt,
+  ReceiptText,
   ShieldCheck,
   Store,
   Users,
@@ -35,7 +36,7 @@ import { cn } from '@/lib/utils'
 type NavItem = {
   to:
     | '/' | '/users' | '/roles' | '/purchases' | '/vendors' | '/inventory' | '/customers' | '/masters/brands' | '/masters/categories' | '/masters/hsn'
-    | '/sales/quotations' | '/sales/orders' | '/settings/company'
+    | '/sales/quotations' | '/sales/orders' | '/sales/invoices' | '/settings/company'
   label: string
   icon: LucideIcon
   perm?: string
@@ -62,6 +63,7 @@ const MASTERS: NavItem[] = [
 const SALES: NavItem[] = [
   { to: '/sales/quotations', label: 'Quotations', icon: FileText, perm: 'quotations.view' },
   { to: '/sales/orders', label: 'Orders', icon: ClipboardList, perm: 'sales.view' },
+  { to: '/sales/invoices', label: 'Invoices', icon: ReceiptText, perm: 'invoices.view' },
 ]
 
 const SETTINGS: NavItem[] = [

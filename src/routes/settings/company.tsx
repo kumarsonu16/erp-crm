@@ -19,6 +19,7 @@ type Out = components['schemas']['CompanyOut']
 type In = components['schemas']['CompanyIn']
 
 const GSTIN_RE = /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/
+const IFSC_RE = /^[A-Z]{4}0[A-Z0-9]{6}$/
 const squash = (v: string) => v.replace(/\s+/g, '').toUpperCase()
 
 const schema = z.object({
@@ -33,6 +34,13 @@ const schema = z.object({
   phone: z.string(),
   email: z.string().refine((v) => !v.trim() || /^\S+@\S+\.\S+$/.test(v.trim()), 'Enter a valid email'),
   quotation_terms: z.string(),
+  bank_account_name: z.string().max(200, 'Too long (max 200)'),
+  bank_name: z.string().max(200, 'Too long (max 200)'),
+  bank_account_number: z.string().max(40, 'Too long (max 40)'),
+  bank_ifsc: z.string().refine((v) => !squash(v) || IFSC_RE.test(squash(v)), 'Enter a valid IFSC (e.g. HDFC0001234)'),
+  bank_branch: z.string().max(200, 'Too long (max 200)'),
+  upi_id: z.string().max(100, 'Too long (max 100)'),
+  invoice_terms: z.string(),
   quotation_validity_days: z.string().refine((v) => /^\d+$/.test(v.trim()) && Number(v) >= 1 && Number(v) <= 365, 'Enter whole days (1 to 365)'),
 })
 type Values = z.infer<typeof schema>
@@ -42,6 +50,8 @@ const toValues = (c: Out): Values => ({
   address_line1: c.address_line1 ?? '', address_line2: c.address_line2 ?? '', city: c.city ?? '', pin: c.pin ?? '',
   phone: c.phone ?? '', email: c.email ?? '', quotation_terms: c.quotation_terms ?? '',
   quotation_validity_days: String(c.quotation_validity_days),
+  bank_account_name: c.bank_account_name ?? '', bank_name: c.bank_name ?? '', bank_account_number: c.bank_account_number ?? '',
+  bank_ifsc: c.bank_ifsc ?? '', bank_branch: c.bank_branch ?? '', upi_id: c.upi_id ?? '', invoice_terms: c.invoice_terms ?? '',
 })
 
 const orNull = (v: string) => v.trim() || null
@@ -125,6 +135,14 @@ function LogoPicker({ fileId, canEdit, onSaved }: { fileId: string | null; canEd
   )
 }
 
+class SaveError extends Error {
+  fields: Record<string, string>
+  constructor(message: string, fields: Record<string, string>) {
+    super(message)
+    this.fields = fields
+  }
+}
+
 export function CompanyPage() {
   const { api, permissions } = useAuth()
   const canEdit = can(permissions, 'settings.edit')
@@ -135,7 +153,7 @@ export function CompanyPage() {
   const [error, setError] = useState<string | null>(null)
 
   const form = useForm<Values>({ resolver: zodResolver(schema), defaultValues: company ? toValues(company) : undefined })
-  const { register, handleSubmit, reset, setValue, getValues, control, formState } = form
+  const { register, handleSubmit, reset, setValue, getValues, control, formState, setError: setFormError } = form
   const errors = formState.errors
   const gstinDirty = !!formState.dirtyFields.gstin
   useEffect(() => {
@@ -162,9 +180,14 @@ export function CompanyPage() {
         address_line1: orNull(v.address_line1), address_line2: orNull(v.address_line2), city: orNull(v.city), pin: orNull(v.pin),
         phone: orNull(v.phone), email: orNull(v.email),
         quotation_terms: orNull(v.quotation_terms), quotation_validity_days: Number(v.quotation_validity_days),
+        bank_account_name: orNull(v.bank_account_name), bank_name: orNull(v.bank_name), bank_account_number: orNull(v.bank_account_number),
+        bank_ifsc: squash(v.bank_ifsc) || null, bank_branch: orNull(v.bank_branch), upi_id: orNull(v.upi_id), invoice_terms: orNull(v.invoice_terms),
       }
       const { data, error: err, response } = await api.PUT('/api/crm/company', { body })
-      if (!data) throw new Error(formatApiError(err, response.status, 'Could not save the company profile.').message)
+      if (!data) {
+        const f = formatApiError(err, response.status, 'Could not save the company profile.')
+        throw new SaveError(f.message, f.fields)
+      }
       return data
     },
     onSuccess: (d) => {
@@ -173,7 +196,16 @@ export function CompanyPage() {
       qc.setQueryData(companyKey, d)
       toast.success('Company profile saved')
     },
-    onError: (e) => setError(e.message),
+    onError: (e) => {
+      if (e instanceof SaveError && Object.keys(e.fields).length > 0) {
+        let shown = false
+        for (const [k, msg] of Object.entries(e.fields)) {
+          if (k in schema.shape) { setFormError(k as keyof Values, { type: 'server', message: msg }); shown = true }
+        }
+        if (shown) return setError(null)
+      }
+      setError(e.message)
+    },
   })
 
   if (query.isLoading) return <p className="text-sm text-muted-foreground">Loading company profile…</p>
@@ -213,6 +245,17 @@ export function CompanyPage() {
             <div className="flex flex-col gap-1 md:col-span-3">
               <Label htmlFor="co-quotation_terms">Quotation terms</Label>
               <textarea id="co-quotation_terms" rows={4} className="rounded-md border border-input bg-card px-2 py-1 text-sm" {...register('quotation_terms')} />
+            </div>
+            <h2 className="text-base font-semibold md:col-span-3">Bank details (printed on invoices)</h2>
+            {field('bank_account_name', 'Account name')}
+            {field('bank_name', 'Bank')}
+            {field('bank_account_number', 'Account no.')}
+            {field('bank_ifsc', 'IFSC')}
+            {field('bank_branch', 'Branch')}
+            {field('upi_id', 'UPI ID')}
+            <div className="flex flex-col gap-1 md:col-span-3">
+              <Label htmlFor="co-invoice_terms">Default invoice terms</Label>
+              <textarea id="co-invoice_terms" rows={4} className="rounded-md border border-input bg-card px-2 py-1 text-sm" {...register('invoice_terms')} />
             </div>
             <LogoPicker key={logoId ?? 'none'} fileId={logoId} canEdit={canEdit} onSaved={(d) => qc.setQueryData(companyKey, d)} />
           </fieldset>

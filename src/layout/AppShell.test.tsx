@@ -73,4 +73,13 @@ describe('AppShell', () => {
     expect(screen.queryByRole('link', { name: 'Quotations' })).not.toBeInTheDocument()
     expect(screen.queryByRole('link', { name: 'Company profile' })).not.toBeInTheDocument()
   })
+
+  it('invoices_nav_gated', async () => {
+    const { unmount } = renderInRouter(<AppShell />, authValue(['sales.view']))
+    await screen.findByRole('link', { name: 'Orders' })
+    expect(screen.queryByRole('link', { name: 'Invoices' })).not.toBeInTheDocument()
+    unmount()
+    renderInRouter(<AppShell />, authValue(['invoices.view']))
+    expect(await screen.findByRole('link', { name: 'Invoices' })).toHaveAttribute('href', '/sales/invoices')
+  })
 })

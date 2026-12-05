@@ -1,6 +1,6 @@
 import type { DateRange } from '@/lib/dateRange'
 
-export const STATUSES = ['all', 'draft', 'confirmed', 'cancelled'] as const
+export const STATUSES = ['all', 'draft', 'confirmed', 'partly_invoiced', 'invoiced', 'closed', 'cancelled'] as const
 export type StatusFilter = (typeof STATUSES)[number]
 export const RANGES = ['all', 'today', 'yesterday', '7d', '30d', 'custom'] as const
 

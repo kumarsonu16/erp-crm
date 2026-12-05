@@ -19,7 +19,7 @@ import { type OrdersSearch, type StatusFilter, validateOrdersSearch } from './se
 const PAGE_SIZE = 50
 const SELECT_CLASS = 'h-8 rounded-md border border-input bg-card px-2 text-sm'
 const STATUS_OPTIONS: [StatusFilter, string][] = [
-  ['all', 'All'], ['draft', 'Draft'], ['confirmed', 'Confirmed'], ['cancelled', 'Cancelled'],
+  ['all', 'All'], ['draft', 'Draft'], ['confirmed', 'Confirmed'], ['partly_invoiced', 'Partly invoiced'], ['invoiced', 'Invoiced'], ['closed', 'Closed'], ['cancelled', 'Cancelled'],
 ]
 const RANGE_OPTIONS: [DateRange, string][] = [
   ['all', 'All time'], ['today', 'Today'], ['yesterday', 'Yesterday'], ['7d', 'Last 7 days'], ['30d', 'Last 30 days'], ['custom', 'Custom range…'],

@@ -19,13 +19,15 @@ const customers = [{ id: 'c1', company_name: 'Globex Ltd', contact_name: 'Hank',
 const oline = (over: Record<string, unknown> = {}) => ({
   id: 'l1', line_no: 1, product_id: 'p1', description: 'SSD 1TB', hsn_code: '8471', qty: '5', unit: 'nos', unit_price: '50000.00',
   discount_pct: '0', taxable_value: '250000.00', gst_rate: '18', cgst: '22500.00', sgst: '22500.00', igst: '0.00', line_total: '295000.00',
-  cost: '40000.00', margin_pct: '20.00', reserved_qty: '0', short_qty: '0', available_now: '3', ...over,
+  cost: '40000.00', margin_pct: '20.00', reserved_qty: '0', short_qty: '0', available_now: '3',
+  invoiced_qty: '0', remaining_qty: '5', can_invoice_now: '3', ...over,
 })
 const totals = { taxable_total: '250000.00', cgst_total: '22500.00', sgst_total: '22500.00', igst_total: '0.00', round_off: '0.00', grand_total: '295000.00' }
 const order = (over: Record<string, unknown> = {}) => ({
   id: 'o1', number: 'SO/26-27/00001', status: 'draft', order_date: '2026-12-01', customer_id: 'c1', customer_name: 'Globex Ltd',
   customer_snapshot: null, place_of_supply: '27', seller_state_code: '27', customer_po_number: 'PO-77', expected_dispatch_date: '2026-12-20', notes: null,
-  lines: [oline()], warnings: [], has_shortfall: false, quotation: null, cancel_reason: null, created_at: '2026-12-01T00:00:00Z', updated_at: '2026-12-01T00:00:00Z', ...totals, ...over,
+  lines: [oline()], warnings: [], has_shortfall: false, quotation: null, cancel_reason: null, invoices: [], invoiced_total: '0.00', open_draft_invoice_id: null, closed_at: null, closed_by: null, close_reason: null,
+  created_at: '2026-12-01T00:00:00Z', updated_at: '2026-12-01T00:00:00Z', ...totals, ...over,
 })
 const confirmed = (over: Record<string, unknown> = {}) =>
   order({ status: 'confirmed', has_shortfall: true, lines: [oline({ reserved_qty: '3', short_qty: '2', available_now: '0' })], ...over })
@@ -63,19 +65,21 @@ function renderAt(perms: string[], url: string) {
       return <SalesOrderDetailPage id={id} />
     },
   })
+  const invNew = createRoute({ getParentRoute: () => root, path: '/sales/invoices/new', component: () => <p>Invoice editor page</p>, validateSearch: (r: Record<string, unknown>) => ({ order: String(r.order ?? '') }) })
+  const invDetail = createRoute({ getParentRoute: () => root, path: '/sales/invoices/$id', component: () => <p>Invoice detail page</p> })
   const quote = createRoute({ getParentRoute: () => root, path: '/sales/quotations/$id', component: () => <p>Quote page</p> })
   const settings = createRoute({ getParentRoute: () => root, path: '/settings/company', component: () => <p>Company settings page</p> })
-  const router = createRouter({ routeTree: root.addChildren([list, nw, detail, quote, settings]), history: createMemoryHistory({ initialEntries: [url] }) })
+  const router = createRouter({ routeTree: root.addChildren([list, nw, detail, quote, settings, invNew, invDetail]), history: createMemoryHistory({ initialEntries: [url] }) })
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   const spy = vi.spyOn(qc, 'invalidateQueries')
-  render(
+  const view = render(
     <QueryClientProvider client={qc}>
       <AuthContext.Provider value={authValue(perms)}>
         <RouterProvider router={router} />
       </AuthContext.Provider>
     </QueryClientProvider>,
   )
-  return { router, spy }
+  return { router, spy, unmount: view.unmount }
 }
 
 /** The cell of the first body row that sits under the given column header. */
@@ -436,5 +440,110 @@ describe('sales orders', () => {
     await user.click(screen.getByRole('button', { name: 'Save order' }))
     await waitFor(() => expect(calls.some((c) => c.method === 'PUT')).toBe(true))
     expect(calls.find((c) => c.method === 'PUT')!.body.lines.map((l: any) => l.gst_rate)).toEqual(['12', null])
+  })
+})
+
+const partly = (over: Record<string, unknown> = {}) =>
+  order({
+    status: 'partly_invoiced', invoiced_total: '5900.00', grand_total: '23600.00',
+    lines: [oline({ qty: '4', invoiced_qty: '1', remaining_qty: '3', can_invoice_now: '2', reserved_qty: '2' })],
+    invoices: [{ id: 'i1', number: 'INV/26-27/00001', status: 'issued', invoice_date: '2026-12-05', grand_total: '5900.00' }], ...over,
+  })
+const INV = [...EDIT, 'invoices.view', 'invoices.create']
+
+describe('sales order invoicing', () => {
+  it('shows_invoiced_remaining_summary_and_invoice_links', async () => {
+    serve({ 'GET /api/crm/sales-orders/o1': () => json(partly({ invoices: [
+      { id: 'i1', number: 'INV/26-27/00001', status: 'issued', invoice_date: '2026-12-05', grand_total: '5900.00' },
+      { id: 'i2', number: null, status: 'draft', invoice_date: null, grand_total: '1000.00' }] })) })
+    renderAt(INV, '/sales/orders/o1')
+    expect(await screen.findByText('Partly invoiced')).toBeVisible()
+    expect(cellUnder('Invoiced')).toHaveTextContent('1')
+    expect(cellUnder('Remaining')).toHaveTextContent('3')
+    expect(screen.getByText(/Invoiced ₹5,900\.00 of ₹23,600\.00/)).toBeVisible()
+    expect(screen.getByRole('link', { name: 'INV/26-27/00001' })).toHaveAttribute('href', '/sales/invoices/i1')
+    expect(screen.getByRole('link', { name: 'Draft' })).toHaveAttribute('href', '/sales/invoices/i2')
+  })
+
+  it('create_invoice_links_to_editor_when_open_and_permitted', async () => {
+    serve({ 'GET /api/crm/sales-orders/o1': () => json(partly()) })
+    const { unmount } = renderAt(INV, '/sales/orders/o1')
+    expect(await screen.findByRole('link', { name: 'Create invoice' })).toHaveAttribute('href', '/sales/invoices/new?order=o1')
+    unmount()
+    serve({ 'GET /api/crm/sales-orders/o1': () => json(confirmed()) })
+    renderAt(['sales.view', 'sales.edit'], '/sales/orders/o1')
+    expect(await screen.findByText('SO/26-27/00001')).toBeVisible()
+    expect(screen.queryByRole('link', { name: 'Create invoice' })).toBeNull()
+  })
+
+  it('open_draft_invoice_replaces_create_and_hides_edit_cancel', async () => {
+    serve({ 'GET /api/crm/sales-orders/o1': () => json(confirmed({ open_draft_invoice_id: 'i9' })) })
+    renderAt([...INV, 'sales.approve'], '/sales/orders/o1')
+    expect(await screen.findByRole('link', { name: 'Open draft invoice' })).toHaveAttribute('href', '/sales/invoices/i9')
+    expect(screen.queryByRole('link', { name: 'Create invoice' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Edit' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Cancel order' })).toBeNull()
+  })
+
+  it('edit_and_cancel_hidden_once_invoiced', async () => {
+    serve({ 'GET /api/crm/sales-orders/o1': () => json(partly()) })
+    renderAt([...INV, 'sales.approve'], '/sales/orders/o1')
+    expect(await screen.findByText('Partly invoiced')).toBeVisible()
+    expect(screen.queryByRole('button', { name: 'Edit' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Cancel order' })).toBeNull()
+  })
+
+  it('close_remaining_needs_reason_and_posts', async () => {
+    let state = partly()
+    const calls = serve({
+      'GET /api/crm/sales-orders/o1': () => json(state),
+      'POST /api/crm/sales-orders/o1/close': () => {
+        state = partly({ status: 'closed', close_reason: 'Customer cancelled the rest' })
+        return json(state)
+      },
+    })
+    const user = userEvent.setup()
+    renderAt(INV, '/sales/orders/o1')
+    await user.click(await screen.findByRole('button', { name: 'Close remaining' }))
+    const dialog = await screen.findByRole('alertdialog')
+    const go = within(dialog).getByRole('button', { name: 'Close remaining' })
+    expect(go).toBeDisabled()
+    await user.type(within(dialog).getByLabelText('Reason'), 'Customer cancelled the rest')
+    await user.click(go)
+    await waitFor(() => expect(calls.find((c) => c.path === '/api/crm/sales-orders/o1/close')?.body).toEqual({ reason: 'Customer cancelled the rest' }))
+    expect(await screen.findByText('Closed')).toBeVisible()
+    expect(screen.queryByRole('button', { name: 'Close remaining' })).toBeNull()
+  })
+
+  it('close_remaining_gated_by_edit_and_status', async () => {
+    serve({ 'GET /api/crm/sales-orders/o1': () => json(partly()) })
+    const { unmount } = renderAt(['sales.view', 'invoices.create'], '/sales/orders/o1')
+    expect(await screen.findByText('Partly invoiced')).toBeVisible()
+    expect(screen.queryByRole('button', { name: 'Close remaining' })).toBeNull()
+    unmount()
+    serve({ 'GET /api/crm/sales-orders/o1': () => json(confirmed()) })
+    renderAt(INV, '/sales/orders/o1')
+    expect(await screen.findByText('SO/26-27/00001')).toBeVisible()
+    expect(screen.queryByRole('button', { name: 'Close remaining' })).toBeNull()
+  })
+
+  it('close_conflict_is_shown', async () => {
+    serve({ 'GET /api/crm/sales-orders/o1': () => json(partly()), 'POST /api/crm/sales-orders/o1/close': () => json({ detail: 'Finish or delete the draft invoice first' }, 409) })
+    const user = userEvent.setup()
+    renderAt(INV, '/sales/orders/o1')
+    await user.click(await screen.findByRole('button', { name: 'Close remaining' }))
+    const dialog = await screen.findByRole('alertdialog')
+    await user.type(within(dialog).getByLabelText('Reason'), 'x')
+    await user.click(within(dialog).getByRole('button', { name: 'Close remaining' }))
+    expect(await screen.findByText('Finish or delete the draft invoice first')).toBeVisible()
+  })
+
+  it('status_badges_and_filter_values', async () => {
+    expect(validateOrdersSearch({ status: 'partly_invoiced' })).toEqual({ status: 'partly_invoiced' })
+    expect(validateOrdersSearch({ status: 'invoiced' })).toEqual({ status: 'invoiced' })
+    expect(validateOrdersSearch({ status: 'closed' })).toEqual({ status: 'closed' })
+    serve({ 'GET /api/crm/sales-orders/o1': () => json(partly({ status: 'invoiced' })) })
+    renderAt(INV, '/sales/orders/o1')
+    expect(await screen.findByText('Invoiced', { selector: 'span' })).toBeVisible()
   })
 })

@@ -6,7 +6,8 @@ import { CompanyPage } from './company'
 const states = [{ code: '27', name: 'Maharashtra' }, { code: '29', name: 'Karnataka' }]
 const company = {
   id: 'c1', legal_name: null, trade_name: null, gstin: null, state: null, state_code: null, address_line1: null, address_line2: null,
-  city: null, pin: null, phone: null, email: null, logo_file_id: null, quotation_terms: null, quotation_validity_days: 15, updated_at: '2026-12-01T00:00:00Z',
+  city: null, pin: null, phone: null, email: null, logo_file_id: null, quotation_terms: null, quotation_validity_days: 15,
+  bank_account_name: null, bank_name: null, bank_account_number: null, bank_ifsc: null, bank_branch: null, upi_id: null, invoice_terms: null, updated_at: '2026-12-01T00:00:00Z',
 }
 
 const calls: { method: string; path: string }[] = []
@@ -55,6 +56,43 @@ describe('CompanyPage', () => {
     await user.click(screen.getByRole('button', { name: 'Save' }))
     await waitFor(() => expect(puts).toHaveLength(1))
     expect(puts[0]).toMatchObject({ legal_name: 'Acme Pvt Ltd', gstin: '27AAPFU0939F1ZV', state_code: '27', state: 'Maharashtra', quotation_validity_days: 30 })
+  })
+
+  it('bank_details_save_with_uppercase_ifsc', async () => {
+    const puts = serve()
+    renderWithAuth(<CompanyPage />, authValue(['settings.view', 'settings.edit']))
+    const user = userEvent.setup()
+    await user.type(await screen.findByLabelText('Account name'), 'Acme Pvt Ltd')
+    await user.type(screen.getByLabelText('Bank'), 'HDFC Bank')
+    await user.type(screen.getByLabelText('Account no.'), '50100123456')
+    await user.type(screen.getByLabelText('IFSC'), ' hdfc0001234 ')
+    await user.type(screen.getByLabelText('Branch'), 'Andheri')
+    await user.type(screen.getByLabelText('UPI ID'), 'acme@hdfcbank')
+    await user.type(screen.getByLabelText('Default invoice terms'), 'Pay in 15 days')
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(puts).toHaveLength(1))
+    expect(puts[0]).toMatchObject({
+      bank_account_name: 'Acme Pvt Ltd', bank_name: 'HDFC Bank', bank_account_number: '50100123456', bank_ifsc: 'HDFC0001234',
+      bank_branch: 'Andheri', upi_id: 'acme@hdfcbank', invoice_terms: 'Pay in 15 days',
+    })
+  })
+
+  it('bank_422_errors_show_inline', async () => {
+    serve()
+    const base = globalThis.fetch
+    mockFetch(async (req) => {
+      const url = new URL(req.url)
+      if (url.pathname === '/api/crm/company' && req.method === 'PUT') {
+        return json({ detail: [{ loc: ['body', 'bank_ifsc'], msg: 'IFSC not recognised' }] }, 422)
+      }
+      return base(req)
+    })
+    renderWithAuth(<CompanyPage />, authValue(['settings.view', 'settings.edit']))
+    const user = userEvent.setup()
+    await user.type(await screen.findByLabelText('IFSC'), 'HDFC0001234')
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+    expect(await screen.findByText('IFSC not recognised')).toBeVisible()
+    expect(screen.getByLabelText('IFSC')).toBeInvalid()
   })
 
   it('company_profile_readonly_without_settings_edit', async () => {

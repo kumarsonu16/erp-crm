@@ -9,20 +9,23 @@ import { ErrorNote, WarningsList } from '@/components/sales/notes'
 import { LinesEditor } from '@/components/sales/LinesEditor'
 import { pdfName, saveBlob } from '@/components/sales/pdf'
 import { TotalsPanel } from '@/components/sales/TotalsPanel'
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { buttonVariants } from '@/components/ui/button-variants'
 import { Card } from '@/components/ui/card'
 import { Label } from '@/components/ui/label'
 import { formatApiError } from '@/lib/apiError'
 import { can } from '@/lib/can'
 import { formatDate } from '@/lib/date'
 import { ActionError } from '@/lib/recordDetail'
-import { parseFixed } from '@/routes/purchases/money'
+import { formatMoney, parseFixed } from '@/routes/purchases/money'
 import { orderToEditorLines } from './toEditorLines'
 import { OrderEditor } from './editor'
 import { OrderStatusBadge } from './StatusBadge'
 
-type Action = 'confirm' | 'reserve' | 'cancel'
-const DONE: Record<Action, string> = { confirm: 'confirmed', reserve: 'updated: available stock reserved', cancel: 'cancelled' }
+type Action = 'confirm' | 'reserve' | 'cancel' | 'close'
+const DONE: Record<Action, string> = { confirm: 'confirmed', reserve: 'updated: available stock reserved', cancel: 'cancelled', close: 'closed' }
+const INVOICED_STATUSES = ['partly_invoiced', 'invoiced', 'closed']
 
 /** Σ reserved qty as fixed-point, so no float rounding. */
 const reservedTotal = (o: SalesOrder) => o.lines.reduce((sum, l) => sum + (parseFixed(l.reserved_qty) ?? 0n), 0n)
@@ -33,13 +36,19 @@ function OrderView({ order, onEdit }: { order: SalesOrder; onEdit: () => void })
   const [error, setError] = useState<string | null>(null)
   const [confirming, setConfirming] = useState(false)
   const [cancelling, setCancelling] = useState(false)
+  const [closing, setClosing] = useState(false)
   const [reason, setReason] = useState('')
   const id = order.id
   const viewLines = useMemo(() => orderToEditorLines(order), [order])
   const status = order.status
   const canEdit = can(permissions, 'sales.edit')
   const needsReason = status === 'confirmed'
-  const canCancel = status === 'draft' ? canEdit : status === 'confirmed' && can(permissions, 'sales.approve')
+  const hasDraft = !!order.open_draft_invoice_id
+  const anyInvoiced = INVOICED_STATUSES.includes(status)
+  const locked = hasDraft || anyInvoiced
+  const canCancel = !locked && (status === 'draft' ? canEdit : status === 'confirmed' && can(permissions, 'sales.approve'))
+  const invoiceable = status === 'confirmed' || status === 'partly_invoiced'
+  const showInvoiceCols = status === 'confirmed' || anyInvoiced
 
   const fail = (e: unknown) => {
     const msg = e instanceof ActionError ? e.message : 'Something went wrong, try again.'
@@ -53,6 +62,7 @@ function OrderView({ order, onEdit }: { order: SalesOrder; onEdit: () => void })
       const res =
         a === 'confirm' ? await api.POST('/api/crm/sales-orders/{order_id}/confirm', path)
         : a === 'reserve' ? await api.POST('/api/crm/sales-orders/{order_id}/reserve', path)
+        : a === 'close' ? await api.POST('/api/crm/sales-orders/{order_id}/close', { ...path, body: { reason: why?.trim() ?? '' } })
         : await api.POST('/api/crm/sales-orders/{order_id}/cancel', { ...path, body: { reason: why?.trim() || null } })
       if (!res.data) throw new ActionError(formatApiError(res.error, res.response.status, 'Could not update the order.').message)
       return { o: res.data, a }
@@ -93,9 +103,16 @@ function OrderView({ order, onEdit }: { order: SalesOrder; onEdit: () => void })
           <OrderStatusBadge status={status} short={order.has_shortfall} />
         </div>
         <div className="flex flex-wrap gap-2">
-          {canEdit && status !== 'cancelled' && <Button type="button" variant="outline" disabled={busy} onClick={onEdit}>Edit</Button>}
+          {canEdit && status !== 'cancelled' && !locked && <Button type="button" variant="outline" disabled={busy} onClick={onEdit}>Edit</Button>}
           {canEdit && status === 'draft' && <Button type="button" disabled={busy} onClick={() => { setError(null); setConfirming(true) }}>Confirm order</Button>}
           {canEdit && status === 'confirmed' && order.has_shortfall && <Button type="button" disabled={busy} onClick={() => run('reserve')}>Reserve available</Button>}
+          {can(permissions, 'invoices.create') && invoiceable && !hasDraft && (
+            <Link to="/sales/invoices/new" search={{ order: id }} className={buttonVariants()}>Create invoice</Link>
+          )}
+          {hasDraft && order.open_draft_invoice_id && (
+            <Link to="/sales/invoices/$id" params={{ id: order.open_draft_invoice_id }} className={buttonVariants()}>Open draft invoice</Link>
+          )}
+          {canEdit && status === 'partly_invoiced' && <Button type="button" variant="outline" disabled={busy} onClick={() => { setError(null); setClosing(true) }}>Close remaining</Button>}
           {can(permissions, 'sales.download') && <Button type="button" variant="outline" disabled={pdf.isPending} onClick={() => { setError(null); pdf.mutate() }}>Download PDF</Button>}
           {canCancel && <Button type="button" variant="outline" className="text-destructive" disabled={busy} onClick={() => { setError(null); setCancelling(true) }}>Cancel order</Button>}
         </div>
@@ -114,6 +131,7 @@ function OrderView({ order, onEdit }: { order: SalesOrder; onEdit: () => void })
         )}
         {order.notes && <p>Notes: {order.notes}</p>}
         {status === 'cancelled' && order.cancel_reason && <p>Cancelled: {order.cancel_reason}</p>}
+        {status === 'closed' && order.close_reason && <p>Closed: {order.close_reason}</p>}
       </Card>
       <Card className="overflow-x-auto p-2">
         <LinesEditor
@@ -123,17 +141,43 @@ function OrderView({ order, onEdit }: { order: SalesOrder; onEdit: () => void })
           readOnly
           qtyLabel="Ordered"
           extraColumns={
-            status === 'confirmed'
+            showInvoiceCols
               ? [
+                  ...(anyInvoiced
+                    ? [
+                        { header: 'Invoiced', cell: (_l: unknown, i: number) => order.lines[i].invoiced_qty },
+                        { header: 'Remaining', cell: (_l: unknown, i: number) => order.lines[i].remaining_qty },
+                      ]
+                    : []),
                   { header: 'Reserved', cell: (_l, i) => order.lines[i].reserved_qty },
-                  { header: 'Short', cell: (_l, i) => <span className={short(order.lines[i])}>{order.lines[i].short_qty}</span> },
-                  { header: 'Available now', cell: (_l, i) => order.lines[i].available_now },
+                  ...(status === 'confirmed'
+                    ? [
+                        { header: 'Short', cell: (_l: unknown, i: number) => <span className={short(order.lines[i])}>{order.lines[i].short_qty}</span> },
+                        { header: 'Available now', cell: (_l: unknown, i: number) => order.lines[i].available_now },
+                      ]
+                    : []),
                 ]
               : undefined
           }
         />
       </Card>
       <TotalsPanel totals={order} showGst />
+      {(anyInvoiced || order.invoices.length > 0) && <p className="text-sm">Invoiced ₹{formatMoney(order.invoiced_total)} of ₹{formatMoney(order.grand_total)}</p>}
+      {order.invoices.length > 0 && (
+        <Card className="flex flex-col gap-2 p-4 text-sm">
+          <h2 className="font-semibold">Invoices</h2>
+          <ul className="flex flex-col gap-1">
+            {order.invoices.map((inv) => (
+              <li key={inv.id} className="flex items-center gap-4">
+                <Link to="/sales/invoices/$id" params={{ id: inv.id }} className="text-primary underline">{inv.number ?? 'Draft'}</Link>
+                <span className="w-24 text-muted-foreground">{inv.invoice_date ? formatDate(inv.invoice_date) : '—'}</span>
+                <span className="w-28 text-right">₹{formatMoney(inv.grand_total)}</span>
+                <Badge variant={inv.status === 'cancelled' ? 'destructive' : inv.status === 'draft' ? 'muted' : 'default'}>{inv.status === 'draft' ? 'Draft' : inv.status === 'issued' ? 'Issued' : 'Cancelled'}</Badge>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      )}
       <WarningsList warnings={order.warnings} />
       <ConfirmDialog
         open={confirming}
@@ -161,6 +205,21 @@ function OrderView({ order, onEdit }: { order: SalesOrder; onEdit: () => void })
             <textarea id="o-reason" rows={3} maxLength={1000} className="rounded-md border border-input bg-card px-2 py-1 text-sm" value={reason} onChange={(e) => setReason(e.target.value)} />
           </div>
         )}
+      </ConfirmDialog>
+      <ConfirmDialog
+        open={closing}
+        onOpenChange={(o) => { setClosing(o); if (!o) setReason('') }}
+        title={`Close remaining on ${order.number}?`}
+        description="The quantity not yet invoiced is dropped and the order is closed. Reserved stock is released. Give a reason."
+        confirmLabel="Close remaining"
+        cancelLabel="Keep open"
+        confirmDisabled={reason.trim() === ''}
+        onConfirm={() => run('close', reason)}
+      >
+        <div className="flex flex-col gap-1">
+          <Label htmlFor="o-close-reason">Reason</Label>
+          <textarea id="o-close-reason" rows={3} maxLength={1000} className="rounded-md border border-input bg-card px-2 py-1 text-sm" value={reason} onChange={(e) => setReason(e.target.value)} />
+        </div>
       </ConfirmDialog>
     </div>
   )

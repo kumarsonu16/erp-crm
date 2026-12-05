@@ -25,6 +25,7 @@ import { PurchasesPage } from '@/routes/purchases/index'
 import { ReviewInvoice } from '@/routes/purchases/review'
 import { validatePurchasesSearch } from '@/routes/purchases/search'
 import { UploadPage } from '@/routes/purchases/upload'
+import { InvoicesPlaceholder } from '@/routes/sales/invoices/placeholder'
 import { SalesOrderDetailPage } from '@/routes/sales/orders/detail'
 import { NewOrderPage } from '@/routes/sales/orders/editor'
 import { OrdersPage } from '@/routes/sales/orders/index'
@@ -186,6 +187,15 @@ const orderDetail = createRoute({
     return <SalesOrderDetailPage key={id} id={id} />
   },
 })
+// Placeholders: Tasks 6-7 replace these with the invoice list, editor and detail screens.
+const invoices = createRoute({ getParentRoute: () => shell, path: '/sales/invoices', component: InvoicesPlaceholder })
+const invoiceNew = createRoute({
+  getParentRoute: () => shell,
+  path: '/sales/invoices/new',
+  component: InvoicesPlaceholder,
+  validateSearch: (raw: Record<string, unknown>): { order?: string } => (typeof raw.order === 'string' && raw.order ? { order: raw.order } : {}),
+})
+const invoiceDetail = createRoute({ getParentRoute: () => shell, path: '/sales/invoices/$id', component: InvoicesPlaceholder })
 const companyProfile = createRoute({ getParentRoute: () => shell, path: '/settings/company', component: CompanyPage })
 const fallback = createRoute({
   getParentRoute: () => root,
@@ -195,7 +205,7 @@ const fallback = createRoute({
   },
 })
 
-const routeTree = root.addChildren([login, shell.addChildren([index, users, roles, roleDetail, customers, customerNew, customerDetail, purchases, vendors, vendorDetail, inventory, productNew, openingStock, openingStockNew, openingStockDetail, serialLookup, productDetail, purchaseUpload, purchaseReview, brands, categories, hsn, hsnDetail, quotations, quotationNew, quotationDetail, orders, orderNew, orderDetail, companyProfile]), stockRedirect, fallback])
+const routeTree = root.addChildren([login, shell.addChildren([index, users, roles, roleDetail, customers, customerNew, customerDetail, purchases, vendors, vendorDetail, inventory, productNew, openingStock, openingStockNew, openingStockDetail, serialLookup, productDetail, purchaseUpload, purchaseReview, brands, categories, hsn, hsnDetail, quotations, quotationNew, quotationDetail, orders, orderNew, orderDetail, invoices, invoiceNew, invoiceDetail, companyProfile]), stockRedirect, fallback])
 export const router = createRouter({ routeTree })
 
 declare module '@tanstack/react-router' {
