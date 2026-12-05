@@ -9,7 +9,6 @@ import { ErrorNote, WarningsList } from '@/components/sales/notes'
 import { LinesEditor } from '@/components/sales/LinesEditor'
 import { pdfName, saveBlob } from '@/components/sales/pdf'
 import { TotalsPanel } from '@/components/sales/TotalsPanel'
-import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { buttonVariants } from '@/components/ui/button-variants'
 import { Card } from '@/components/ui/card'
@@ -19,6 +18,7 @@ import { can } from '@/lib/can'
 import { formatDate } from '@/lib/date'
 import { ActionError } from '@/lib/recordDetail'
 import { formatMoney, parseFixed } from '@/routes/purchases/money'
+import { InvoiceStatusBadge } from '@/routes/sales/invoices/StatusBadge'
 import { orderToEditorLines } from './toEditorLines'
 import { OrderEditor } from './editor'
 import { OrderStatusBadge } from './StatusBadge'
@@ -109,7 +109,7 @@ function OrderView({ order, onEdit }: { order: SalesOrder; onEdit: () => void })
           {can(permissions, 'invoices.create') && invoiceable && !hasDraft && (
             <Link to="/sales/invoices/new" search={{ order: id }} className={buttonVariants()}>Create invoice</Link>
           )}
-          {hasDraft && order.open_draft_invoice_id && (
+          {hasDraft && order.open_draft_invoice_id && can(permissions, 'invoices.view') && (
             <Link to="/sales/invoices/$id" params={{ id: order.open_draft_invoice_id }} className={buttonVariants()}>Open draft invoice</Link>
           )}
           {canEdit && status === 'partly_invoiced' && <Button type="button" variant="outline" disabled={busy} onClick={() => { setError(null); setClosing(true) }}>Close remaining</Button>}
@@ -172,7 +172,7 @@ function OrderView({ order, onEdit }: { order: SalesOrder; onEdit: () => void })
                 <Link to="/sales/invoices/$id" params={{ id: inv.id }} className="text-primary underline">{inv.number ?? 'Draft'}</Link>
                 <span className="w-24 text-muted-foreground">{inv.invoice_date ? formatDate(inv.invoice_date) : '—'}</span>
                 <span className="w-28 text-right">₹{formatMoney(inv.grand_total)}</span>
-                <Badge variant={inv.status === 'cancelled' ? 'destructive' : inv.status === 'draft' ? 'muted' : 'default'}>{inv.status === 'draft' ? 'Draft' : inv.status === 'issued' ? 'Issued' : 'Cancelled'}</Badge>
+                <InvoiceStatusBadge status={inv.status} />
               </li>
             ))}
           </ul>
