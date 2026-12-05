@@ -26,7 +26,9 @@ import { ReviewInvoice } from '@/routes/purchases/review'
 import { validatePurchasesSearch } from '@/routes/purchases/search'
 import { UploadPage } from '@/routes/purchases/upload'
 import { InvoiceEditorPage } from '@/routes/sales/invoices/editor'
-import { InvoicesPlaceholder } from '@/routes/sales/invoices/placeholder'
+import { InvoiceDetailPage } from '@/routes/sales/invoices/detail'
+import { InvoicesPage } from '@/routes/sales/invoices/index'
+import { validateInvoicesSearch } from '@/routes/sales/invoices/search'
 import { SalesOrderDetailPage } from '@/routes/sales/orders/detail'
 import { NewOrderPage } from '@/routes/sales/orders/editor'
 import { OrdersPage } from '@/routes/sales/orders/index'
@@ -189,7 +191,7 @@ const orderDetail = createRoute({
   },
 })
 // List and detail are placeholders until Task 7.
-const invoices = createRoute({ getParentRoute: () => shell, path: '/sales/invoices', component: InvoicesPlaceholder })
+const invoices = createRoute({ getParentRoute: () => shell, path: '/sales/invoices', component: InvoicesPage, validateSearch: validateInvoicesSearch })
 const invoiceNew = createRoute({
   getParentRoute: () => shell,
   path: '/sales/invoices/new',
@@ -207,7 +209,14 @@ const invoiceEdit = createRoute({
     return <InvoiceEditorPage key={id} invoiceId={id} />
   },
 })
-const invoiceDetail = createRoute({ getParentRoute: () => shell, path: '/sales/invoices/$id', component: InvoicesPlaceholder })
+const invoiceDetail = createRoute({
+  getParentRoute: () => shell,
+  path: '/sales/invoices/$id',
+  component: function InvoiceDetailRoute() {
+    const { id } = invoiceDetail.useParams()
+    return <InvoiceDetailPage key={id} id={id} />
+  },
+})
 const companyProfile = createRoute({ getParentRoute: () => shell, path: '/settings/company', component: CompanyPage })
 const fallback = createRoute({
   getParentRoute: () => root,

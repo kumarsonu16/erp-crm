@@ -263,3 +263,166 @@ describe('InvoiceStatusBadge', () => {
     for (const t of ['Draft', 'Issued', 'Cancelled']) expect(screen.getByText(t)).toBeVisible()
   })
 })
+
+// ---- list and detail ----
+import { InvoicesPage } from './index'
+import { InvoiceDetailPage } from './detail'
+
+const row = (id: string, number: string | null, date: string | null, status: string, over: Record<string, unknown> = {}) => ({
+  id, number, invoice_date: date, status, customer_id: 'c1', customer_name: 'ZZ Traders', order_number: 'SO/26-27/00001', sales_order_id: 'o1', grand_total: '5900.00', ...over,
+})
+const issued = {
+  ...draft, id: 'i2', number: 'INV/26-27/00001', status: 'issued', invoice_date: '2026-12-05', customer_name: 'ZZ Traders',
+  customer_snapshot: { name: 'ZZ Traders', gstin: '27AAAAA0000A1Z5', billing_address: '1 Main Road, Pune' },
+  ship_to: null, place_of_supply: 'Maharashtra', irn: 'IRN123', irn_ack_no: null, irn_ack_date: null, eway_bill_number: 'EW99', eway_bill_date: null,
+  grand_total: '5900.00', taxable_total: '5000.00', cgst_total: '450.00', sgst_total: '450.00', igst_total: '0.00', round_off: '0.00', warnings: [],
+  lines: [{
+    id: 'il1', line_no: 1, product_id: 'p1', sales_order_line_id: 'l1', description: 'SSD 1TB', hsn_code: '8471', qty: '2', unit: 'nos', unit_price: '2500.00', discount_pct: '0',
+    taxable_value: '5000.00', gst_rate: '18', cgst: '450.00', sgst: '450.00', igst: '0', line_total: '5900.00', cost: '4000.00', margin_pct: '20.00', gst_rate_manual: false,
+    serials: [{ id: 'u1', serial: 'SN-1001', imei: null, status: 'sold' }],
+  }],
+}
+
+function renderPage(perms: string[], url: string, el: React.ReactNode) {
+  const root = createRootRoute({ component: Outlet })
+  const list = createRoute({ getParentRoute: () => root, path: '/sales/invoices', component: () => el })
+  const dt = createRoute({ getParentRoute: () => root, path: '/sales/invoices/$id', component: () => el })
+  const ed = createRoute({ getParentRoute: () => root, path: '/sales/invoices/$id/edit', component: () => <p>Editor page</p> })
+  const ord = createRoute({ getParentRoute: () => root, path: '/sales/orders/$id', component: () => <p>Order page</p> })
+  const router = createRouter({ routeTree: root.addChildren([list, dt, ed, ord]), history: createMemoryHistory({ initialEntries: [url] }) })
+  render(
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <AuthContext.Provider value={authValue(perms)}>
+        <RouterProvider router={router} />
+      </AuthContext.Provider>
+    </QueryClientProvider>,
+  )
+  return router
+}
+
+describe('invoice list', () => {
+  it('rows_show_draft_and_dash_and_filters_hit_api', async () => {
+    const calls = serve({
+      'GET /api/crm/sales-invoices': () => json({ items: [row('i1', null, null, 'draft'), row('i2', 'INV/26-27/00001', '2026-12-05', 'issued')], total: 2 }),
+    })
+    const user = userEvent.setup()
+    renderPage(['invoices.view'], '/sales/invoices', <InvoicesPage />)
+    expect(await screen.findByText('INV/26-27/00001')).toBeVisible()
+    const rows = screen.getAllByRole('row')
+    expect(within(rows[1]).getByText('Draft', { selector: 'td' })).toBeVisible()
+    expect(within(rows[1]).getByText('—')).toBeVisible()
+    expect(within(rows[2]).getByText('05-12-2026')).toBeVisible()
+    expect(within(rows[2]).getByText('SO/26-27/00001')).toBeVisible()
+    await user.selectOptions(screen.getByLabelText('Status'), 'issued')
+    await waitFor(() => expect(calls.some((c) => c.path === '/api/crm/sales-invoices' && c.search.get('status') === 'issued')).toBe(true))
+    await user.type(screen.getByLabelText('Search invoices'), 'zz')
+    await waitFor(() => expect(calls.some((c) => c.search.get('q') === 'zz')).toBe(true))
+    await user.selectOptions(screen.getByLabelText('Date'), '7d')
+    await waitFor(() => expect(calls.some((c) => c.search.has('date_from') && c.search.has('date_to'))).toBe(true))
+  })
+
+  it('row_click_opens_detail', async () => {
+    serve({ 'GET /api/crm/sales-invoices': () => json({ items: [row('i1', null, null, 'draft')], total: 1 }) })
+    const user = userEvent.setup()
+    const router = renderPage(['invoices.view'], '/sales/invoices', <InvoicesPage />)
+    await user.click(await screen.findByText('ZZ Traders'))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/sales/invoices/i1'))
+  })
+})
+
+describe('invoice detail', () => {
+  it('draft_actions_by_permission_and_issue_confirm', async () => {
+    const calls = serve({ 'POST /api/crm/sales-invoices/i1/issue': () => json({ ...draft, number: 'INV/26-27/00001', status: 'issued' }) })
+    const user = userEvent.setup()
+    renderPage(['invoices.view', 'invoices.create'], '/sales/invoices/i1', <InvoiceDetailPage id="i1" />)
+    expect(await screen.findByRole('heading', { name: 'Draft' })).toBeVisible()
+    expect(screen.getByRole('link', { name: 'Edit' })).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Delete' })).toBeVisible()
+    expect(screen.queryByRole('button', { name: 'Cancel invoice' })).toBeNull()
+    expect(screen.getByRole('link', { name: 'from SO/26-27/00001' })).toBeVisible()
+    await user.click(screen.getByRole('button', { name: 'Issue' }))
+    const dlg = await screen.findByRole('alertdialog')
+    expect(within(dlg).getByText('This takes the next invoice number and removes the stock.')).toBeVisible()
+    await user.click(within(dlg).getByRole('button', { name: 'Issue' }))
+    await waitFor(() => expect(calls.some((c) => c.method === 'POST' && c.path === '/api/crm/sales-invoices/i1/issue' && JSON.stringify(c.body) === '{}')).toBe(true))
+  })
+
+  it('draft_without_create_has_no_actions', async () => {
+    serve()
+    renderPage(['invoices.view'], '/sales/invoices/i1', <InvoiceDetailPage id="i1" />)
+    await screen.findByRole('heading', { name: 'Draft' })
+    expect(screen.queryByRole('button', { name: 'Issue' })).toBeNull()
+    expect(screen.queryByRole('link', { name: 'Edit' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Delete' })).toBeNull()
+  })
+
+  it('delete_draft_calls_api', async () => {
+    const calls = serve({ 'DELETE /api/crm/sales-invoices/i1': () => json(null, 204) })
+    const user = userEvent.setup()
+    renderPage(['invoices.view', 'invoices.create'], '/sales/invoices/i1', <InvoiceDetailPage id="i1" />)
+    await user.click(await screen.findByRole('button', { name: 'Delete' }))
+    await user.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Delete' }))
+    await waitFor(() => expect(calls.some((c) => c.method === 'DELETE')).toBe(true))
+  })
+
+  it('issued_shows_lines_serials_cost_margin_and_references', async () => {
+    serve({ 'GET /api/crm/sales-invoices/i2': () => json(issued) })
+    renderPage(['invoices.view'], '/sales/invoices/i2', <InvoiceDetailPage id="i2" />)
+    expect(await screen.findByRole('heading', { name: 'INV/26-27/00001' })).toBeVisible()
+    expect(screen.getByText('S/N: SN-1001')).toBeVisible()
+    expect(screen.getByText('27AAAAA0000A1Z5')).toBeVisible()
+    expect(screen.getByText('Maharashtra')).toBeVisible()
+    expect(screen.getByText('20.00%')).toBeVisible()
+    expect(screen.getByText('IRN123')).toBeVisible()
+    expect(screen.getByText('EW99')).toBeVisible()
+    expect(screen.queryByText('Ack no')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Cancel invoice' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Edit IRN / e-way' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Download PDF' })).toBeNull()
+  })
+
+  it('cancel_needs_reason_and_shows_warning', async () => {
+    const calls = serve({
+      'GET /api/crm/sales-invoices/i2': () => json(issued),
+      'POST /api/crm/sales-invoices/i2/cancel': () => json({ ...issued, status: 'cancelled' }),
+    })
+    const user = userEvent.setup()
+    renderPage(['invoices.view', 'invoices.delete'], '/sales/invoices/i2', <InvoiceDetailPage id="i2" />)
+    await user.click(await screen.findByRole('button', { name: 'Cancel invoice' }))
+    const dlg = await screen.findByRole('alertdialog')
+    expect(within(dlg).getByText("Cancel only if this invoice hasn't been reported in GSTR-1. Otherwise a credit note is needed (coming later).")).toBeVisible()
+    const confirm = within(dlg).getByRole('button', { name: 'Cancel invoice' })
+    expect(confirm).toBeDisabled()
+    await user.type(within(dlg).getByLabelText('Reason'), 'Wrong customer')
+    await user.click(confirm)
+    await waitFor(() => expect(calls.find((c) => c.path === '/api/crm/sales-invoices/i2/cancel')?.body).toEqual({ reason: 'Wrong customer' }))
+  })
+
+  it('references_dialog_saves', async () => {
+    const calls = serve({
+      'GET /api/crm/sales-invoices/i2': () => json(issued),
+      'PUT /api/crm/sales-invoices/i2/references': () => json({ ...issued, irn: 'NEWIRN' }),
+    })
+    const user = userEvent.setup()
+    renderPage(['invoices.view', 'invoices.edit'], '/sales/invoices/i2', <InvoiceDetailPage id="i2" />)
+    await user.click(await screen.findByRole('button', { name: 'Edit IRN / e-way' }))
+    const dlg = await screen.findByRole('dialog')
+    const irn = within(dlg).getByLabelText('IRN')
+    expect(irn).toHaveValue('IRN123')
+    await user.clear(irn)
+    await user.type(irn, 'NEWIRN')
+    await user.type(within(dlg).getByLabelText('Ack no'), 'A1')
+    await user.click(within(dlg).getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(calls.find((c) => c.method === 'PUT')?.body).toMatchObject({ irn: 'NEWIRN', irn_ack_no: 'A1', eway_bill_number: 'EW99' }))
+  })
+
+  it('pdf_uses_copy_select', async () => {
+    const calls = serve({ 'GET /api/crm/sales-invoices/i2': () => json(issued), 'GET /api/crm/sales-invoices/i2/pdf': () => new Response('%PDF', { headers: { 'content-type': 'application/pdf' } }) })
+    vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: () => 'blob:x', revokeObjectURL: () => {} }))
+    const user = userEvent.setup()
+    renderPage(['invoices.view', 'invoices.download'], '/sales/invoices/i2', <InvoiceDetailPage id="i2" />)
+    await user.selectOptions(await screen.findByLabelText('PDF copy'), 'duplicate')
+    await user.click(screen.getByRole('button', { name: 'Download PDF' }))
+    await waitFor(() => expect(calls.find((c) => c.path.endsWith('/pdf'))?.search.get('copy')).toBe('duplicate'))
+  })
+})

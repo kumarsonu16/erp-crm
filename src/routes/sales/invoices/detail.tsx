@@ -1,0 +1,329 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { Link, useNavigate } from '@tanstack/react-router'
+import { useState } from 'react'
+import { toast } from 'sonner'
+import { invalidateInvoices, InvoiceError, invoiceKey, invoiceQueryOptions, type Invoice } from '@/api/invoices'
+import { useAuth } from '@/auth/AuthProvider'
+import { ConfirmDialog } from '@/components/ConfirmDialog'
+import { ErrorNote, WarningsList } from '@/components/sales/notes'
+import { pdfName, saveBlob } from '@/components/sales/pdf'
+import { TotalsPanel } from '@/components/sales/TotalsPanel'
+import { Button } from '@/components/ui/button'
+import { buttonVariants } from '@/components/ui/button-variants'
+import { Card } from '@/components/ui/card'
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import { formatApiError } from '@/lib/apiError'
+import { can } from '@/lib/can'
+import { formatDate } from '@/lib/date'
+import { ActionError } from '@/lib/recordDetail'
+import { formatMoney } from '@/routes/purchases/money'
+import { InvoiceStatusBadge } from './StatusBadge'
+
+type Copy = 'original' | 'duplicate' | 'triplicate'
+const COPIES: [Copy, string][] = [['original', 'Original'], ['duplicate', 'Duplicate'], ['triplicate', 'Triplicate']]
+const SELECT_CLASS = 'h-8 rounded-md border border-input bg-card px-2 text-sm'
+const TEXTAREA_CLASS = 'rounded-md border border-input bg-card px-2 py-1 text-sm'
+const CANCEL_WARNING = "Cancel only if this invoice hasn't been reported in GSTR-1. Otherwise a credit note is needed (coming later)."
+
+/** Snapshot values are free-form JSON: a string, or an object of address parts. */
+function text(v: unknown): string {
+  if (typeof v === 'string') return v
+  if (v && typeof v === 'object') return Object.values(v).filter((x) => typeof x === 'string' && x.trim()).join(', ')
+  return ''
+}
+
+function Party({ title, party, extra }: { title: string; party: Record<string, unknown> | null; extra?: string | null }) {
+  const name = text(party?.name)
+  const gstin = text(party?.gstin)
+  const address = text(party?.billing_address ?? party?.address ?? party?.shipping_address)
+  const rest = party && !party.name && !party.billing_address && !party.address && !party.shipping_address ? text(party) : ''
+  return (
+    <Card className="flex flex-col gap-1 p-4 text-sm">
+      <h2 className="font-semibold">{title}</h2>
+      {name && <p>{name}</p>}
+      {gstin && <p>GSTIN: <span>{gstin}</span></p>}
+      {address && <p>{address}</p>}
+      {rest && <p>{rest}</p>}
+      {extra && <p>Place of supply: <span>{extra}</span></p>}
+      {!party && !extra && <p className="text-muted-foreground">—</p>}
+    </Card>
+  )
+}
+
+interface RefForm { irn: string; irn_ack_no: string; irn_ack_date: string; eway_bill_number: string; eway_bill_date: string; transporter_name: string; vehicle_number: string; notes: string }
+const refForm = (i: Invoice): RefForm => ({
+  irn: i.irn ?? '', irn_ack_no: i.irn_ack_no ?? '', irn_ack_date: i.irn_ack_date ?? '', eway_bill_number: i.eway_bill_number ?? '', eway_bill_date: i.eway_bill_date ?? '',
+  transporter_name: i.transporter_name ?? '', vehicle_number: i.vehicle_number ?? '', notes: i.notes ?? '',
+})
+
+function ReferencesDialog({ invoice, open, onOpenChange, onSave, saving, error }: { invoice: Invoice; open: boolean; onOpenChange: (o: boolean) => void; onSave: (f: RefForm) => void; saving: boolean; error: string | null }) {
+  const [f, setF] = useState<RefForm>(() => refForm(invoice))
+  const field = (key: keyof RefForm, label: string, type = 'text') => (
+    <div className="flex flex-col gap-1">
+      <Label htmlFor={`ref-${key}`}>{label}</Label>
+      <Input id={`ref-${key}`} type={type} value={f[key]} onChange={(e) => setF({ ...f, [key]: e.target.value })} />
+    </div>
+  )
+  return (
+    <Dialog open={open} onOpenChange={(o) => { if (o) setF(refForm(invoice)); onOpenChange(o) }}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Edit IRN / e-way</DialogTitle>
+          <DialogDescription>Reference details for {invoice.number}. Leave a field blank to clear it.</DialogDescription>
+        </DialogHeader>
+        <form className="flex flex-col gap-3" onSubmit={(e) => { e.preventDefault(); onSave(f) }}>
+          {field('irn', 'IRN')}
+          <div className="grid grid-cols-2 gap-3">{field('irn_ack_no', 'Ack no')}{field('irn_ack_date', 'Ack date', 'date')}</div>
+          <div className="grid grid-cols-2 gap-3">{field('eway_bill_number', 'E-way bill no')}{field('eway_bill_date', 'E-way bill date', 'date')}</div>
+          <div className="grid grid-cols-2 gap-3">{field('transporter_name', 'Transporter')}{field('vehicle_number', 'Vehicle')}</div>
+          <div className="flex flex-col gap-1">
+            <Label htmlFor="ref-notes">Notes</Label>
+            <textarea id="ref-notes" rows={3} className={TEXTAREA_CLASS} value={f.notes} onChange={(e) => setF({ ...f, notes: e.target.value })} />
+          </div>
+          {error && <ErrorNote message={error} />}
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>Cancel</Button>
+            <Button type="submit" disabled={saving}>Save</Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+function InvoiceView({ invoice }: { invoice: Invoice }) {
+  const { api, permissions } = useAuth()
+  const qc = useQueryClient()
+  const navigate = useNavigate()
+  const id = invoice.id
+  const status = invoice.status
+  const [error, setError] = useState<string | null>(null)
+  const [refError, setRefError] = useState<string | null>(null)
+  const [issuing, setIssuing] = useState(false)
+  const [deleting, setDeleting] = useState(false)
+  const [cancelling, setCancelling] = useState(false)
+  const [editingRefs, setEditingRefs] = useState(false)
+  const [reason, setReason] = useState('')
+  const [copy, setCopy] = useState<Copy>('original')
+  const canDraft = can(permissions, 'invoices.create')
+
+  const fail = (e: unknown) => {
+    const msg = e instanceof ActionError ? e.message : 'Something went wrong, try again.'
+    setError(msg)
+    toast.error(msg)
+  }
+  const path = { params: { path: { invoice_id: id } } }
+
+  const issue = useMutation({
+    mutationFn: async () => {
+      const res = await api.POST('/api/crm/sales-invoices/{invoice_id}/issue', { ...path, body: {} })
+      if (!res.data) throw new ActionError(formatApiError(res.error, res.response.status, 'Could not issue the invoice.').message)
+      return res.data
+    },
+    onSuccess: (inv) => {
+      setError(null)
+      qc.setQueryData(invoiceKey(id), inv)
+      invalidateInvoices(qc)
+      toast.success(`Invoice ${inv.number} issued`)
+    },
+    onError: fail,
+  })
+  const del = useMutation({
+    mutationFn: async () => {
+      const res = await api.DELETE('/api/crm/sales-invoices/{invoice_id}', path)
+      if (res.response.status !== 204 && !res.response.ok) throw new ActionError(formatApiError(res.error, res.response.status, 'Could not delete the draft.').message)
+    },
+    onSuccess: () => {
+      invalidateInvoices(qc)
+      toast.success('Draft invoice deleted')
+      void navigate({ to: '/sales/invoices' })
+    },
+    onError: fail,
+  })
+  const cancel = useMutation({
+    mutationFn: async (why: string) => {
+      const res = await api.POST('/api/crm/sales-invoices/{invoice_id}/cancel', { ...path, body: { reason: why.trim() } })
+      if (!res.data) throw new ActionError(formatApiError(res.error, res.response.status, 'Could not cancel the invoice.').message)
+      return res.data
+    },
+    onSuccess: (inv) => {
+      setError(null)
+      qc.setQueryData(invoiceKey(id), inv)
+      invalidateInvoices(qc)
+      toast.success(`Invoice ${inv.number} cancelled`)
+    },
+    onError: fail,
+  })
+  const refs = useMutation({
+    mutationFn: async (f: RefForm) => {
+      const body = Object.fromEntries(Object.entries(f).map(([k, v]) => [k, v.trim() || null]))
+      const res = await api.PUT('/api/crm/sales-invoices/{invoice_id}/references', { ...path, body })
+      if (!res.data) throw new ActionError(formatApiError(res.error, res.response.status, 'Could not save the references.').message)
+      return res.data
+    },
+    onSuccess: (inv) => {
+      setRefError(null)
+      setEditingRefs(false)
+      qc.setQueryData(invoiceKey(id), inv)
+      invalidateInvoices(qc)
+      toast.success('References saved')
+    },
+    onError: (e) => setRefError(e instanceof ActionError ? e.message : 'Something went wrong, try again.'),
+  })
+  const pdf = useMutation({
+    mutationFn: async () => {
+      const { data, error: err, response } = await api.GET('/api/crm/sales-invoices/{invoice_id}/pdf', { params: { path: { invoice_id: id }, query: { copy } }, parseAs: 'blob' })
+      if (!data) throw new ActionError(formatApiError(err, response.status, 'Could not download the PDF.').message)
+      saveBlob(data as Blob, pdfName(invoice.number ?? 'invoice'))
+    },
+    onError: fail,
+  })
+
+  const busy = issue.isPending || del.isPending || cancel.isPending
+  const open = (set: (v: boolean) => void) => () => { setError(null); set(true) }
+  const refRows: [string, string | null][] = [
+    ['IRN', invoice.irn], ['Ack no', invoice.irn_ack_no], ['Ack date', invoice.irn_ack_date ? formatDate(invoice.irn_ack_date) : null],
+    ['E-way bill no', invoice.eway_bill_number], ['E-way bill date', invoice.eway_bill_date ? formatDate(invoice.eway_bill_date) : null],
+    ['Transporter', invoice.transporter_name], ['Vehicle', invoice.vehicle_number],
+  ]
+  const filledRefs = refRows.filter(([, v]) => v)
+
+  return (
+    <div className="flex flex-col gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-2">
+          <Link to="/sales/invoices" className="text-sm text-muted-foreground hover:underline">Invoices</Link>
+          <span className="text-muted-foreground">/</span>
+          <h1 className="text-xl font-semibold">{invoice.number ?? 'Draft'}</h1>
+          <InvoiceStatusBadge status={status} />
+          <span className="text-sm text-muted-foreground">{invoice.invoice_date ? formatDate(invoice.invoice_date) : '—'}</span>
+          <Link to="/sales/orders/$id" params={{ id: invoice.sales_order.id }} className="text-sm text-primary underline">from {invoice.sales_order.number}</Link>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          {status === 'draft' && canDraft && (
+            <>
+              <Link to="/sales/invoices/$id/edit" params={{ id }} className={buttonVariants({ variant: 'outline' })}>Edit</Link>
+              <Button type="button" disabled={busy} onClick={open(setIssuing)}>Issue</Button>
+              <Button type="button" variant="outline" className="text-destructive" disabled={busy} onClick={open(setDeleting)}>Delete</Button>
+            </>
+          )}
+          {status === 'issued' && can(permissions, 'invoices.download') && (
+            <>
+              <select aria-label="PDF copy" className={SELECT_CLASS} value={copy} onChange={(e) => setCopy(e.target.value as Copy)}>
+                {COPIES.map(([v, label]) => <option key={v} value={v}>{label}</option>)}
+              </select>
+              <Button type="button" variant="outline" disabled={pdf.isPending} onClick={() => { setError(null); pdf.mutate() }}>Download PDF</Button>
+            </>
+          )}
+          {status === 'issued' && can(permissions, 'invoices.edit') && (
+            <Button type="button" variant="outline" onClick={() => { setRefError(null); setEditingRefs(true) }}>Edit IRN / e-way</Button>
+          )}
+          {status === 'issued' && can(permissions, 'invoices.delete') && (
+            <Button type="button" variant="outline" className="text-destructive" disabled={busy} onClick={open(setCancelling)}>Cancel invoice</Button>
+          )}
+        </div>
+      </div>
+      {error && <ErrorNote message={error} />}
+      {status === 'cancelled' && <p className="text-sm text-destructive">Cancelled{invoice.cancel_reason ? `: ${invoice.cancel_reason}` : ''}</p>}
+      <div className="grid gap-3 sm:grid-cols-2">
+        <Party title="Bill to" party={invoice.customer_snapshot} extra={invoice.place_of_supply} />
+        <Party title="Ship to" party={invoice.ship_to} />
+      </div>
+      <Card className="overflow-x-auto p-2">
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>#</TableHead>
+              <TableHead>Product</TableHead>
+              <TableHead>HSN</TableHead>
+              <TableHead className="text-right">Qty</TableHead>
+              <TableHead className="text-right">Rate</TableHead>
+              <TableHead className="text-right">GST%</TableHead>
+              <TableHead className="text-right">Amount</TableHead>
+              <TableHead className="text-right">Cost</TableHead>
+              <TableHead className="text-right">Margin</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {invoice.lines.map((l) => (
+              <TableRow key={l.id ?? l.line_no}>
+                <TableCell>{l.line_no}</TableCell>
+                <TableCell>
+                  {l.description}
+                  {l.serials.length > 0 && (
+                    <div className="text-xs text-muted-foreground">
+                      <span>S/N: {l.serials.map((s) => s.serial ?? s.imei).join(', ')}</span>
+                    </div>
+                  )}
+                </TableCell>
+                <TableCell>{l.hsn_code ?? '—'}</TableCell>
+                <TableCell className="text-right tabular-nums">{l.qty}</TableCell>
+                <TableCell className="text-right tabular-nums">{formatMoney(l.unit_price)}</TableCell>
+                <TableCell className="text-right tabular-nums">{l.gst_rate}</TableCell>
+                <TableCell className="text-right tabular-nums">{formatMoney(l.line_total)}</TableCell>
+                <TableCell className="text-right tabular-nums">{l.cost ? formatMoney(l.cost) : '—'}</TableCell>
+                <TableCell className="text-right tabular-nums">{l.margin_pct ? `${l.margin_pct}%` : '—'}</TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      </Card>
+      <TotalsPanel totals={invoice} showGst />
+      {filledRefs.length > 0 && (
+        <Card className="flex flex-col gap-1 p-4 text-sm">
+          {filledRefs.map(([label, v]) => <p key={label}>{label}: <span>{v}</span></p>)}
+        </Card>
+      )}
+      {invoice.notes && <p className="text-sm">Notes: {invoice.notes}</p>}
+      <WarningsList warnings={invoice.warnings ?? []} />
+      <ConfirmDialog
+        open={issuing}
+        onOpenChange={setIssuing}
+        title="Issue invoice?"
+        description="This takes the next invoice number and removes the stock."
+        confirmLabel="Issue"
+        onConfirm={() => issue.mutate()}
+      />
+      <ConfirmDialog
+        open={deleting}
+        onOpenChange={setDeleting}
+        title="Delete this draft?"
+        description="The draft invoice is removed. The order stays as it was."
+        confirmLabel="Delete"
+        destructive
+        onConfirm={() => del.mutate()}
+      />
+      <ConfirmDialog
+        open={cancelling}
+        onOpenChange={(o) => { setCancelling(o); if (!o) setReason('') }}
+        title={`Cancel ${invoice.number}?`}
+        description={CANCEL_WARNING}
+        confirmLabel="Cancel invoice"
+        cancelLabel="Keep invoice"
+        confirmDisabled={reason.trim() === ''}
+        destructive
+        onConfirm={() => cancel.mutate(reason)}
+      >
+        <div className="flex flex-col gap-1">
+          <Label htmlFor="inv-cancel-reason">Reason</Label>
+          <textarea id="inv-cancel-reason" rows={3} maxLength={1000} className={TEXTAREA_CLASS} value={reason} onChange={(e) => setReason(e.target.value)} />
+        </div>
+      </ConfirmDialog>
+      <ReferencesDialog invoice={invoice} open={editingRefs} onOpenChange={setEditingRefs} onSave={(f) => refs.mutate(f)} saving={refs.isPending} error={refError} />
+    </div>
+  )
+}
+
+export function InvoiceDetailPage({ id }: { id: string }) {
+  const { api } = useAuth()
+  const q = useQuery(invoiceQueryOptions(api, id))
+  if (q.isLoading) return <p className="text-sm text-muted-foreground">Loading…</p>
+  if (!q.data) {
+    const missing = q.error instanceof InvoiceError && q.error.status === 404
+    return <p className="text-sm text-destructive">{missing ? 'Invoice not found' : 'Could not load the invoice. Refresh to try again.'}</p>
+  }
+  return <InvoiceView invoice={q.data} />
+}
