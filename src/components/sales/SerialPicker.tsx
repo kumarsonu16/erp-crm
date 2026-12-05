@@ -15,12 +15,14 @@ export interface PickedSerial {
  * Picks in-stock serial units of one product: chips for the picked ones, a searchable list for the rest.
  * `qty` is how many the line needs; the counter shows `n of qty picked` and a tick when exact.
  */
-export function SerialPicker({ productId, qty, value, onChange, disabled }: {
+export function SerialPicker({ productId, qty, value, onChange, disabled, exclude = [] }: {
   productId: string
   qty: number
   value: PickedSerial[]
   onChange: (next: PickedSerial[]) => void
   disabled?: boolean
+  /** Unit ids already used elsewhere (other lines); not offered. */
+  exclude?: string[]
 }) {
   const { api } = useAuth()
   const [open, setOpen] = useState(false)
@@ -30,7 +32,7 @@ export function SerialPicker({ productId, qty, value, onChange, disabled }: {
     ...serialsQueryOptions(api, { product_id: productId, status: 'in_stock', q: term || undefined, limit: 20, offset: 0 }),
     enabled: open,
   })
-  const pickedIds = new Set(value.map((v) => v.id))
+  const pickedIds = new Set([...value.map((v) => v.id), ...exclude])
   const full = value.length >= qty
   const options = (list.data?.items ?? []).filter((u) => !pickedIds.has(u.id))
   const exact = value.length === qty

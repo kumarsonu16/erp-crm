@@ -70,6 +70,7 @@ function InvoiceForm({ order, invoice }: { order: SalesOrder; invoice?: Invoice 
   const [qty, setQty] = useState(init.qty)
   const [serials, setSerials] = useState(init.serials)
   const [date, setDate] = useState(invoice ? (invoice.invoice_date ?? '') : todayIso())
+  const [dateTouched, setDateTouched] = useState(false)
   const [transporter, setTransporter] = useState(invoice?.transporter_name ?? '')
   const [vehicle, setVehicle] = useState(invoice?.vehicle_number ?? '')
   const [notes, setNotes] = useState(invoice?.notes ?? '')
@@ -106,13 +107,14 @@ function InvoiceForm({ order, invoice }: { order: SalesOrder; invoice?: Invoice 
   const hint = !trackingReady ? 'Loading products…' : rows.some((r) => r.n === null) ? 'Fix the quantities marked in red' : sent.length === 0 ? 'Enter a quantity on at least one line' : rows.some((r) => !r.valid) ? 'Pick exactly as many serials as the quantity' : null
 
   const linesBody = sent.map((r) => ({ sales_order_line_id: r.id, qty: (r.n as number).toString(), serial_unit_ids: r.serialized ? r.picked.map((s) => s.id) : [] }))
-  const head = { invoice_date: date || null, transporter_name: transporter.trim() || null, vehicle_number: vehicle.trim() || null, notes: notes.trim() || null }
+  const datePart = dateTouched ? { invoice_date: date || null } : {}
+  const head = { transporter_name: transporter.trim() || null, vehicle_number: vehicle.trim() || null, notes: notes.trim() || null }
   const termsPart = draftId || terms.trim() ? { terms: terms.trim() || null } : {}
-  const previewBody = allValid ? { sales_order_id: order.id, ...head, ...termsPart, lines: linesBody } : null
+  const previewBody = allValid ? { sales_order_id: order.id, ...head, ...(invoice ? datePart : { invoice_date: date || null }), ...termsPart, lines: linesBody } : null
   const { preview, calculating, error: previewError } = useServerPreview(previewBody, async (body) => api.POST('/api/crm/sales-invoices/preview', { body }))
 
   const saveDraft = async (): Promise<Invoice> => {
-    const body: InvoiceIn = { ...head, ...termsPart, lines: linesBody }
+    const body: InvoiceIn = { ...head, ...datePart, ...termsPart, lines: linesBody }
     const res = draftId
       ? await api.PUT('/api/crm/sales-invoices/{invoice_id}', { params: { path: { invoice_id: draftId } }, body })
       : await api.POST('/api/crm/sales-orders/{order_id}/invoices', { params: { path: { order_id: order.id } }, body })
@@ -132,7 +134,7 @@ function InvoiceForm({ order, invoice }: { order: SalesOrder; invoice?: Invoice 
       if (!allValid) throw new ActionError(hint ?? 'Check the lines')
       const inv = await saveDraft()
       if (!issue) return inv
-      const res = await api.POST('/api/crm/sales-invoices/{invoice_id}/issue', { params: { path: { invoice_id: inv.id } }, body: { invoice_date: date || null } })
+      const res = await api.POST('/api/crm/sales-invoices/{invoice_id}/issue', { params: { path: { invoice_id: inv.id } }, body: {} })
       if (!res.data) throw new ActionError(formatApiError(res.error, res.response.status, 'Could not issue the invoice.').message + (' The draft was saved.'))
       qc.setQueryData(invoiceKey(res.data.id), res.data)
       return res.data
@@ -161,7 +163,7 @@ function InvoiceForm({ order, invoice }: { order: SalesOrder; invoice?: Invoice 
         </div>
         <div className="flex items-center gap-2">
           <Label htmlFor="inv-date">Date</Label>
-          <Input id="inv-date" type="date" className="w-40" value={date} onChange={(e) => setDate(e.target.value)} />
+          <Input id="inv-date" type="date" placeholder={invoice ? 'Today at issue' : undefined} className="w-40" value={date} onChange={(e) => { setDate(e.target.value); setDateTouched(true) }} />
         </div>
       </div>
       <Card className="overflow-x-auto p-2">
@@ -205,6 +207,7 @@ function InvoiceForm({ order, invoice }: { order: SalesOrder; invoice?: Invoice 
                         productId={r.l.product_id}
                         qty={r.n as number}
                         value={r.picked}
+                        exclude={rows.filter((o) => o.id !== r.id).flatMap((o) => o.picked.map((x) => x.id))}
                         disabled={busy}
                         onChange={(next) => { setSerials({ ...serials, [r.id]: next }); setRowError({ ...rowError, [r.id]: '' }) }}
                       />

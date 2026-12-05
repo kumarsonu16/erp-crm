@@ -175,7 +175,7 @@ describe('invoice editor', () => {
     expect(screen.getByLabelText('Date')).toHaveValue('2026-12-02')
     await user.click(screen.getByRole('button', { name: 'Save draft' }))
     await waitFor(() => expect(calls.find((c) => c.method === 'PUT')?.body).toMatchObject({
-      invoice_date: '2026-12-02', transporter_name: 'Fast Cargo', terms: 'T', lines: [{ sales_order_line_id: 'l1', qty: '2', serial_unit_ids: ['u1', 'u2'] }],
+      transporter_name: 'Fast Cargo', terms: 'T', lines: [{ sales_order_line_id: 'l1', qty: '2', serial_unit_ids: ['u1', 'u2'] }],
     }))
   })
 
@@ -183,6 +183,77 @@ describe('invoice editor', () => {
     serve({ 'GET /api/crm/sales-invoices/i1': () => json({ ...draft, status: 'issued' }) })
     renderAt('/sales/invoices/i1/edit')
     expect(await screen.findByText(/Only draft invoices can be edited/)).toBeVisible()
+  })
+})
+
+describe('invoice date', () => {
+  const create = (calls: Calls[]) => calls.find((c) => c.method === 'POST' && c.path === '/api/crm/sales-orders/o1/invoices')?.body
+  const toOne = async (user: ReturnType<typeof userEvent.setup>) => {
+    await screen.findByText('0 of 2 picked')
+    await user.clear(qtyInput(1)); await user.type(qtyInput(1), '0')
+    await user.clear(qtyInput(3)); await user.type(qtyInput(3), '1')
+  }
+  it('untouched_create_omits_date', async () => {
+    const calls = serve()
+    const user = userEvent.setup()
+    renderAt('/sales/invoices/new?order=o1')
+    await toOne(user)
+    await user.click(screen.getByRole('button', { name: 'Save draft' }))
+    await waitFor(() => expect(create(calls)).toBeTruthy())
+    expect('invoice_date' in create(calls)).toBe(false)
+  })
+  it('touched_create_sends_date', async () => {
+    const calls = serve()
+    const user = userEvent.setup()
+    renderAt('/sales/invoices/new?order=o1')
+    await toOne(user)
+    await user.clear(screen.getByLabelText('Date'))
+    await user.type(screen.getByLabelText('Date'), '2026-12-03')
+    await user.click(screen.getByRole('button', { name: 'Save draft' }))
+    await waitFor(() => expect(create(calls)?.invoice_date).toBe('2026-12-03'))
+  })
+  it('edit_untouched_omits_and_clearing_sends_null', async () => {
+    const calls = serve({ 'PUT /api/crm/sales-invoices/i1': () => json(draft) })
+    const user = userEvent.setup()
+    renderAt('/sales/invoices/i1/edit')
+    await screen.findByRole('button', { name: 'Remove SN-1001' })
+    await user.click(screen.getByRole('button', { name: 'Save draft' }))
+    await waitFor(() => expect(calls.find((c) => c.method === 'PUT')).toBeTruthy())
+    expect('invoice_date' in calls.find((c) => c.method === 'PUT')!.body).toBe(false)
+  })
+  it('edit_clearing_sends_null', async () => {
+    const calls = serve({ 'PUT /api/crm/sales-invoices/i1': () => json(draft) })
+    const user = userEvent.setup()
+    renderAt('/sales/invoices/i1/edit')
+    await screen.findByRole('button', { name: 'Remove SN-1001' })
+    await user.clear(screen.getByLabelText('Date'))
+    await user.click(screen.getByRole('button', { name: 'Save draft' }))
+    await waitFor(() => expect(calls.find((c) => c.method === 'PUT')?.body.invoice_date).toBeNull())
+  })
+  it('issue_body_is_empty', async () => {
+    const calls = serve({ 'POST /api/crm/sales-invoices/i9/issue': () => json({ ...draft, id: 'i9', number: 'N', status: 'issued' }) })
+    const user = userEvent.setup()
+    renderAt('/sales/invoices/new?order=o1')
+    await toOne(user)
+    await user.click(screen.getByRole('button', { name: 'Issue invoice' }))
+    await user.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Issue invoice' }))
+    await screen.findByText('Invoice detail page')
+    expect(calls.find((c) => c.path.endsWith('/issue'))?.body).toEqual({})
+  })
+})
+
+describe('serials across lines', () => {
+  it('excludes_serials_picked_on_other_lines', async () => {
+    const two = { ...order, lines: [oline('l1', 1, 'p1'), oline('l4', 2, 'p1')] }
+    serve({ 'GET /api/crm/sales-orders/o1': () => json(two) })
+    const user = userEvent.setup()
+    renderAt('/sales/invoices/new?order=o1')
+    await screen.findAllByText('0 of 2 picked')
+    await user.click(screen.getAllByRole('button', { name: '+ pick serial…' })[0])
+    await user.click(await screen.findByRole('button', { name: 'SN-1001' }))
+    await user.click(screen.getAllByRole('button', { name: '+ pick serial…' })[1])
+    await waitFor(() => expect(screen.getAllByRole('button', { name: 'SN-1002' }).length).toBeGreaterThan(0))
+    expect(screen.queryByRole('button', { name: 'SN-1001' })).toBeNull()
   })
 })
 
