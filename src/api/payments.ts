@@ -66,14 +66,16 @@ export interface ParsedErrors {
   fields: Record<string, string>
   /** index into body.allocations -> message */
   rows: Record<number, string>
+  /** What the form banner should say: field-level hint, or the messages of errors no rendered field shows. */
+  banner: string
 }
 
 /** Reads a FastAPI 422 body, keeping `["body","allocations",i,...]` errors apart from plain field errors. */
-export function parsePaymentError(error: unknown, status: number | undefined, fallback: string): ParsedErrors {
+export function parsePaymentError(error: unknown, status: number | undefined, fallback: string, shown?: readonly string[]): ParsedErrors {
   const detail = (error as { detail?: unknown } | null | undefined)?.detail
-  const out: ParsedErrors = { message: fallback, fields: {}, rows: {} }
-  if (typeof detail === 'string' && detail) return { ...out, message: detail }
-  if (status === 429) return { ...out, message: 'Too many attempts, try again later.' }
+  const out: ParsedErrors = { message: fallback, fields: {}, rows: {}, banner: fallback }
+  if (typeof detail === 'string' && detail) return { ...out, message: detail, banner: detail }
+  if (status === 429) return { ...out, message: 'Too many attempts, try again later.', banner: 'Too many attempts, try again later.' }
   if (!Array.isArray(detail) || detail.length === 0) return out
   const msgs: string[] = []
   for (const d of detail as { loc?: unknown[]; msg?: string }[]) {
@@ -85,5 +87,9 @@ export function parsePaymentError(error: unknown, status: number | undefined, fa
     else if (typeof loc[loc.length - 1] === 'string') out.fields[loc[loc.length - 1] as string] ??= msg
   }
   out.message = msgs.join('. ')
+  const hidden = shown ? Object.entries(out.fields).filter(([k]) => !shown.includes(k)).map(([, m]) => m) : []
+  for (const k of Object.keys(out.fields)) if (shown && !shown.includes(k)) delete out.fields[k]
+  const visible = Object.keys(out.fields).length + Object.keys(out.rows).length > 0
+  out.banner = hidden.length > 0 ? hidden.join('. ') : visible ? 'Check the fields marked in red' : out.message
   return out
 }

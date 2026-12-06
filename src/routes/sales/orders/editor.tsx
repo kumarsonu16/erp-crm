@@ -2,6 +2,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
 import { useState } from 'react'
 import { toast } from 'sonner'
+import { invalidatePayments } from '@/api/payments'
 import { invalidateSalesOrders, type SalesOrder, salesOrderKey } from '@/api/salesOrders'
 import { useAuth } from '@/auth/AuthProvider'
 import { CustomerPicker, type PickedCustomer } from '@/components/sales/CustomerPicker'
@@ -59,6 +60,7 @@ export function OrderEditor({ order, onDone, onCancel }: {
       setError(null)
       qc.setQueryData(salesOrderKey(o.id), o)
       invalidateSalesOrders(qc)
+      if (order) invalidatePayments(qc)
       toast.success(`Order ${o.number} saved`)
       if (onDone) onDone(o)
       else void navigate({ to: '/sales/orders/$id', params: { id: o.id } })

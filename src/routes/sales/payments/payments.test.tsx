@@ -1,9 +1,11 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { createMemoryHistory, createRootRoute, createRoute, createRouter, Outlet, RouterProvider } from '@tanstack/react-router'
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { toast } from 'sonner'
 import { afterEach, vi } from 'vitest'
 import { AuthContext } from '@/auth/AuthProvider'
+import { parsePaymentError } from '@/api/payments'
 import { authValue, json, mockFetch } from '@/test/utils'
 import { PaymentDetailPage } from './detail'
 import { PaymentsPage } from './index'
@@ -126,6 +128,69 @@ describe('record payment', () => {
     expect(body).toMatchObject({ customer_id: 'c1', mode: 'cash', amount: '10000', allocations: [{ target: 'invoice', id: 'i1', amount: '4000' }] })
   })
 
+  it('uploads the proof with a PUT after the payment is saved', async () => {
+    const user = userEvent.setup()
+    const order: string[] = []
+    serve({
+      'POST /api/crm/customer-payments': () => { order.push('POST'); return json(detail(), 201) },
+      'PUT /api/crm/customer-payments/p1/proof': () => { order.push('PUT'); return json(detail()) },
+    })
+    renderAt('/sales/payments', ['payments.view', 'payments.create'])
+    await user.click(await screen.findByRole('button', { name: /Record payment/ }))
+    await pickCustomer(user)
+    await user.type(screen.getByLabelText('Amount ₹'), '1000')
+    await user.upload(screen.getByLabelText('Proof file'), new File(['x'], 'slip.png', { type: 'image/png' }))
+    await user.click(screen.getByRole('button', { name: 'Save payment' }))
+    await waitFor(() => expect(order).toEqual(['POST', 'PUT']))
+  })
+
+  it('shows an error and blocks Save when open invoices cannot load', async () => {
+    const user = userEvent.setup()
+    serve({ 'GET /api/crm/customers/c1/payment-summary': () => json({ detail: 'boom' }, 500) })
+    renderAt('/sales/payments', ['payments.view', 'payments.create'])
+    await user.click(await screen.findByRole('button', { name: /Record payment/ }))
+    await pickCustomer(user)
+    await user.type(screen.getByLabelText('Amount ₹'), '1000')
+    expect(await screen.findByText('Could not load open invoices — try again')).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Save payment' })).toBeDisabled()
+    expect(screen.queryByText(/whole amount becomes/)).toBeNull()
+  })
+
+  it('shows a 422 error no field displays in the banner', async () => {
+    const user = userEvent.setup()
+    serve({ 'POST /api/crm/customer-payments': () => json({ detail: [{ loc: ['body', 'allocations'], msg: 'Allocations exceed the amount', type: 'x' }] }, 422) })
+    renderAt('/sales/payments', ['payments.view', 'payments.create'])
+    await user.click(await screen.findByRole('button', { name: /Record payment/ }))
+    await pickCustomer(user)
+    await user.type(screen.getByLabelText('Amount ₹'), '1000')
+    await user.click(screen.getByRole('button', { name: 'Save payment' }))
+    expect(await screen.findByText('Allocations exceed the amount')).toBeVisible()
+    expect(screen.queryByText('Check the fields marked in red')).toBeNull()
+  })
+
+  it('parsePaymentError banner: hidden field message, else the red-fields hint', () => {
+    const body = { detail: [{ loc: ['body', 'allocations'], msg: 'Too much', type: 'x' }, { loc: ['body', 'amount'], msg: 'Bad', type: 'x' }] }
+    expect(parsePaymentError(body, 422, 'f', ['amount']).banner).toBe('Too much')
+    expect(parsePaymentError({ detail: [{ loc: ['body', 'amount'], msg: 'Bad', type: 'x' }] }, 422, 'f', ['amount']).banner).toBe('Check the fields marked in red')
+  })
+
+  it('receipt toast action reports a failed receipt download', async () => {
+    const user = userEvent.setup()
+    serve({
+      'POST /api/crm/customer-payments': () => json(detail(), 201),
+      'GET /api/crm/customer-payments/p1/pdf': () => json({ detail: 'x' }, 500),
+    })
+    renderAt('/sales/payments', ['payments.view', 'payments.create', 'payments.download'])
+    await user.click(await screen.findByRole('button', { name: /Record payment/ }))
+    await pickCustomer(user)
+    await user.type(screen.getByLabelText('Amount ₹'), '1000')
+    await user.click(screen.getByRole('button', { name: 'Save payment' }))
+    await waitFor(() => expect(toast.success).toHaveBeenCalled())
+    const opts = vi.mocked(toast.success).mock.calls.at(-1)![1] as unknown as { action: { onClick: () => void } }
+    opts.action.onClick()
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith('Could not download the receipt.'))
+  })
+
   it('fill oldest first spreads the amount over invoices', async () => {
     const user = userEvent.setup()
     serve()
@@ -202,6 +267,19 @@ describe('record payment', () => {
   })
 })
 
+describe('list row menu', () => {
+  it('says Download voucher for refunds and Download receipt for receipts', async () => {
+    const user = userEvent.setup()
+    serve()
+    renderAt('/sales/payments', ['payments.view', 'payments.download'])
+    await user.click(await screen.findByRole('button', { name: 'Actions for RFND/26-27/00001' }))
+    expect(await screen.findByRole('menuitem', { name: /Download voucher/ })).toBeVisible()
+    await user.keyboard('{Escape}')
+    await user.click(screen.getByRole('button', { name: 'Actions for RCPT/26-27/00001' }))
+    expect(await screen.findByRole('menuitem', { name: /Download receipt/ })).toBeVisible()
+  })
+})
+
 describe('payment detail', () => {
   it('refund detail: cancel enabled with active drawn-from receipts, reason required, calls refund cancel', async () => {
     const user = userEvent.setup()
@@ -217,6 +295,60 @@ describe('payment detail', () => {
     await user.type(screen.getByLabelText('Reason'), 'oops')
     await user.click(confirm)
     await waitFor(() => expect(body).toEqual({ reason: 'oops' }))
+  })
+
+  it('receipt with an active refund shows the visible hint and a disabled cancel', async () => {
+    serve({ 'GET /api/crm/customer-payments/p1': () => json(detail({ refund_links: [{ id: 'p2', number: 'RFND/26-27/00001', payment_date: '2026-12-06', amount: '10.00', status: 'active' }] })) })
+    renderAt('/sales/payments/p1', ['payments.view', 'payments.delete'])
+    expect(await screen.findByText('Cancel the refund first')).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Cancel payment' })).toBeDisabled()
+  })
+
+  it('attaches a proof later from the detail page with a PUT', async () => {
+    const user = userEvent.setup()
+    const calls = serve({ 'PUT /api/crm/customer-payments/p1/proof': () => json(detail()) })
+    renderAt('/sales/payments/p1', ['payments.view', 'payments.create'])
+    await screen.findByRole('button', { name: 'Attach proof' })
+    await user.upload(screen.getByLabelText('Proof file'), new File(['x'], 'slip.pdf', { type: 'application/pdf' }))
+    await waitFor(() => expect(calls.some((c) => c.method === 'PUT' && c.path === '/api/crm/customer-payments/p1/proof')).toBe(true))
+  })
+
+  it('opens the proof through the payment proof endpoint and revokes the blob URL', async () => {
+    const proofDetail = detail({ proof: { id: 'f1', original_name: 'slip.png' } })
+    const calls = serve({
+      'GET /api/crm/customer-payments/p1': () => json(proofDetail),
+      'GET /api/crm/customer-payments/p1/proof': () => new Response('img', { status: 200, headers: { 'content-type': 'image/png' } }),
+    })
+    const create = vi.fn(() => 'blob:x')
+    const revoke = vi.fn()
+    Object.assign(URL, { createObjectURL: create, revokeObjectURL: revoke })
+    const timers = vi.spyOn(globalThis, 'setTimeout')
+    const open = vi.spyOn(window, 'open').mockImplementation(() => null)
+    renderAt('/sales/payments/p1', ['payments.view'])
+    fireEvent.click(await screen.findByRole('button', { name: 'Open' }))
+    await waitFor(() => expect(open).toHaveBeenCalledWith('blob:x', '_blank', 'noopener'))
+    expect(calls.some((c) => c.path === '/api/crm/customer-payments/p1/proof')).toBe(true)
+    expect(calls.some((c) => c.path.startsWith('/api/crm/files/'))).toBe(false)
+    expect(revoke).not.toHaveBeenCalled()
+    const later = timers.mock.calls.filter(([, ms]) => ms === 60_000)
+    expect(later.length).toBeGreaterThan(0)
+    for (const [fn] of later) (fn as () => void)()
+    expect(revoke).toHaveBeenCalledWith('blob:x')
+    timers.mockRestore()
+    open.mockRestore()
+  })
+
+  it('asks before removing the proof', async () => {
+    const user = userEvent.setup()
+    const calls = serve({
+      'GET /api/crm/customer-payments/p1': () => json(detail({ proof: { id: 'f1', original_name: 'slip.png' } })),
+      'DELETE /api/crm/customer-payments/p1/proof': () => json(detail()),
+    })
+    renderAt('/sales/payments/p1', ['payments.view', 'payments.create'])
+    await user.click(await screen.findByRole('button', { name: 'Remove' }))
+    expect(calls.some((c) => c.method === 'DELETE')).toBe(false)
+    await user.click(screen.getByRole('button', { name: 'Remove proof' }))
+    await waitFor(() => expect(calls.some((c) => c.method === 'DELETE')).toBe(true))
   })
 
   it('shows who recorded it and each history row actor', async () => {

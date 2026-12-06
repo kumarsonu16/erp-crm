@@ -338,7 +338,12 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /**
+         * Get Proof
+         * @description Stream the proof file inline (receipts and refunds); gated by
+         *     `payments.view`, not `files.download`.
+         */
+        get: operations["get_proof_api_crm_customer_payments__payment_id__proof_get"];
         /**
          * Put Proof
          * @description Attach or replace the proof (PDF, PNG or JPEG, purchase upload size
@@ -6480,6 +6485,56 @@ export interface operations {
             };
             /** @description PDF engine is not available on this server */
             503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_proof_api_crm_customer_payments__payment_id__proof_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                payment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Missing permission */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Payment or its proof not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Payment status doesn't allow this */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid date, amounts or allocation targets */
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };

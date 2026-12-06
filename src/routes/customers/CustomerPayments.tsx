@@ -84,7 +84,7 @@ export function CustomerPayments({ customerId }: { customerId: string }) {
                     <TableCell className="text-muted-foreground">{formatDate(h.payment_date)}</TableCell>
                     <TableCell>{h.kind === 'refund' ? 'Refund' : 'Receipt'}</TableCell>
                     <TableCell>{MODE_LABEL[h.mode] ?? h.mode}</TableCell>
-                    <TableCell className="text-right tabular-nums">{formatInr(h.amount)}</TableCell>
+                    <TableCell className="text-right tabular-nums">{formatInr(h.kind === 'refund' ? `-${h.amount}` : h.amount)}</TableCell>
                     <TableCell><PaymentStatusBadge status={h.status} /></TableCell>
                   </TableRow>
                 ))}

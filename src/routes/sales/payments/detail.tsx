@@ -116,7 +116,7 @@ function MoveDialog({ payment, onOpenChange }: { payment: Payment; onOpenChange:
           <div className="flex flex-col gap-1">
             <Label htmlFor="move-from">Move from</Label>
             <Select id="move-from" className="w-full" value={from} onChange={(e) => { setFromEdit(e.target.value); setAmountEdit(null); setToEdit(null) }}>
-              {sources.map((a) => <option key={a.id} value={a.id}>{a.target === 'credit' ? 'Customer credit' : `Advance on ${a.order_number}`} · {formatInr(a.amount)}</option>)}
+              {sources.map((a) => <option key={a.id} value={a.id}>{a.target === 'credit' ? 'Customer credit' : a.order_number ? `Advance on ${a.order_number}` : 'Advance on order'} · {formatInr(a.amount)}</option>)}
             </Select>
           </div>
           <div className="flex flex-col gap-1">
@@ -150,6 +150,7 @@ function PaymentView({ payment }: { payment: Payment }) {
   const [error, setError] = useState<string | null>(null)
   const [moving, setMoving] = useState(false)
   const [cancelling, setCancelling] = useState(false)
+  const [removingProof, setRemovingProof] = useState(false)
   const [reason, setReason] = useState('')
   const fileInput = useRef<HTMLInputElement>(null)
   const canCreate = can(permissions, 'payments.create')
@@ -205,9 +206,11 @@ function PaymentView({ payment }: { payment: Payment }) {
   })
   const openProof = async () => {
     if (!payment.proof) return
-    const res = await api.GET('/api/crm/files/{file_id}/content', { params: { path: { file_id: payment.proof.id } }, parseAs: 'blob' })
+    const res = await api.GET('/api/crm/customer-payments/{payment_id}/proof', { params: { path: { payment_id: id } }, parseAs: 'blob' })
     if (!res.data || typeof URL.createObjectURL !== 'function') return void toast.error('Could not open the proof.')
-    window.open(URL.createObjectURL(res.data as Blob), '_blank', 'noopener')
+    const url = URL.createObjectURL(res.data as Blob)
+    window.open(url, '_blank', 'noopener')
+    setTimeout(() => URL.revokeObjectURL(url), 60_000)
   }
 
   const activeRefund = !isRefund && payment.refund_links.some((r) => r.status === 'active')
@@ -268,7 +271,7 @@ function PaymentView({ payment }: { payment: Payment }) {
                 {canCreate && !cancelled && (
                   <>
                     <button type="button" className="cursor-pointer text-primary hover:underline" onClick={() => fileInput.current?.click()}>Replace</button>
-                    <button type="button" className="cursor-pointer text-destructive hover:underline" onClick={() => removeProof.mutate()}>Remove</button>
+                    <button type="button" className="cursor-pointer text-destructive hover:underline" onClick={() => setRemovingProof(true)}>Remove</button>
                   </>
                 )}
               </span>
@@ -348,6 +351,16 @@ function PaymentView({ payment }: { payment: Payment }) {
         </p>
       )}
 
+      <ConfirmDialog
+        open={removingProof}
+        onOpenChange={setRemovingProof}
+        title="Remove proof?"
+        description={`The attached file is removed from ${payment.number}. You can attach another later.`}
+        confirmLabel="Remove proof"
+        cancelLabel="Keep proof"
+        destructive
+        onConfirm={() => removeProof.mutate()}
+      />
       {moving && <MoveDialog payment={payment} onOpenChange={setMoving} />}
       <ConfirmDialog
         open={cancelling}

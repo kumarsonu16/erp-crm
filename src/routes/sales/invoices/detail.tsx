@@ -153,6 +153,7 @@ function InvoiceView({ invoice }: { invoice: Invoice }) {
       setError(null)
       qc.setQueryData(invoiceKey(id), inv)
       invalidateInvoices(qc)
+      invalidatePayments(qc)
       toast.success(`Invoice ${inv.number} issued`)
     },
     onError: fail,
@@ -179,6 +180,7 @@ function InvoiceView({ invoice }: { invoice: Invoice }) {
       setError(null)
       qc.setQueryData(invoiceKey(id), inv)
       invalidateInvoices(qc)
+      invalidatePayments(qc)
       toast.success(`Invoice ${inv.number} cancelled`)
     },
     onError: fail,

@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { createMemoryHistory, createRootRoute, createRoute, createRouter, Outlet, RouterProvider } from '@tanstack/react-router'
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { vi } from 'vitest'
 import { AuthContext } from '@/auth/AuthProvider'
@@ -107,6 +107,26 @@ describe('order payments', () => {
     expect(screen.queryByRole('heading', { name: 'Payments' })).toBeNull()
   })
 
+  it('order_prefill_is_the_orders_unpaid_invoice_then_advance_room', async () => {
+    serve({
+      order: { invoices: [{ id: 'i1', number: 'INV/26-27/00001', status: 'issued', invoice_date: '2026-12-02', grand_total: '120360.00' }] },
+      handlers: { 'GET /api/crm/customers/c1/payment-summary': () => json({ ...summary, open_invoices: [
+        { id: 'i9', number: 'INV/26-27/00009', invoice_date: '2026-11-01', total: '5000.00', paid: '0.00', due: '5000.00' },
+        summary.open_invoices[0],
+      ], open_orders: [{ id: 'o1', number: 'SO/26-27/00001', order_date: '2026-12-01', grand_total: '120360.00', invoiced_total: '0.00', advance: '62540.00', room_for_advance: '57820.00' }] }) },
+    })
+    renderAt('/sales/orders/o1', ALL)
+    await userEvent.setup().click(await screen.findByRole('button', { name: 'Record payment' }))
+    const dlg = await screen.findByRole('dialog')
+    const inv = await within(dlg).findByLabelText('Apply to INV/26-27/00001')
+    expect(inv).toHaveValue('70360.00')
+    expect(within(dlg).getByLabelText('Apply to SO/26-27/00001 (advance)')).toHaveValue('57820.00')
+    expect(within(dlg).getByLabelText('Amount ₹')).toHaveValue('128180.00')
+    expect(within(dlg).queryByLabelText('Apply to INV/26-27/00009')).toBeNull()
+    const boxes = within(dlg).getAllByRole('textbox').map((b) => b.getAttribute('aria-label'))
+    expect(boxes.indexOf('Apply to INV/26-27/00001')).toBeLessThan(boxes.indexOf('Apply to SO/26-27/00001 (advance)'))
+  })
+
   it('record_payment_from_order_prefills_balance', async () => {
     serve({ handlers: { 'GET /api/crm/customers/c1/payment-summary': () => json({ ...summary, open_invoices: [], open_orders: [{ id: 'o1', number: 'SO/26-27/00001', order_date: '2026-12-01', grand_total: '120360.00', invoiced_total: '0.00', advance: '62540.00', room_for_advance: '57820.00' }] }) } })
     renderAt('/sales/orders/o1', ALL)
@@ -120,6 +140,9 @@ describe('order payments', () => {
     renderAt('/sales/orders/o1', ALL)
     const user = userEvent.setup()
     await user.click(await screen.findByRole('button', { name: 'Use credit ₹57,820.00' }))
+    expect(await screen.findByText('Use ₹57,820.00 of credit as advance on SO/26-27/00001?')).toBeVisible()
+    expect(calls.some((c) => c.method === 'POST')).toBe(false)
+    await user.click(screen.getByRole('button', { name: 'Use credit' }))
     await waitFor(() => expect(calls.some((c) => c.method === 'POST' && c.path === '/api/crm/sales-orders/o1/apply-credit')).toBe(true))
   })
 
@@ -220,7 +243,7 @@ describe('customer and dashboard', () => {
 
   it('dashboard_outstanding_receivables_tile', async () => {
     serve()
-    const router = renderAt('/', ['payments.view'])
+    const router = renderAt('/', ['payments.view', 'invoices.view'])
     const tile = await screen.findByRole('button', { name: /Outstanding receivables/ })
     expect(await within(tile).findByText('₹70,360.00')).toBeVisible()
     expect(within(tile).getByText('Customer credit ₹59,000.00')).toBeVisible()
@@ -229,11 +252,68 @@ describe('customer and dashboard', () => {
     expect(router.state.location.search).toMatchObject({ payment_status: 'unpaid' })
   })
 
+  it('dashboard_tile_is_plain_without_invoices_view', async () => {
+    serve()
+    renderAt('/', ['payments.view'])
+    expect(await screen.findByText('Outstanding receivables')).toBeVisible()
+    expect(await screen.findByText('₹70,360.00')).toBeVisible()
+    expect(screen.queryByRole('button', { name: /Outstanding receivables/ })).toBeNull()
+  })
+
+  it('customer_history_shows_refunds_with_a_minus', async () => {
+    serve({ handlers: { 'GET /api/crm/customers/c1/payment-summary': () => json({ ...summary, history: [{ ...summary.history[0], id: 'p2', number: 'RFND/26-27/00001', kind: 'refund', amount: '1500.00' }] }) } })
+    renderAt('/customers/c1', ['customers.view', 'payments.view'])
+    expect(await screen.findByText('−₹1,500.00')).toBeVisible()
+  })
+
+  it('refund_posts_cheque_fields_with_mode_chips', async () => {
+    const user = userEvent.setup()
+    const calls = serve({ handlers: { 'POST /api/crm/customer-refunds': () => json({ id: 'r1', number: 'RFND/26-27/00001' }, 201) } })
+    renderAt('/customers/c1', ALL)
+    await user.click(await screen.findByRole('button', { name: 'Refund' }))
+    const dlg = await screen.findByRole('dialog')
+    expect(await within(dlg).findByDisplayValue('59000.00')).toBeVisible()
+    expect(within(dlg).queryByLabelText('Bank')).toBeNull()
+    await user.click(within(dlg).getByRole('radio', { name: 'Cheque' }))
+    fireEvent.change(within(dlg).getByLabelText('Cheque date'), { target: { value: '2026-12-10' } })
+    await user.type(within(dlg).getByLabelText('Bank'), 'HDFC')
+    await user.clear(within(dlg).getByLabelText('Amount ₹'))
+    await user.type(within(dlg).getByLabelText('Amount ₹'), '1000')
+    await user.click(within(dlg).getByRole('button', { name: 'Record refund' }))
+    await waitFor(() => expect(calls.some((c) => c.method === 'POST' && c.path === '/api/crm/customer-refunds')).toBe(true))
+    expect(calls.find((c) => c.path === '/api/crm/customer-refunds')!.body).toMatchObject({ customer_id: 'c1', mode: 'cheque', amount: '1000', cheque_date: '2026-12-10', bank_name: 'HDFC' })
+  })
+
   it('dashboard_tile_hidden_without_payments_view', async () => {
     serve()
     renderAt('/', ['sales.view'])
     await screen.findByText('Confirmed orders')
     expect(screen.queryByText('Outstanding receivables')).toBeNull()
+  })
+})
+
+describe('no payments.view means no payment requests', () => {
+  const leaks = (calls: Calls[]) => calls.filter((c) => /customer-payments|customer-refunds|payment-summary/.test(c.path) || c.search.has('payment_status'))
+
+  it('order_detail', async () => {
+    const calls = serve({ order: { payments: null, advance: null, received: null, room_for_advance: null, customer_credit: null } })
+    renderAt('/sales/orders/o1', ['sales.view', 'invoices.view'])
+    await screen.findByText('SO/26-27/00001')
+    expect(leaks(calls)).toEqual([])
+  })
+
+  it('invoice_detail', async () => {
+    const calls = serve({ invoice: { paid: null, due: null, payment_status: null, payments: null, customer_credit: null } })
+    renderAt('/sales/invoices/i1', ['invoices.view', 'sales.view'])
+    await screen.findByText('INV/26-27/00001')
+    expect(leaks(calls)).toEqual([])
+  })
+
+  it('dashboard', async () => {
+    const calls = serve()
+    renderAt('/', ['sales.view', 'invoices.view'])
+    await screen.findByText('Confirmed orders')
+    expect(leaks(calls)).toEqual([])
   })
 })
 

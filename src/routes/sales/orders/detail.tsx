@@ -49,6 +49,7 @@ function OrderView({ order, onEdit }: { order: SalesOrder; onEdit: () => void })
   const [closing, setClosing] = useState(false)
   const [reason, setReason] = useState('')
   const [recording, setRecording] = useState(false)
+  const [usingCredit, setUsingCredit] = useState(false)
   const id = order.id
   const viewLines = useMemo(() => orderToEditorLines(order), [order])
   const status = order.status
@@ -91,6 +92,7 @@ function OrderView({ order, onEdit }: { order: SalesOrder; onEdit: () => void })
       const before = reservedTotal(order)
       qc.setQueryData(salesOrderKey(id), o)
       invalidateSalesOrders(qc)
+      if (a !== 'reserve') invalidatePayments(qc)
       if (a === 'reserve' && reservedTotal(o) <= before) toast.info('No stock available to reserve')
       else toast.success(`Order ${o.number} ${DONE[a]}`)
     },
@@ -229,7 +231,7 @@ function OrderView({ order, onEdit }: { order: SalesOrder; onEdit: () => void })
               <div className="flex gap-2">
                 <Button type="button" variant="outline" onClick={() => setRecording(true)}>Record payment</Button>
                 {creditUse > 0n && room > 0n && (
-                  <Button type="button" variant="outline" disabled={useCredit.isPending} onClick={() => { setError(null); useCredit.mutate() }}>Use credit ₹{formatFixed(creditUse)}</Button>
+                  <Button type="button" variant="outline" disabled={useCredit.isPending} onClick={() => { setError(null); setUsingCredit(true) }}>Use credit ₹{formatFixed(creditUse)}</Button>
                 )}
               </div>
             )}
@@ -242,6 +244,15 @@ function OrderView({ order, onEdit }: { order: SalesOrder; onEdit: () => void })
       )}
       <WarningsList warnings={order.warnings} />
       {canPay && <RecordPaymentDialog orderId={id} open={recording} onOpenChange={setRecording} />}
+      <ConfirmDialog
+        open={usingCredit}
+        onOpenChange={setUsingCredit}
+        title={`Use ₹${formatFixed(creditUse)} of credit as advance on ${order.number}?`}
+        description="The customer's credit moves onto this order as an advance. Invoices later drawn from this order use it first."
+        confirmLabel="Use credit"
+        cancelLabel="Keep credit"
+        onConfirm={() => useCredit.mutate()}
+      />
       <ConfirmDialog
         open={confirming}
         onOpenChange={setConfirming}

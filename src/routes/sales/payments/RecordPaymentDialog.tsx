@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { toast } from 'sonner'
-import { invalidatePayments, MODES, parsePaymentError, summaryQueryOptions, type PaymentMode } from '@/api/payments'
+import { invalidatePayments, parsePaymentError, summaryQueryOptions, type PaymentMode } from '@/api/payments'
 import { invoiceQueryOptions } from '@/api/invoices'
 import { salesOrderQueryOptions } from '@/api/salesOrders'
 import { useAuth } from '@/auth/AuthProvider'
@@ -16,8 +16,8 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { can } from '@/lib/can'
 import { formatDate } from '@/lib/date'
 import { istToday } from '@/lib/dateRange'
-import { cn } from '@/lib/utils'
 import { formatFixed, formatInr, parseFixed, sumFixed, type Fixed } from '@/routes/purchases/money'
+import { ModeChips } from './ModeChips'
 import { fixedToInput, positiveFixed } from './fixed'
 import { ProofField } from './ProofField'
 import { uploadProof } from './proof'
@@ -113,7 +113,8 @@ function RecordForm({ customerId, orderId, invoiceId, onOpenChange }: RecordPaym
   const entered = sumFixed(rows.map((r) => parseFixed(applyOf(r))))
   const over = amountFx !== null && entered > amountFx
   const credit = amountFx !== null && !over ? amountFx - entered : 0n
-  const canSave = !!custId && amountFx !== null && !over
+  const loadError = !!custId && (summary.isError || orderQ.isError || invoiceQ.isError)
+  const canSave = !!custId && amountFx !== null && !over && !loadError
 
   const fillOldest = () => {
     let left = amountFx
@@ -144,10 +145,10 @@ function RecordForm({ customerId, orderId, invoiceId, onOpenChange }: RecordPaym
         },
       })
       if (!data) {
-        const pe = parsePaymentError(err, response.status, 'Could not record the payment.')
+        const pe = parsePaymentError(err, response.status, 'Could not record the payment.', ['customer_id', 'payment_date', 'mode', 'amount', 'reference', 'notes', ...(mode === 'cheque' ? ['cheque_date', 'bank_name'] : [])])
         setFields(pe.fields)
         setRowErrors(Object.fromEntries(Object.entries(pe.rows).map(([i, m]) => [sent[Number(i)]?.row.key ?? '', m])))
-        throw new Error(Object.keys(pe.fields).length + Object.keys(pe.rows).length > 0 ? 'Check the fields marked in red' : pe.message)
+        throw new Error(pe.banner)
       }
       if (file) {
         const failed = await uploadProof(api, data.id, file)
@@ -160,7 +161,10 @@ function RecordForm({ customerId, orderId, invoiceId, onOpenChange }: RecordPaym
       toast.success(`Payment ${p.number} recorded`, can(permissions, 'payments.download') ? {
         action: {
           label: 'Download receipt',
-          onClick: () => void api.GET('/api/crm/customer-payments/{payment_id}/pdf', { params: { path: { payment_id: p.id } }, parseAs: 'blob' }).then((r) => { if (r.data) saveBlob(r.data as Blob, pdfName(p.number)) }),
+          onClick: () => void api.GET('/api/crm/customer-payments/{payment_id}/pdf', { params: { path: { payment_id: p.id } }, parseAs: 'blob' }).then(
+            (r) => { if (r.data) saveBlob(r.data as Blob, pdfName(p.number)); else toast.error('Could not download the receipt.') },
+            () => toast.error('Could not download the receipt.'),
+          ),
         },
       } : undefined)
       onOpenChange(false)
@@ -191,14 +195,7 @@ function RecordForm({ customerId, orderId, invoiceId, onOpenChange }: RecordPaym
           </div>
           <div className="flex flex-col gap-1">
             <span className="text-[13px] font-medium" id="pay-mode-label">Mode</span>
-            <div role="radiogroup" aria-labelledby="pay-mode-label" className="flex flex-wrap gap-1.5">
-              {MODES.map(([v, label]) => (
-                <label key={v} className={cn('inline-flex h-9 cursor-pointer items-center rounded-md border px-3 text-sm has-[:focus-visible]:ring-3 has-[:focus-visible]:ring-primary/15', mode === v ? 'border-[#bfdbfe] bg-accent text-accent-foreground' : 'border-input bg-card hover:bg-muted')}>
-                  <input type="radio" name="pay-mode" value={v} checked={mode === v} onChange={() => setMode(v)} className="sr-only" />
-                  {label}
-                </label>
-              ))}
-            </div>
+            <ModeChips prefix="pay" mode={mode} onMode={setMode} />
             {fieldErr('mode')}
           </div>
           <div className="flex flex-col gap-1">
@@ -235,6 +232,8 @@ function RecordForm({ customerId, orderId, invoiceId, onOpenChange }: RecordPaym
           <span className="text-[13px] font-medium">Apply to</span>
           {!custId ? (
             <p className="text-sm text-muted-foreground">Choose a customer to see their open invoices and orders.</p>
+          ) : loadError ? (
+            <p role="alert" className="text-sm text-destructive">Could not load open invoices — try again</p>
           ) : loadingRows ? (
             <p className="text-sm text-muted-foreground">Loading open invoices and orders…</p>
           ) : rows.length === 0 ? (
@@ -277,7 +276,7 @@ function RecordForm({ customerId, orderId, invoiceId, onOpenChange }: RecordPaym
           )}
           <div className="flex flex-wrap items-center justify-between gap-2">
             <Button type="button" variant="outline" size="sm" disabled={rows.length === 0} onClick={fillOldest}>Fill oldest first</Button>
-            {over ? (
+            {loadError ? null : over ? (
               <p role="alert" className="text-sm font-medium text-destructive">Applied more than the amount</p>
             ) : (
               <p className="text-sm text-muted-foreground">Unapplied → customer credit: <span className="font-medium text-foreground tabular-nums">{`₹${formatFixed(credit)}`}</span></p>

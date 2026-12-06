@@ -25,7 +25,7 @@ import { can } from '@/lib/can'
 import { formatDate } from '@/lib/date'
 import { rangeToDates } from '@/lib/dateRange'
 import { cn } from '@/lib/utils'
-import { formatInr } from '@/routes/purchases/money'
+import { formatInr, parseFixed } from '@/routes/purchases/money'
 import { RecordPaymentDialog } from './RecordPaymentDialog'
 import { type KindFilter, type PaymentsSearch, validatePaymentsSearch } from './search'
 import { PaymentStatusBadge, ProofMissingChip } from './StatusBadge'
@@ -103,7 +103,7 @@ export function PaymentsPage() {
     date: (r) => r.payment_date,
     customer: (r) => r.customer_name,
     mode: (r) => r.mode,
-    amount: (r) => Number(r.amount),
+    amount: (r) => (parseFixed(r.amount) ?? 0n).toString().padStart(30, '0'),
   })
   const open = (id: string) => void navigate({ to: '/sales/payments/$id', params: { id } })
 
@@ -224,7 +224,7 @@ export function PaymentsPage() {
                 <TableCell className="py-0 pr-2">
                   <RowActions label={`Actions for ${r.number}`}>
                     <DropdownMenuItem onSelect={() => open(r.id)}><Eye /> Open</DropdownMenuItem>
-                    {canDownload && <DropdownMenuItem onSelect={() => void downloadPdf(r)}><Download /> Download receipt</DropdownMenuItem>}
+                    {canDownload && <DropdownMenuItem onSelect={() => void downloadPdf(r)}><Download /> {r.kind === 'refund' ? 'Download voucher' : 'Download receipt'}</DropdownMenuItem>}
                     <DropdownMenuItem onSelect={() => copyNumber(r.number)}><Copy /> Copy number</DropdownMenuItem>
                   </RowActions>
                 </TableCell>

@@ -122,7 +122,7 @@ export function DashboardPage() {
               value={pay.data ? formatInr(pay.data.outstanding_receivables) : '—'}
               hint={pay.data ? `Customer credit ${formatInr(pay.data.credit_total)}` : undefined}
               tone={pay.data && (parseFixed(pay.data.outstanding_receivables) ?? 0n) > 0n ? 'warning' : 'default'}
-              onClick={() => void navigate({ to: '/sales/invoices', search: { payment_status: 'unpaid' } })}
+              onClick={can(permissions, 'invoices.view') ? () => void navigate({ to: '/sales/invoices', search: { payment_status: 'unpaid' } }) : undefined}
             />
           )}
           {canStock && !canPurchases && <StatTile label="Stock value at avg cost" value={stock.data ? `₹${formatFixed(stockSummary.value)}` : '—'} />}

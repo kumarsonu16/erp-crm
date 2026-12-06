@@ -2,6 +2,7 @@ import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/rea
 import { Link, Navigate, useNavigate } from '@tanstack/react-router'
 import { useState } from 'react'
 import { toast } from 'sonner'
+import { invalidatePayments } from '@/api/payments'
 import { invalidateInvoices, invoiceKey, invoiceQueryOptions, type Invoice, type InvoiceIn } from '@/api/invoices'
 import { salesOrderQueryOptions, type SalesOrder, type SalesOrderLine } from '@/api/salesOrders'
 import { useAuth } from '@/auth/AuthProvider'
@@ -187,10 +188,12 @@ function InvoiceForm({ order, invoice }: { order: SalesOrder; invoice?: Invoice 
         if (issue) setIssued(true)
         else qc.setQueryData(invoiceKey(inv.id), inv)
         invalidateInvoices(qc)
+        if (issue) invalidatePayments(qc)
         return
       }
       qc.setQueryData(invoiceKey(inv.id), inv)
       invalidateInvoices(qc)
+      if (issue) invalidatePayments(qc)
       void navigate({ to: '/sales/invoices/$id', params: { id: inv.id } })
     },
     onError: (e) => {

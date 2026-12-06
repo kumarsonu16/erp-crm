@@ -1,16 +1,17 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { toast } from 'sonner'
-import { invalidatePayments, MODES, parsePaymentError, summaryQueryOptions, type PaymentMode } from '@/api/payments'
+import { invalidatePayments, parsePaymentError, summaryQueryOptions, type PaymentMode } from '@/api/payments'
 import { useAuth } from '@/auth/AuthProvider'
 import { ErrorNote } from '@/components/sales/notes'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
-import { Input, Select, textareaClass } from '@/components/ui/input'
+import { Input, textareaClass } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { istToday } from '@/lib/dateRange'
 import { formatInr, parseFixed } from '@/routes/purchases/money'
 import { positiveFixed } from './fixed'
+import { ModeChips } from './ModeChips'
 import { ProofField } from './ProofField'
 import { uploadProof } from './proof'
 
@@ -39,6 +40,8 @@ function RefundForm({ customerId, onOpenChange }: RefundDialogProps) {
   const [date, setDate] = useState(istToday())
   const [mode, setMode] = useState<PaymentMode>('cash')
   const [reference, setReference] = useState('')
+  const [chequeDate, setChequeDate] = useState('')
+  const [bank, setBank] = useState('')
   const [notes, setNotes] = useState('')
   const [file, setFile] = useState<File | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -52,12 +55,12 @@ function RefundForm({ customerId, onOpenChange }: RefundDialogProps) {
   const save = useMutation({
     mutationFn: async () => {
       const { data, error: err, response } = await api.POST('/api/crm/customer-refunds', {
-        body: { customer_id: customerId, payment_date: date, mode, amount: amount.trim(), reference: reference.trim() || null, notes: notes.trim() || null },
+        body: { customer_id: customerId, payment_date: date, mode, amount: amount.trim(), reference: reference.trim() || null, notes: notes.trim() || null, ...(mode === 'cheque' ? { cheque_date: chequeDate || null, bank_name: bank.trim() || null } : {}) },
       })
       if (!data) {
-        const pe = parsePaymentError(err, response.status, 'Could not record the refund.')
+        const pe = parsePaymentError(err, response.status, 'Could not record the refund.', ['amount', 'payment_date', 'mode', 'reference', ...(mode === 'cheque' ? ['cheque_date', 'bank_name'] : [])])
         setFields(pe.fields)
-        throw new Error(Object.keys(pe.fields).length > 0 ? 'Check the fields marked in red' : pe.message)
+        throw new Error(pe.banner)
       }
       if (file) {
         const failed = await uploadProof(api, data.id, file)
@@ -94,16 +97,29 @@ function RefundForm({ customerId, onOpenChange }: RefundDialogProps) {
             {fieldErr('payment_date')}
           </div>
           <div className="flex flex-col gap-1">
-            <Label htmlFor="refund-mode">Mode</Label>
-            <Select id="refund-mode" className="w-full" value={mode} onChange={(e) => setMode(e.target.value as PaymentMode)}>
-              {MODES.map(([v, label]) => <option key={v} value={v}>{label}</option>)}
-            </Select>
+            <span className="text-[13px] font-medium" id="refund-mode-label">Mode</span>
+            <ModeChips prefix="refund" mode={mode} onMode={setMode} />
+            {fieldErr('mode')}
           </div>
           <div className="flex flex-col gap-1">
             <Label htmlFor="refund-ref">Reference</Label>
             <Input id="refund-ref" maxLength={100} value={reference} aria-invalid={!!fields.reference} onChange={(e) => setReference(e.target.value)} />
             {fieldErr('reference')}
           </div>
+          {mode === 'cheque' && (
+            <>
+              <div className="flex flex-col gap-1">
+                <Label htmlFor="refund-cheque-date">Cheque date</Label>
+                <Input id="refund-cheque-date" type="date" value={chequeDate} aria-invalid={!!fields.cheque_date} onChange={(e) => setChequeDate(e.target.value)} />
+                {fieldErr('cheque_date')}
+              </div>
+              <div className="flex flex-col gap-1">
+                <Label htmlFor="refund-bank">Bank</Label>
+                <Input id="refund-bank" maxLength={200} value={bank} aria-invalid={!!fields.bank_name} onChange={(e) => setBank(e.target.value)} />
+                {fieldErr('bank_name')}
+              </div>
+            </>
+          )}
         </div>
         <div className="flex flex-col gap-1.5">
           <span className="text-[13px] font-medium">Proof</span>
