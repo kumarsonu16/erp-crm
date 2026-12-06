@@ -12,6 +12,7 @@ import { Pagination } from '@/components/app/Pagination'
 import { RecordLink, RowActions } from '@/components/app/RowActions'
 import { SortableHead, useClientSort } from '@/components/app/SortableHead'
 import { type PickedCustomer } from '@/components/sales/CustomerPicker'
+import { customerName } from '@/components/sales/customerName'
 import { SalesListFilters } from '@/components/sales/SalesListFilters'
 import { pdfName, saveBlob } from '@/components/sales/pdf'
 import { Button } from '@/components/ui/button'
@@ -38,7 +39,7 @@ function appliedSummary(r: Pick<PaymentRow, 'kind' | 'applied_to'>): string {
   if (r.kind === 'refund') return 'Refund of credit'
   const [first, ...rest] = r.applied_to
   if (!first) return '—'
-  const label = first.target === 'invoice' ? (first.number ?? 'Invoice') : first.target === 'order' ? `Advance ${first.number ?? ''}`.trim() : 'Credit'
+  const label = first.target === 'receipt' ? `Drawn from ${first.number ?? 'receipt'}` : first.target === 'invoice' ? (first.number ?? 'Invoice') : first.target === 'order' ? `Advance ${first.number ?? ''}`.trim() : 'Credit'
   return rest.length > 0 ? `${label} +${rest.length} more` : label
 }
 
@@ -63,7 +64,16 @@ export function PaymentsPage() {
   }, [qInput, q])
 
   const [customer, setCustomer] = useState<PickedCustomer | null>(null)
-  const pickedCustomer = search.customer ? (customer?.id === search.customer ? customer : { id: search.customer, name: 'Selected customer' }) : null
+  const nameQ = useQuery({
+    queryKey: ['customers', 'detail', search.customer],
+    enabled: !!search.customer && customer?.id !== search.customer,
+    queryFn: async () => {
+      const { data } = await api.GET('/api/crm/customers/{customer_id}', { params: { path: { customer_id: search.customer as string } } })
+      if (!data) throw new Error('Failed to load customer')
+      return customerName(data)
+    },
+  })
+  const pickedCustomer = search.customer ? (customer?.id === search.customer ? customer : { id: search.customer, name: nameQ.data ?? 'Selected customer' }) : null
   const [recording, setRecording] = useState(false)
 
   const params = {

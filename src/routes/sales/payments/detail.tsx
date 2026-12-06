@@ -1,4 +1,4 @@
-import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import { Download, Paperclip, Repeat } from 'lucide-react'
 import { useRef, useState } from 'react'
@@ -23,7 +23,7 @@ import { can } from '@/lib/can'
 import { formatDate } from '@/lib/date'
 import { ActionError } from '@/lib/recordDetail'
 import { formatInr, parseFixed } from '@/routes/purchases/money'
-import { positiveFixed } from './fixed'
+import { fixedToInput, positiveFixed } from './fixed'
 import { uploadProof } from './proof'
 import { PaymentStatusBadge, ProofMissingChip } from './StatusBadge'
 
@@ -48,7 +48,7 @@ function appliedBeforeCancel(moves: Move[]): { label: string; amount: string }[]
     if (m.to_target) add(`${m.to_target}:${m.to_order_id}:${m.to_invoice_id}`, side(m.to_target, m.to_order_number, m.to_invoice_number, ''), v)
     if (m.from_target) add(`${m.from_target}:${m.from_order_id}:${m.from_invoice_id}`, side(m.from_target, m.from_order_number, m.from_invoice_number, ''), -v)
   }
-  return [...net.values()].filter((e) => e.amount > 0n).map((e) => ({ label: e.label, amount: (Number(e.amount / 10_000n) / 100).toFixed(2) }))
+  return [...net.values()].filter((e) => e.amount > 0n).map((e) => ({ label: e.label, amount: fixedToInput(e.amount) }))
 }
 
 function AllocLabel({ a, can: canOpen }: { a: Alloc; can: { invoices: boolean; orders: boolean } }) {
@@ -64,22 +64,21 @@ function MoveDialog({ payment, onOpenChange }: { payment: Payment; onOpenChange:
   const qc = useQueryClient()
   const sources = payment.allocations.filter((a) => a.target !== 'invoice')
   const summary = useQuery(summaryQueryOptions(api, payment.customer_id))
-  const orders = useQueries({
-    queries: (['confirmed', 'partly_invoiced'] as const).map((status) => ({
-      queryKey: ['sales-orders', 'list', 'open', payment.customer_id, status],
-      queryFn: async () => {
-        const { data } = await api.GET('/api/crm/sales-orders', { params: { query: { customer_id: payment.customer_id, status, limit: 100 } } })
-        if (!data) throw new Error('Failed to load orders')
-        return data.items
-      },
-    })),
-  })
   const [fromEdit, setFromEdit] = useState<string | null>(null)
   const from = fromEdit ?? sources[0]?.id ?? ''
   const fromAlloc = sources.find((a) => a.id === from)
   const [amountEdit, setAmountEdit] = useState<string | null>(null)
   const amount = amountEdit ?? fromAlloc?.amount ?? ''
-  const [to, setTo] = useState('credit')
+  const [toEdit, setToEdit] = useState<string | null>(null)
+  // Targets exclude the row the money comes from.
+  const targets: { value: string; label: string }[] = []
+  if (fromAlloc?.target !== 'credit') targets.push({ value: 'credit', label: 'Customer credit' })
+  for (const i of summary.data?.open_invoices ?? []) targets.push({ value: `invoice:${i.id}`, label: `${i.number} · due ${formatInr(i.due)}` })
+  for (const o of summary.data?.open_orders ?? []) {
+    if (o.id === fromAlloc?.sales_order_id) continue
+    targets.push({ value: `order:${o.id}`, label: `Advance on ${o.number} · room ${formatInr(o.room_for_advance)}` })
+  }
+  const to = toEdit ?? targets[0]?.value ?? ''
   const [error, setError] = useState<string | null>(null)
   const [fieldErr, setFieldErr] = useState<Record<string, string>>({})
 
@@ -105,7 +104,6 @@ function MoveDialog({ payment, onOpenChange }: { payment: Payment; onOpenChange:
     },
     onError: (e) => setError(e instanceof ActionError ? e.message : 'Something went wrong, try again.'),
   })
-  const openOrders = orders.flatMap((q) => q.data ?? [])
 
   return (
     <Dialog open onOpenChange={onOpenChange}>
@@ -117,7 +115,7 @@ function MoveDialog({ payment, onOpenChange }: { payment: Payment; onOpenChange:
         <form className="flex flex-col gap-3" onSubmit={(e) => { e.preventDefault(); setError(null); setFieldErr({}); move.mutate() }}>
           <div className="flex flex-col gap-1">
             <Label htmlFor="move-from">Move from</Label>
-            <Select id="move-from" className="w-full" value={from} onChange={(e) => { setFromEdit(e.target.value); setAmountEdit(null) }}>
+            <Select id="move-from" className="w-full" value={from} onChange={(e) => { setFromEdit(e.target.value); setAmountEdit(null); setToEdit(null) }}>
               {sources.map((a) => <option key={a.id} value={a.id}>{a.target === 'credit' ? 'Customer credit' : `Advance on ${a.order_number}`} · {formatInr(a.amount)}</option>)}
             </Select>
           </div>
@@ -128,16 +126,14 @@ function MoveDialog({ payment, onOpenChange }: { payment: Payment; onOpenChange:
           </div>
           <div className="flex flex-col gap-1">
             <Label htmlFor="move-to">Move to</Label>
-            <Select id="move-to" className="w-full" value={to} onChange={(e) => setTo(e.target.value)}>
-              <option value="credit">Customer credit</option>
-              {(summary.data?.open_invoices ?? []).map((i) => <option key={i.id} value={`invoice:${i.id}`}>{i.number} · due {formatInr(i.due)}</option>)}
-              {openOrders.map((o) => <option key={o.id} value={`order:${o.id}`}>Advance on {o.number}</option>)}
+            <Select id="move-to" className="w-full" value={to} onChange={(e) => setToEdit(e.target.value)}>
+              {targets.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
             </Select>
           </div>
           {error && <ErrorNote message={error} />}
           <DialogFooter>
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>Cancel</Button>
-            <Button type="submit" disabled={!from || positiveFixed(amount) === null || move.isPending}>Move money</Button>
+            <Button type="submit" disabled={!from || !to || positiveFixed(amount) === null || move.isPending}>Move money</Button>
           </DialogFooter>
         </form>
       </DialogContent>
@@ -214,7 +210,7 @@ function PaymentView({ payment }: { payment: Payment }) {
     window.open(URL.createObjectURL(res.data as Blob), '_blank', 'noopener')
   }
 
-  const activeRefund = payment.refund_links.some((r) => r.status === 'active')
+  const activeRefund = !isRefund && payment.refund_links.some((r) => r.status === 'active')
   const noun = isRefund ? 'refund' : 'payment'
   const applied = cancelled ? appliedBeforeCancel(payment.moves) : []
   const proofMissing = payment.proof_missing && !cancelled
@@ -235,27 +231,30 @@ function PaymentView({ payment }: { payment: Payment }) {
               <Button type="button" variant="outline" onClick={() => setMoving(true)}><Repeat aria-hidden /> Move money</Button>
             )}
             {!cancelled && can(permissions, 'payments.delete') && (
-              <Button
-                type="button"
-                variant="destructive-outline"
-                disabled={activeRefund || cancel.isPending}
-                title={activeRefund ? 'Cancel the refund first' : undefined}
-                onClick={() => { setError(null); setCancelling(true) }}
-              >
-                Cancel {noun}
-              </Button>
+              <span className="inline-flex flex-col items-end gap-1">
+                <Button
+                  type="button"
+                  variant="destructive-outline"
+                  disabled={activeRefund || cancel.isPending}
+                  aria-describedby={activeRefund ? 'cancel-hint' : undefined}
+                  onClick={() => { setError(null); setCancelling(true) }}
+                >
+                  Cancel {noun}
+                </Button>
+                {activeRefund && <span id="cancel-hint" className="text-xs text-muted-foreground">Cancel the refund first</span>}
+              </span>
             )}
           </>
         }
       />
       {error && <ErrorNote message={error} />}
-      {cancelled && <p className="text-sm text-destructive">Cancelled{payment.cancel_reason ? `: ${payment.cancel_reason}` : ''}</p>}
+      {cancelled && <p className="text-sm text-destructive">Cancelled{payment.cancel_reason ? `: ${payment.cancel_reason}` : ''}{payment.cancelled_by_name ? ` (by ${payment.cancelled_by_name}${payment.cancelled_at ? `, ${formatDate(payment.cancelled_at)}` : ''})` : ''}</p>}
       <Card className="p-5">
         <DetailGrid>
-          <DetailItem label="Amount"><span className="font-semibold tabular-nums">{formatInr(payment.amount)}</span></DetailItem>
+          <DetailItem label="Amount"><span className="font-semibold tabular-nums">{formatInr(isRefund ? `-${payment.amount}` : payment.amount)}</span></DetailItem>
           <DetailItem label="Mode">{MODE_LABEL[payment.mode] ?? payment.mode}</DetailItem>
           <DetailItem label="Reference">{payment.reference ?? '—'}</DetailItem>
-          <DetailItem label="Recorded">{formatDate(payment.created_at)}{time(payment.created_at)}</DetailItem>
+          <DetailItem label="Recorded">{payment.created_by_name ? `by ${payment.created_by_name} · ` : ''}{formatDate(payment.created_at)}{time(payment.created_at)}</DetailItem>
           <DetailItem label="Customer">
             {can(permissions, 'customers.view') ? <Link to="/customers/$id" params={{ id: payment.customer_id }} className="font-medium text-primary hover:underline">{payment.customer_name}</Link> : payment.customer_name}
           </DetailItem>
@@ -286,7 +285,7 @@ function PaymentView({ payment }: { payment: Payment }) {
           <h2 className="text-sm font-semibold">Drawn from</h2>
           <Card className="p-3">
             <Table>
-              <TableHeader><TableRow><TableHead>Receipt</TableHead><TableHead>Date</TableHead><TableHead className="text-right">Amount</TableHead></TableRow></TableHeader>
+              <TableHeader><TableRow><TableHead>Drawn from</TableHead><TableHead>Date</TableHead><TableHead className="text-right">Amount</TableHead></TableRow></TableHeader>
               <TableBody>
                 {payment.refund_links.map((l) => (
                   <TableRow key={l.id}>
@@ -332,6 +331,7 @@ function PaymentView({ payment }: { payment: Payment }) {
                   <TableCell>{side(m.from_target, m.from_order_number, m.from_invoice_number, 'New money')} → {side(m.to_target, m.to_order_number, m.to_invoice_number, 'Out')}</TableCell>
                   <TableCell className="text-right tabular-nums">{formatInr(m.amount)}</TableCell>
                   <TableCell className="text-muted-foreground">{SOURCE_LABEL[m.source] ?? m.source}</TableCell>
+                  <TableCell className="text-muted-foreground">{m.created_by_name ?? 'System'}</TableCell>
                 </TableRow>
               ))}
             </TableBody>

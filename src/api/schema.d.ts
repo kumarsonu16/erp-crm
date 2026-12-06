@@ -317,7 +317,9 @@ export interface paths {
         };
         /**
          * Get Receipt Pdf
-         * @description Payment Receipt PDF (a cancelled one carries a CANCELLED banner and
+         * @description Needs payments.view and payments.download. Payment Receipt PDF
+         *     (active refunds drawn from it are listed as "Refunded" lines; a
+         *     cancelled one carries a CANCELLED banner and
          *     where its money sat before). A refund id -> 404.
          */
         get: operations["get_receipt_pdf_api_crm_customer_payments__payment_id__pdf_get"];
@@ -428,8 +430,8 @@ export interface paths {
         };
         /**
          * Get Refund Pdf
-         * @description Refund Voucher PDF with the receipts it was paid out of. A receipt
-         *     id -> 404.
+         * @description Needs payments.view and payments.download. Refund Voucher PDF with
+         *     the receipts it was paid out of. A receipt id -> 404.
          */
         get: operations["get_refund_pdf_api_crm_customer_refunds__refund_id__pdf_get"];
         put?: never;
@@ -1233,7 +1235,9 @@ export interface paths {
          * Get Invoices
          * @description `q` matches invoice number, customer name and order number. Newest
          *     first; undated drafts sort on top and are left out once `date_from` or
-         *     `date_to` is set. `payment_status` keeps issued invoices only.
+         *     `date_to` is set. `payment_status` keeps issued invoices only. Without
+         *     payments.view: `due` / `payment_status` are null and filtering by
+         *     `payment_status` is 403.
          */
         get: operations["get_invoices_api_crm_sales_invoices_get"];
         put?: never;
@@ -1886,17 +1890,19 @@ export interface components {
              */
             target: "order" | "invoice" | "credit";
         };
-        /** AppliedOut */
+        /**
+         * AppliedOut
+         * @description A receipt's allocation (order / invoice / credit, with the document
+         *     number), or on a refund a receipt it drew from (`receipt`, receipt
+         *     number).
+         */
         AppliedOut: {
             /** Amount */
             amount: string;
             /** Number */
             number: string | null;
-            /**
-             * Target
-             * @enum {string}
-             */
-            target: "order" | "invoice" | "credit";
+            /** Target */
+            target: ("order" | "invoice" | "credit") | "receipt";
         };
         /**
          * ApplyCreditIn
@@ -1907,12 +1913,20 @@ export interface components {
             /** Amount */
             amount?: number | string | null;
         };
-        /** ApplyCreditOut */
+        /**
+         * ApplyCreditOut
+         * @description `due`: the invoice's due after applying (invoice route only);
+         *     `advance`: the order's advance after applying (order route only).
+         */
         ApplyCreditOut: {
+            /** Advance */
+            advance: string | null;
             /** Applied */
             applied: string;
             /** Credit Left */
             credit_left: string;
+            /** Due */
+            due: string | null;
         };
         /** AuditLogList */
         AuditLogList: {
@@ -2341,8 +2355,9 @@ export interface components {
          * CustomerPaymentSummary
          * @description `outstanding`: Σ due over issued invoices; `advance_on_orders`: money
          *     on the customer's orders; `credit`: unapplied money. `open_invoices`:
-         *     issued with due > 0, oldest first; `history`: receipts and refunds,
-         *     newest first.
+         *     issued with due > 0, oldest first; `open_orders`: oldest first;
+         *     `history`: the 50 newest receipts and refunds (`history_total`: all of
+         *     them).
          */
         CustomerPaymentSummary: {
             /** Advance On Orders */
@@ -2351,8 +2366,12 @@ export interface components {
             credit: string;
             /** History */
             history: components["schemas"]["HistoryOut"][];
+            /** History Total */
+            history_total: number;
             /** Open Invoices */
             open_invoices: components["schemas"]["OpenInvoiceOut"][];
+            /** Open Orders */
+            open_orders: components["schemas"]["OpenOrderOut"][];
             /** Outstanding */
             outstanding: string;
         };
@@ -3257,6 +3276,11 @@ export interface components {
             /** Created By */
             created_by: string | null;
             /**
+             * Customer Credit
+             * @description The customer's unapplied credit (for Apply credit)
+             */
+            customer_credit: string | null;
+            /**
              * Customer Id
              * Format: uuid
              */
@@ -3273,7 +3297,7 @@ export interface components {
              * Due
              * @description grand total - paid; 0 unless issued
              */
-            due: string;
+            due: string | null;
             /** Eway Bill Date */
             eway_bill_date: string | null;
             /** Eway Bill Number */
@@ -3312,14 +3336,14 @@ export interface components {
              * Paid
              * @description Σ money applied to this invoice
              */
-            paid: string;
+            paid: string | null;
             /**
              * Payment Status
-             * @description Null unless issued
+             * @description Null unless issued (or without payments.view)
              */
             payment_status: ("unpaid" | "partly_paid" | "paid") | null;
             /** Payments */
-            payments: components["schemas"]["DocPayment"][];
+            payments: components["schemas"]["DocPayment"][] | null;
             /** Place Of Supply */
             place_of_supply: string | null;
             /** Round Off */
@@ -3468,7 +3492,7 @@ export interface components {
             /** Customer Name */
             customer_name: string;
             /** Due */
-            due: string;
+            due: string | null;
             /** Grand Total */
             grand_total: string;
             /**
@@ -3666,6 +3690,8 @@ export interface components {
             created_at: string;
             /** Created By */
             created_by: string | null;
+            /** Created By Name */
+            created_by_name: string | null;
             /** From Invoice Id */
             from_invoice_id: string | null;
             /** From Invoice Number */
@@ -3727,6 +3753,33 @@ export interface components {
             paid: string;
             /** Total */
             total: string;
+        };
+        /**
+         * OpenOrderOut
+         * @description A confirmed / partly invoiced order. `invoiced_total`: Σ its issued
+         *     invoices; `room_for_advance`: grand total - invoiced - advance (≥ 0).
+         */
+        OpenOrderOut: {
+            /** Advance */
+            advance: string;
+            /** Grand Total */
+            grand_total: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Invoiced Total */
+            invoiced_total: string;
+            /** Number */
+            number: string;
+            /**
+             * Order Date
+             * Format: date
+             */
+            order_date: string;
+            /** Room For Advance */
+            room_for_advance: string;
         };
         /**
          * OpenOrderRow
@@ -3793,6 +3846,8 @@ export interface components {
             cancelled_at: string | null;
             /** Cancelled By */
             cancelled_by: string | null;
+            /** Cancelled By Name */
+            cancelled_by_name: string | null;
             /** Cheque Date */
             cheque_date: string | null;
             /**
@@ -3802,6 +3857,8 @@ export interface components {
             created_at: string;
             /** Created By */
             created_by: string | null;
+            /** Created By Name */
+            created_by_name: string | null;
             /**
              * Customer Id
              * Format: uuid
@@ -3903,7 +3960,7 @@ export interface components {
         /**
          * PaymentsSummary
          * @description Dashboard: Σ due over issued invoices, Σ unapplied customer credit,
-         *     active receipts dated this month.
+         *     active receipts and active refunds dated this month.
          */
         PaymentsSummary: {
             /** Credit Total */
@@ -3912,6 +3969,8 @@ export interface components {
             outstanding_receivables: string;
             /** Receipts This Month */
             receipts_this_month: string;
+            /** Refunds This Month */
+            refunds_this_month: string;
         };
         /** PermissionCatalog */
         PermissionCatalog: {
@@ -4509,11 +4568,16 @@ export interface components {
         /**
          * RefundIn
          * @description Money paid back out of the customer's credit (at most the credit).
-         *     `payment_date`: as for receipts.
+         *     `payment_date`: as for receipts. `cheque_date` / `bank_name` are kept
+         *     for cheques only.
          */
         RefundIn: {
             /** Amount */
             amount: number | string;
+            /** Bank Name */
+            bank_name?: string | null;
+            /** Cheque Date */
+            cheque_date?: string | null;
             /**
              * Customer Id
              * Format: uuid
@@ -4722,7 +4786,7 @@ export interface components {
              * Advance
              * @description Money held on the order as advance
              */
-            advance: string;
+            advance: string | null;
             /** Cancel Reason */
             cancel_reason: string | null;
             /** Cancelled At */
@@ -4748,6 +4812,11 @@ export interface components {
             created_at: string;
             /** Created By */
             created_by: string | null;
+            /**
+             * Customer Credit
+             * @description The customer's unapplied credit (for Use credit as advance)
+             */
+            customer_credit: string | null;
             /**
              * Customer Id
              * Format: uuid
@@ -4792,7 +4861,7 @@ export interface components {
              */
             order_date: string;
             /** Payments */
-            payments: components["schemas"]["DocPayment"][];
+            payments: components["schemas"]["DocPayment"][] | null;
             /** Place Of Supply */
             place_of_supply: string | null;
             quotation: components["schemas"]["QuotationRef"] | null;
@@ -4800,7 +4869,12 @@ export interface components {
              * Received
              * @description Advance + money on this order's invoices
              */
-            received: string;
+            received: string | null;
+            /**
+             * Room For Advance
+             * @description Grand total - issued invoices - advance (≥ 0); 0 unless open
+             */
+            room_for_advance: string | null;
             /** Round Off */
             round_off: string;
             /** Seller State Code */
@@ -4814,6 +4888,11 @@ export interface components {
             status: "draft" | "confirmed" | "cancelled" | "partly_invoiced" | "invoiced" | "closed";
             /** Taxable Total */
             taxable_total: string;
+            /**
+             * Unpaid Invoices Due
+             * @description Σ due of this order's issued invoices
+             */
+            unpaid_invoices_due: string | null;
             /**
              * Updated At
              * Format: date-time
@@ -9375,6 +9454,13 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["InvoicePage"];
                 };
+            };
+            /** @description Missing permission */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

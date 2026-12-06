@@ -13,7 +13,8 @@ import { validatePaymentsSearch } from './search'
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn(), info: vi.fn() } }))
 
 const summary = {
-  outstanding: '120360.00', advance_on_orders: '0.00', credit: '0.00', history: [],
+  outstanding: '120360.00', advance_on_orders: '0.00', credit: '0.00', history: [], history_total: 0,
+  open_orders: [{ id: 'o1', number: 'SO/26-27/00006', order_date: '2026-11-30', grand_total: '50000.00', invoiced_total: '0.00', advance: '0.00', room_for_advance: '50000.00' }],
   open_invoices: [
     { id: 'i1', number: 'INV/26-27/00001', invoice_date: '2026-12-01', total: '120360.00', paid: '0.00', due: '120360.00' },
     { id: 'i2', number: 'INV/26-27/00002', invoice_date: '2026-12-03', total: '5000.00', paid: '0.00', due: '5000.00' },
@@ -28,10 +29,10 @@ const alloc = (id: string, target: string, amount: string, over: Record<string, 
 })
 const move = (id: string, over: Record<string, unknown>) => ({
   id, from_target: null, from_order_id: null, from_order_number: null, from_invoice_id: null, from_invoice_number: null,
-  to_target: null, to_order_id: null, to_order_number: null, to_invoice_id: null, to_invoice_number: null, amount: '0', source: 'manual', created_at: '2026-12-06T11:02:00', created_by: null, ...over,
+  to_target: null, to_order_id: null, to_order_number: null, to_invoice_id: null, to_invoice_number: null, amount: '0', source: 'manual', created_at: '2026-12-06T11:02:00', created_by: null, created_by_name: 'Admin', ...over,
 })
 const detail = (over: Record<string, unknown> = {}) => ({
-  ...rowOf(), cheque_date: null, bank_name: null, notes: null, cancel_reason: null, cancelled_at: null, cancelled_by: null, proof: null, created_at: '2026-12-06T11:02:00', created_by: null,
+  ...rowOf(), created_by_name: 'Admin', cancelled_by_name: null, cheque_date: null, bank_name: null, notes: null, cancel_reason: null, cancelled_at: null, cancelled_by: null, proof: null, created_at: '2026-12-06T11:02:00', created_by: null,
   allocations: [
     alloc('a1', 'invoice', '600.00', { sales_invoice_id: 'i1', invoice_number: 'INV/26-27/00001' }),
     alloc('a2', 'credit', '400.00'),
@@ -181,6 +182,17 @@ describe('record payment', () => {
     expect(screen.queryByText(/need proof/)).toBeNull()
   })
 
+  it('caps Apply at the order room and offers open orders from the summary', async () => {
+    const user = userEvent.setup()
+    serve()
+    renderAt('/sales/payments', ['payments.view', 'payments.create'])
+    await user.click(await screen.findByRole('button', { name: /Record payment/ }))
+    await pickCustomer(user)
+    const box = await screen.findByLabelText('Apply to SO/26-27/00006 (advance)')
+    await user.type(box, '99999')
+    expect(box).toHaveValue('50000.00')
+  })
+
   it('prefills the invoice due when opened from an invoice', async () => {
     serve({ 'GET /api/crm/sales-invoices/i1': () => json({ id: 'i1', customer_id: 'c1', customer_name: 'Digit Computers', due: '120360.00' }) })
     renderAt('/sales/payments', ['payments.view', 'payments.create'], () => <RecordPaymentDialog invoiceId="i1" open onOpenChange={() => {}} />)
@@ -191,6 +203,29 @@ describe('record payment', () => {
 })
 
 describe('payment detail', () => {
+  it('refund detail: cancel enabled with active drawn-from receipts, reason required, calls refund cancel', async () => {
+    const user = userEvent.setup()
+    let body: any
+    const refund = detail({ id: 'p1', number: 'RFND/26-27/00001', kind: 'refund', allocations: [], refund_links: [{ id: 'p9', number: 'RCPT/26-27/00001', payment_date: '2026-12-06', amount: '100.00', status: 'active' }] })
+    serve({ 'POST /api/crm/customer-refunds/p1/cancel': (c) => { body = c.body; return json({ ...refund, status: 'cancelled' }) }, 'GET /api/crm/customer-payments/p1': () => json(refund) })
+    renderAt('/sales/payments/p1', ['payments.view', 'payments.delete'])
+    expect(await screen.findByText('Drawn from', { selector: 'th' })).toBeInTheDocument()
+    expect(screen.getByText('−₹1,000.00')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Cancel refund' }))
+    const confirm = screen.getByRole('button', { name: 'Cancel refund' })
+    expect(confirm).toBeDisabled()
+    await user.type(screen.getByLabelText('Reason'), 'oops')
+    await user.click(confirm)
+    await waitFor(() => expect(body).toEqual({ reason: 'oops' }))
+  })
+
+  it('shows who recorded it and each history row actor', async () => {
+    serve()
+    renderAt('/sales/payments/p1', ['payments.view'])
+    await screen.findByRole('heading', { name: 'RCPT/26-27/00001' })
+    expect(screen.getAllByText('Admin').length).toBeGreaterThanOrEqual(3)
+  })
+
   it('detail_shows_applied_rows_and_move_history', async () => {
     serve()
     renderAt('/sales/payments/p1', ['payments.view'])
@@ -218,7 +253,7 @@ describe('payment detail', () => {
     await waitFor(() => expect(body).toEqual({ reason: 'wrong' }))
   })
 
-  it('cancel button hidden without payments.delete and disabled while a refund is active', async () => {
+  it('cancel button hidden without payments.delete', async () => {
     serve({ 'GET /api/crm/customer-payments/p1': () => json(detail({ refund_links: [{ id: 'p2', number: 'RFND/26-27/00001', payment_date: '2026-12-06', amount: '10.00', status: 'active' }] })) })
     renderAt('/sales/payments/p1', ['payments.view'])
     await screen.findByRole('heading', { name: 'RCPT/26-27/00001' })

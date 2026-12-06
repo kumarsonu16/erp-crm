@@ -1,4 +1,4 @@
-import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import { invalidatePayments, MODES, parsePaymentError, summaryQueryOptions, type PaymentMode } from '@/api/payments'
@@ -51,6 +51,12 @@ export function RecordPaymentDialog(props: RecordPaymentDialogProps) {
   )
 }
 
+/** Caps a typed Apply amount at the row's due / room; anything not yet a number is left as typed. */
+function capAt(v: string, max: Fixed): string {
+  const n = parseFixed(v)
+  return n !== null && n > max ? fixedToInput(max) : v
+}
+
 function RecordForm({ customerId, orderId, invoiceId, onOpenChange }: RecordPaymentDialogProps) {
   const { api, permissions } = useAuth()
   const qc = useQueryClient()
@@ -64,21 +70,6 @@ function RecordForm({ customerId, orderId, invoiceId, onOpenChange }: RecordPaym
   const custName = invoiceQ.data?.customer_name ?? orderQ.data?.customer_name ?? picked?.name
   const summary = useQuery({ ...summaryQueryOptions(api, custId ?? ''), enabled: !!custId })
 
-  // Open orders of the customer (only when no order / invoice was given).
-  const listIds = useQueries({
-    queries: (['confirmed', 'partly_invoiced'] as const).map((status) => ({
-      queryKey: ['sales-orders', 'list', 'open', custId, status],
-      enabled: !!custId && !targeted,
-      queryFn: async () => {
-        const { data } = await api.GET('/api/crm/sales-orders', { params: { query: { customer_id: custId, status, limit: 100 } } })
-        if (!data) throw new Error('Failed to load orders')
-        return data.items
-      },
-    })),
-  })
-  const openOrderIds = listIds.flatMap((q) => q.data ?? []).map((o) => o.id)
-  const orderDetails = useQueries({ queries: openOrderIds.map((id) => salesOrderQueryOptions(api, id)) })
-
   const rows: Row[] = []
   const orderInvoiceIds = new Set(orderQ.data?.invoices.map((i) => i.id))
   for (const i of summary.data?.open_invoices ?? []) {
@@ -88,11 +79,13 @@ function RecordForm({ customerId, orderId, invoiceId, onOpenChange }: RecordPaym
     if (due === null || due <= 0n) continue
     rows.push({ key: `invoice:${i.id}`, target: 'invoice', id: i.id, label: i.number, date: i.invoice_date, total: i.total, avail: due })
   }
-  const orders = orderId ? (orderQ.data ? [orderQ.data] : []) : invoiceId ? [] : orderDetails.flatMap((q) => (q.data ? [q.data] : []))
-  for (const o of orders) {
-    const room = (parseFixed(o.grand_total) ?? 0n) - (parseFixed(o.invoiced_total) ?? 0n) - (parseFixed(o.advance) ?? 0n)
-    if (room <= 0n) continue
-    rows.push({ key: `order:${o.id}`, target: 'order', id: o.id, label: `${o.number} (advance)`, date: o.order_date, total: o.grand_total, avail: room })
+  if (!invoiceId) {
+    for (const o of summary.data?.open_orders ?? []) {
+      if (orderId && o.id !== orderId) continue
+      const room = parseFixed(o.room_for_advance) ?? 0n
+      if (room <= 0n) continue
+      rows.push({ key: `order:${o.id}`, target: 'order', id: o.id, label: `${o.number} (advance)`, date: o.order_date, total: o.grand_total, avail: room })
+    }
   }
 
   // Edits override the server-derived defaults, so nothing needs an effect.
@@ -176,7 +169,7 @@ function RecordForm({ customerId, orderId, invoiceId, onOpenChange }: RecordPaym
   })
 
   const fieldErr = (k: string) => fields[k] && <p role="alert" className="text-xs text-destructive">{fields[k]}</p>
-  const loadingRows = !!custId && (summary.isLoading || (!targeted && (listIds.some((q) => q.isLoading) || orderDetails.some((q) => q.isLoading))))
+  const loadingRows = !!custId && summary.isLoading
 
   return (
     <>
@@ -272,7 +265,7 @@ function RecordForm({ customerId, orderId, invoiceId, onOpenChange }: RecordPaym
                           className="ml-auto w-36 text-right tabular-nums"
                           aria-invalid={!!rowErrors[r.key]}
                           value={applyOf(r)}
-                          onChange={(e) => setEdits({ ...edits, [r.key]: e.target.value })}
+                          onChange={(e) => setEdits({ ...edits, [r.key]: capAt(e.target.value, r.avail) })}
                         />
                         {rowErrors[r.key] && <p role="alert" className="mt-1 text-xs text-destructive">{rowErrors[r.key]}</p>}
                       </TableCell>
