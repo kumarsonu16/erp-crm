@@ -38,6 +38,8 @@ export function SalesListFilters<S extends string>({
   onTo,
   customer,
   onCustomer,
+  statusLabel = 'Status',
+  statusAllLabel = 'All statuses',
   extra,
   extraChips,
   onClearAll,
@@ -60,6 +62,9 @@ export function SalesListFilters<S extends string>({
   onTo: (v: string | undefined) => void
   customer: PickedCustomer | null
   onCustomer: (c: PickedCustomer | null) => void
+  /** Accessible name and "All" text of the first select (default Status / All statuses). */
+  statusLabel?: string
+  statusAllLabel?: string
   /** Extra controls in the main strip (e.g. "Has shortfall"). */
   extra?: ReactNode
   /** Chips for those extra controls. */
@@ -76,8 +81,8 @@ export function SalesListFilters<S extends string>({
     <>
       <FilterBar>
         <SearchInput aria-label={searchLabel} placeholder={searchPlaceholder} value={qInput} onChange={(e) => onQInput(e.target.value)} onClear={() => onQInput('')} className="sm:w-80" />
-        <Select aria-label="Status" value={status} onChange={(e) => onStatus(e.target.value as S | 'all')}>
-          {statusOptions.map(([v, label]) => <option key={v} value={v}>{label === 'All' ? 'All statuses' : label}</option>)}
+        <Select aria-label={statusLabel} value={status} onChange={(e) => onStatus(e.target.value as S | 'all')}>
+          {statusOptions.map(([v, label]) => <option key={v} value={v}>{label === 'All' ? statusAllLabel : label}</option>)}
         </Select>
         <Select aria-label="Date" value={range} onChange={(e) => onRange(e.target.value as DateRange)}>
           {RANGE_OPTIONS.map(([v, label]) => <option key={v} value={v}>{label}</option>)}

@@ -13,13 +13,14 @@ import {
   Store,
   Tags,
   Users,
+  Wallet,
   type LucideIcon,
 } from 'lucide-react'
 import { can } from '@/lib/can'
 
 export type NavTo =
   | '/' | '/users' | '/roles' | '/purchases' | '/vendors' | '/inventory' | '/customers' | '/masters/brands' | '/masters/categories' | '/masters/hsn'
-  | '/sales/quotations' | '/sales/orders' | '/sales/invoices' | '/settings/company'
+  | '/sales/quotations' | '/sales/orders' | '/sales/invoices' | '/sales/payments' | '/settings/company'
 
 export type NavItem = {
   to: NavTo
@@ -49,6 +50,7 @@ export const NAV_GROUPS: NavGroup[] = [
       { to: '/sales/quotations', label: 'Quotations', icon: FileText, perm: 'quotations.view' },
       { to: '/sales/orders', label: 'Orders', icon: ClipboardList, perm: 'sales.view' },
       { to: '/sales/invoices', label: 'Invoices', icon: ReceiptText, perm: 'invoices.view' },
+      { to: '/sales/payments', label: 'Payments', icon: Wallet, perm: 'payments.view' },
     ],
   },
   {
@@ -81,6 +83,7 @@ export const SEARCHABLE: { label: string; to: string; perm: string; hint: string
   { label: 'Orders', to: '/sales/orders', perm: 'sales.view', hint: 'number, PO or customer' },
   { label: 'Quotations', to: '/sales/quotations', perm: 'quotations.view', hint: 'number or customer' },
   { label: 'Invoices', to: '/sales/invoices', perm: 'invoices.view', hint: 'number, order or customer' },
+  { label: 'Payments', to: '/sales/payments', perm: 'payments.view', hint: 'number, reference or customer' },
   { label: 'Customers', to: '/customers', perm: 'customers.view', hint: 'name, Client ID, GSTIN or phone' },
   { label: 'Purchases', to: '/purchases', perm: 'purchases.view', hint: 'invoice number or vendor' },
   { label: 'Serial numbers', to: '/inventory/serials', perm: 'inventory.view', hint: 'serial or IMEI' },
@@ -99,6 +102,7 @@ const SEGMENT_LABELS: Record<string, string> = {
   quotations: 'Quotations',
   orders: 'Orders',
   invoices: 'Invoices',
+  payments: 'Payments',
   brands: 'Brands',
   categories: 'Categories',
   hsn: 'HSN / SAC',
