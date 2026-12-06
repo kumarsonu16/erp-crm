@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { createMemoryHistory, createRootRoute, createRoute, createRouter, Outlet, RouterProvider } from '@tanstack/react-router'
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { vi } from 'vitest'
+import { afterEach, vi } from 'vitest'
 import { AuthContext } from '@/auth/AuthProvider'
 import { authValue, json, mockFetch } from '@/test/utils'
 import { InvoiceEditorPage } from './editor'
@@ -30,7 +30,7 @@ const draft = {
 }
 
 interface Calls { method: string; path: string; body: any; search: URLSearchParams }
-function serve(handlers: Record<string, (c: Calls) => Response> = {}) {
+function serve(handlers: Record<string, (c: Calls) => Response | Promise<Response>> = {}) {
   const calls: Calls[] = []
   mockFetch(async (req) => {
     const url = new URL(req.url)
@@ -52,7 +52,7 @@ function serve(handlers: Record<string, (c: Calls) => Response> = {}) {
   return calls
 }
 
-function renderAt(url: string) {
+function renderAt(url: string, perms = ['invoices.create', 'invoices.edit', 'invoices.view']) {
   const root = createRootRoute({ component: Outlet })
   const nw = createRoute({ getParentRoute: () => root, path: '/sales/invoices/new', component: () => <InvoiceEditorPage orderId="o1" />, validateSearch: (r: Record<string, unknown>) => ({ order: String(r.order ?? '') }) })
   const ed = createRoute({ getParentRoute: () => root, path: '/sales/invoices/$id/edit', component: () => <InvoiceEditorPage invoiceId="i1" /> })
@@ -61,7 +61,7 @@ function renderAt(url: string) {
   const router = createRouter({ routeTree: root.addChildren([nw, ed, dt, ord]), history: createMemoryHistory({ initialEntries: [url] }) })
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-      <AuthContext.Provider value={authValue(['invoices.create', 'invoices.edit', 'invoices.view'])}>
+      <AuthContext.Provider value={authValue(perms)}>
         <RouterProvider router={router} />
       </AuthContext.Provider>
     </QueryClientProvider>,
@@ -256,6 +256,125 @@ describe('serials across lines', () => {
     await waitFor(() => expect(screen.getAllByRole('button', { name: 'SN-1002' }).length).toBeGreaterThan(0))
     expect(screen.queryByRole('button', { name: 'SN-1001' })).toBeNull()
   })
+
+  it('serials_on_skipped_lines_are_not_excluded', async () => {
+    const two = { ...order, lines: [oline('l1', 1, 'p1'), oline('l4', 2, 'p1')] }
+    serve({ 'GET /api/crm/sales-orders/o1': () => json(two), 'GET /api/crm/sales-invoices/i1': () => json({ ...draft, lines: [...draft.lines, { sales_order_line_id: 'l4', qty: '0', serials: [] }] }) })
+    const user = userEvent.setup()
+    renderAt('/sales/invoices/i1/edit')
+    await screen.findByRole('button', { name: 'Remove SN-1001' })
+    await user.clear(qtyInput(1)); await user.type(qtyInput(1), '0')
+    await user.clear(qtyInput(2)); await user.type(qtyInput(2), '1')
+    await user.click(screen.getByRole('button', { name: '+ pick serial…' }))
+    expect(await screen.findByRole('button', { name: 'SN-1001' })).toBeVisible()
+  })
+})
+
+
+describe('invoice editor fixes', () => {
+  const issueBtn = () => screen.getByRole('button', { name: 'Issue invoice' })
+  const confirmIssue = async (user: ReturnType<typeof userEvent.setup>) => {
+    await user.click(issueBtn())
+    await user.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Issue invoice' }))
+  }
+
+  it('edit_issue_failure_keeps_error_and_buttons_disabled_while_pending', async () => {
+    let release: ((r: Response) => void) | undefined
+    serve({
+      'PUT /api/crm/sales-invoices/i1': () => json({ ...draft, updated_at: 'z' }),
+      'POST /api/crm/sales-invoices/i1/issue': () => new Promise<Response>((r) => { release = r }),
+    })
+    const user = userEvent.setup()
+    renderAt('/sales/invoices/i1/edit')
+    await screen.findByRole('button', { name: 'Remove SN-1001' })
+    await confirmIssue(user)
+    await waitFor(() => expect(release).toBeDefined())
+    // The PUT has rewritten the cached invoice (new updated_at) by now; the form must not remount.
+    expect(screen.getByRole('button', { name: 'Save draft' })).toBeDisabled()
+    expect(issueBtn()).toBeDisabled()
+    release!(json({ detail: 'Line 1: only 1 can be invoiced now' }, 422))
+    expect(await screen.findByText(/only 1 can be invoiced now.*The draft was saved/)).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Save draft' })).toBeEnabled()
+  })
+
+  it('create_issue_fails_then_retry_keeps_default_terms', async () => {
+    let n = 0
+    const calls = serve({
+      'POST /api/crm/sales-orders/o1/invoices': () => json({ ...draft, id: 'i9', terms: 'Company terms' }),
+      'PUT /api/crm/sales-invoices/i9': () => json({ ...draft, id: 'i9', terms: 'Company terms' }),
+      'POST /api/crm/sales-invoices/i9/issue': () => (++n === 1 ? json({ detail: 'Company profile is not ready' }, 422) : json({ ...draft, id: 'i9', number: 'INV/1', status: 'issued' })),
+    })
+    const user = userEvent.setup()
+    renderAt('/sales/invoices/new?order=o1')
+    await screen.findByText('0 of 2 picked')
+    await pick(user, ['SN-1001', 'SN-1002'])
+    await confirmIssue(user)
+    expect(await screen.findByText(/The draft was saved/)).toBeVisible()
+    expect(screen.getByLabelText('Terms')).toHaveValue('Company terms')
+    await confirmIssue(user)
+    expect(await screen.findByText('Invoice detail page')).toBeVisible()
+    const put = calls.find((c) => c.method === 'PUT')!.body
+    expect(!('terms' in put) || put.terms === 'Company terms').toBe(true)
+  })
+
+  it('warnings_and_errors_use_order_line_numbers', async () => {
+    serve({
+      'POST /api/crm/sales-invoices/preview': () => json({ ...prev, warnings: [{ code: 'no_hsn', line_no: 1, message: 'No HSN on Cable' }] }),
+      'POST /api/crm/sales-invoices/i9/issue': () => json({ detail: 'Line 1: only 2 can be invoiced now' }, 422),
+    })
+    const user = userEvent.setup()
+    renderAt('/sales/invoices/new?order=o1')
+    await screen.findByText('0 of 2 picked')
+    await user.clear(qtyInput(1)); await user.type(qtyInput(1), '0')
+    expect(await screen.findByText('Line 3: No HSN on Cable')).toBeVisible()
+    await confirmIssue(user)
+    expect(await screen.findByText(/^Line 3: only 2 can be invoiced now/)).toBeVisible()
+  })
+
+  it('new_with_open_draft_redirects_to_its_editor', async () => {
+    serve({ 'GET /api/crm/sales-orders/o1': () => json({ ...order, open_draft_invoice_id: 'i1' }) })
+    const router = renderAt('/sales/invoices/new?order=o1')
+    await waitFor(() => expect(router.state.location.pathname).toBe('/sales/invoices/i1/edit'))
+  })
+
+  it('field_limits_and_422_field_errors', async () => {
+    serve({ 'POST /api/crm/sales-orders/o1/invoices': () => json({ detail: [{ loc: ['body', 'vehicle_number'], msg: 'String should have at most 30 characters' }] }, 422) })
+    const user = userEvent.setup()
+    renderAt('/sales/invoices/new?order=o1')
+    await screen.findByText('0 of 2 picked')
+    expect(screen.getByLabelText('Vehicle')).toHaveAttribute('maxlength', '30')
+    expect(screen.getByLabelText('Transporter')).toHaveAttribute('maxlength', '200')
+    expect(screen.getByLabelText('Notes')).toHaveAttribute('maxlength', '5000')
+    expect(screen.getByLabelText('Terms')).toHaveAttribute('maxlength', '5000')
+    await user.clear(qtyInput(1)); await user.type(qtyInput(1), '0')
+    await user.click(screen.getByRole('button', { name: 'Save draft' }))
+    const err = await screen.findByText('String should have at most 30 characters')
+    expect(err.closest('div')).toContainElement(screen.getByLabelText('Vehicle'))
+  })
+
+  it('product_lookup_failure_shows_error', async () => {
+    serve({ 'GET /api/crm/products/p1': () => json({ detail: 'boom' }, 500) })
+    renderAt('/sales/invoices/new?order=o1')
+    expect(await screen.findByText('Could not load the products. Refresh to try again.')).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Save draft' })).toBeDisabled()
+  })
+
+  it('save_without_invoices_view_stays_on_editor', async () => {
+    serve()
+    const user = userEvent.setup()
+    const router = renderAt('/sales/invoices/new?order=o1', ['invoices.create'])
+    await screen.findByText('0 of 2 picked')
+    await user.clear(qtyInput(1)); await user.type(qtyInput(1), '0')
+    await user.click(screen.getByRole('button', { name: 'Save draft' }))
+    expect(await screen.findByText(/Draft invoice saved/)).toBeVisible()
+    expect(router.state.location.pathname).toBe('/sales/invoices/new')
+  })
+
+  it('date_helper_shown_when_no_date', async () => {
+    serve({ 'GET /api/crm/sales-invoices/i1': () => json({ ...draft, invoice_date: null }) })
+    renderAt('/sales/invoices/i1/edit')
+    expect(await screen.findByText("Today's date is used when the invoice is issued.")).toBeVisible()
+  })
 })
 
 describe('InvoiceStatusBadge', () => {
@@ -275,7 +394,7 @@ const row = (id: string, number: string | null, date: string | null, status: str
 const issued = {
   ...draft, id: 'i2', number: 'INV/26-27/00001', status: 'issued', invoice_date: '2026-12-05', customer_name: 'ZZ Traders',
   customer_snapshot: { name: 'ZZ Traders', gstin: '27AAAAA0000A1Z5', billing_address: { line1: '1 Main Road', line2: 'Near Park', city: 'Pune', pincode: '411001', state_code: '27' } },
-  ship_to: { line1: 'Plot 5', city: 'Bengaluru', pincode: '560001', state_code: '29' }, place_of_supply: 'Maharashtra', irn: 'IRN123', irn_ack_no: null, irn_ack_date: null, eway_bill_number: 'EW99', eway_bill_date: null,
+  ship_to: { line1: 'Plot 5', city: 'Bengaluru', pincode: '560001', state_code: '29' }, place_of_supply: '27', irn: 'IRN123', irn_ack_no: null, irn_ack_date: null, eway_bill_number: 'EW99', eway_bill_date: null,
   grand_total: '5900.00', taxable_total: '5000.00', cgst_total: '450.00', sgst_total: '450.00', igst_total: '0.00', round_off: '0.00', warnings: [],
   lines: [{
     id: 'il1', line_no: 1, product_id: 'p1', sales_order_line_id: 'l1', description: 'SSD 1TB', hsn_code: '8471', qty: '2', unit: 'nos', unit_price: '2500.00', discount_pct: '0',
@@ -332,10 +451,11 @@ describe('invoice list', () => {
 })
 
 describe('invoice detail', () => {
+  afterEach(() => vi.unstubAllGlobals())
   it('draft_actions_by_permission_and_issue_confirm', async () => {
     const calls = serve({ 'POST /api/crm/sales-invoices/i1/issue': () => json({ ...draft, number: 'INV/26-27/00001', status: 'issued' }) })
     const user = userEvent.setup()
-    renderPage(['invoices.view', 'invoices.create'], '/sales/invoices/i1', <InvoiceDetailPage id="i1" />)
+    renderPage(['invoices.view', 'invoices.create', 'sales.view'], '/sales/invoices/i1', <InvoiceDetailPage id="i1" />)
     expect(await screen.findByRole('heading', { name: 'Draft' })).toBeVisible()
     expect(screen.getByRole('link', { name: 'Edit' })).toBeVisible()
     expect(screen.getByRole('button', { name: 'Delete' })).toBeVisible()
@@ -346,6 +466,19 @@ describe('invoice detail', () => {
     expect(within(dlg).getByText('This takes the next invoice number and removes the stock.')).toBeVisible()
     await user.click(within(dlg).getByRole('button', { name: 'Issue' }))
     await waitFor(() => expect(calls.some((c) => c.method === 'POST' && c.path === '/api/crm/sales-invoices/i1/issue' && JSON.stringify(c.body) === '{}')).toBe(true))
+  })
+
+  it('order_ref_is_plain_text_without_sales_view', async () => {
+    serve()
+    renderPage(['invoices.view'], '/sales/invoices/i1', <InvoiceDetailPage id="i1" />)
+    expect(await screen.findByText('from SO/26-27/00001')).toBeVisible()
+    expect(screen.queryByRole('link', { name: 'from SO/26-27/00001' })).toBeNull()
+  })
+
+  it('warning_line_prefix_not_doubled', async () => {
+    serve({ 'GET /api/crm/sales-invoices/i1': () => json({ ...issued, id: 'i1', number: null, status: 'draft', warnings: [{ code: 'short', line_no: 1, message: 'Line 1: only 1 can be invoiced now' }] }) })
+    renderPage(['invoices.view'], '/sales/invoices/i1', <InvoiceDetailPage id="i1" />)
+    expect(await screen.findByText('Line 1: only 1 can be invoiced now')).toBeVisible()
   })
 
   it('draft_without_create_has_no_actions', async () => {
@@ -372,6 +505,7 @@ describe('invoice detail', () => {
     expect(await screen.findByRole('heading', { name: 'INV/26-27/00001' })).toBeVisible()
     expect(screen.getByText('S/N: SN-1001')).toBeVisible()
     expect(screen.getByText('27AAAAA0000A1Z5')).toBeVisible()
+    expect(await screen.findByText('27 – Maharashtra')).toBeVisible()
     expect(screen.getByText('Maharashtra')).toBeVisible()
     expect(screen.getByText('1 Main Road')).toBeVisible()
     expect(screen.getByText('Near Park')).toBeVisible()
@@ -443,6 +577,10 @@ describe('invoice detail', () => {
     const dlg = await screen.findByRole('dialog')
     const irn = within(dlg).getByLabelText('IRN')
     expect(irn).toHaveValue('IRN123')
+    expect(irn).toHaveAttribute('maxlength', '64')
+    expect(within(dlg).getByLabelText('Ack no')).toHaveAttribute('maxlength', '30')
+    expect(within(dlg).getByLabelText('E-way bill no')).toHaveAttribute('maxlength', '20')
+    expect(within(dlg).getByLabelText('Vehicle')).toHaveAttribute('maxlength', '30')
     await user.clear(irn)
     await user.type(irn, 'NEWIRN')
     await user.type(within(dlg).getByLabelText('Ack no'), 'A1')

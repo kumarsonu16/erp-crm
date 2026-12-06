@@ -1,5 +1,5 @@
 import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Link, useNavigate } from '@tanstack/react-router'
+import { Link, Navigate, useNavigate } from '@tanstack/react-router'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import { invalidateInvoices, invoiceKey, invoiceQueryOptions, type Invoice, type InvoiceIn } from '@/api/invoices'
@@ -15,13 +15,25 @@ import { Card } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { formatApiError } from '@/lib/apiError'
+import { can } from '@/lib/can'
+import { istToday } from '@/lib/dateRange'
 import { ActionError } from '@/lib/recordDetail'
 
 const QTY = /^\d+(\.\d{1,3})?$/
-const todayIso = () => {
-  const d = new Date()
-  const p = (n: number) => String(n).padStart(2, '0')
-  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`
+/** Header fields whose 422 errors show next to the field (InvoiceIn max lengths in brackets). */
+const HEAD_FIELDS = ['invoice_date', 'transporter_name', 'vehicle_number', 'notes', 'terms'] as const
+type HeadField = (typeof HEAD_FIELDS)[number]
+const MAX = { transporter_name: 200, vehicle_number: 30, notes: 5000, terms: 5000 }
+
+/**
+ * The API numbers invoice lines 1..n over the lines sent; the editor shows order line numbers.
+ * Rewrites a leading "Line N" in a message to the order line number.
+ */
+function reline(msg: string, orderLineNo: (invoiceLineNo: number) => number | undefined): string {
+  return msg.replace(/^Line (\d+)\b/, (whole, n: string) => {
+    const no = orderLineNo(Number(n))
+    return no === undefined ? whole : `Line ${no}`
+  })
 }
 
 /** 0 = skip. Returns the number, or null when the text is not a quantity within 0..max. */
@@ -51,7 +63,9 @@ function rowErrors(error: unknown, sentLineIds: string[]): { rows: Record<string
 interface Initial { qty: Record<string, string>; serials: Record<string, PickedSerial[]> }
 
 function InvoiceForm({ order, invoice }: { order: SalesOrder; invoice?: Invoice }) {
-  const { api } = useAuth()
+  const { api, permissions } = useAuth()
+  // Decided once on mount: our own first save makes the order point at the new draft.
+  const [existingDraft] = useState(() => (invoice ? null : order.open_draft_invoice_id))
   const qc = useQueryClient()
   const navigate = useNavigate()
   const [draftId, setDraftId] = useState<string | undefined>(invoice?.id)
@@ -69,15 +83,24 @@ function InvoiceForm({ order, invoice }: { order: SalesOrder; invoice?: Invoice 
   })
   const [qty, setQty] = useState(init.qty)
   const [serials, setSerials] = useState(init.serials)
-  const [date, setDate] = useState(invoice ? (invoice.invoice_date ?? '') : todayIso())
+  const [date, setDate] = useState(invoice ? (invoice.invoice_date ?? '') : istToday())
   const [dateTouched, setDateTouched] = useState(false)
   const [transporter, setTransporter] = useState(invoice?.transporter_name ?? '')
   const [vehicle, setVehicle] = useState(invoice?.vehicle_number ?? '')
   const [notes, setNotes] = useState(invoice?.notes ?? '')
   const [terms, setTerms] = useState(invoice?.terms ?? '')
+  // A new invoice leaves terms out until the user types, so the server fills the company default.
+  const [termsTouched, setTermsTouched] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [fieldError, setFieldError] = useState<Partial<Record<HeadField, string>>>({})
+  const [note, setNote] = useState<string | null>(null)
+  const [issued, setIssued] = useState(false)
   const [rowError, setRowError] = useState<Record<string, string>>({})
   const [confirming, setConfirming] = useState(false)
+
+  const canView = can(permissions, 'invoices.view')
+  const clearField = (f: HeadField) => { if (fieldError[f]) setFieldError({ ...fieldError, [f]: undefined }) }
+  const fieldMsg = (f: HeadField) => fieldError[f] && <p role="alert" className="text-xs text-destructive">{fieldError[f]}</p>
 
   const tracking = useQueries({
     queries: [...new Set(rowsSrc.map((l) => l.product_id))].map((pid) => ({
@@ -90,7 +113,8 @@ function InvoiceForm({ order, invoice }: { order: SalesOrder; invoice?: Invoice 
     })),
   })
   const serializedBy = new Map(tracking.flatMap((t) => (t.data ? [[t.data.pid, t.data.serialized] as const] : [])))
-  const trackingReady = tracking.every((t) => !t.isLoading)
+  const trackingFailed = tracking.some((t) => t.isError)
+  const trackingReady = tracking.every((t) => !t.isLoading) && !trackingFailed
 
   const rows = rowsSrc.map((l) => {
     const id = l.id as string
@@ -104,12 +128,14 @@ function InvoiceForm({ order, invoice }: { order: SalesOrder; invoice?: Invoice 
   })
   const sent = rows.filter((r) => r.active)
   const allValid = trackingReady && rows.every((r) => r.valid) && sent.length > 0
-  const hint = !trackingReady ? 'Loading products…' : rows.some((r) => r.n === null) ? 'Fix the quantities marked in red' : sent.length === 0 ? 'Enter a quantity on at least one line' : rows.some((r) => !r.valid) ? 'Pick exactly as many serials as the quantity' : null
+  const hint = trackingFailed ? null : !trackingReady ? 'Loading products…' : rows.some((r) => r.n === null) ? 'Fix the quantities marked in red' : sent.length === 0 ? 'Enter a quantity on at least one line' : rows.some((r) => !r.valid) ? 'Pick exactly as many serials as the quantity' : null
 
   const linesBody = sent.map((r) => ({ sales_order_line_id: r.id, qty: (r.n as number).toString(), serial_unit_ids: r.serialized ? r.picked.map((s) => s.id) : [] }))
   const datePart = dateTouched ? { invoice_date: date || null } : {}
   const head = { transporter_name: transporter.trim() || null, vehicle_number: vehicle.trim() || null, notes: notes.trim() || null }
-  const termsPart = draftId || terms.trim() ? { terms: terms.trim() || null } : {}
+  const termsPart = invoice || termsTouched ? { terms: terms.trim() || null } : {}
+  const orderLineNo = (n: number) => sent[n - 1]?.l.line_no
+  const relined = (msg: string) => reline(msg, orderLineNo)
   const previewBody = allValid ? { sales_order_id: order.id, ...head, ...(invoice ? datePart : { invoice_date: date || null }), ...termsPart, lines: linesBody } : null
   const { preview, calculating, error: previewError } = useServerPreview(previewBody, async (body) => api.POST('/api/crm/sales-invoices/preview', { body }))
 
@@ -120,11 +146,17 @@ function InvoiceForm({ order, invoice }: { order: SalesOrder; invoice?: Invoice 
       : await api.POST('/api/crm/sales-orders/{order_id}/invoices', { params: { path: { order_id: order.id } }, body })
     if (!res.data) {
       const { rows: byRow, rest } = rowErrors(res.error, linesBody.map((x) => x.sales_order_line_id))
+      const { fields } = formatApiError(res.error, res.response.status, '')
+      const byField = Object.fromEntries(HEAD_FIELDS.filter((f) => f in fields).map((f) => [f, fields[f]]))
+      const others = rest.filter((m) => !Object.values(byField).includes(m))
       setRowError(byRow)
-      if (Object.keys(byRow).length > 0 && rest.length === 0) throw new ActionError('Check the lines marked in red')
-      throw new ActionError(rest.length > 0 ? rest.join('. ') : formatApiError(res.error, res.response.status, 'Could not save the invoice.').message)
+      setFieldError(byField)
+      if ((Object.keys(byRow).length > 0 || Object.keys(byField).length > 0) && others.length === 0) throw new ActionError('Check the fields marked in red')
+      throw new ActionError(relined(others.length > 0 ? others.join('. ') : formatApiError(res.error, res.response.status, 'Could not save the invoice.').message))
     }
     setDraftId(res.data.id)
+    // Show what the server filled in (company default terms) without sending it back untouched.
+    if (!invoice && !termsTouched) setTerms(res.data.terms ?? '')
     qc.setQueryData(invoiceKey(res.data.id), res.data)
     return res.data
   }
@@ -135,14 +167,26 @@ function InvoiceForm({ order, invoice }: { order: SalesOrder; invoice?: Invoice 
       const inv = await saveDraft()
       if (!issue) return inv
       const res = await api.POST('/api/crm/sales-invoices/{invoice_id}/issue', { params: { path: { invoice_id: inv.id } }, body: {} })
-      if (!res.data) throw new ActionError(formatApiError(res.error, res.response.status, 'Could not issue the invoice.').message + (' The draft was saved.'))
-      qc.setQueryData(invoiceKey(res.data.id), res.data)
+      if (!res.data) {
+        const msg = relined(formatApiError(res.error, res.response.status, 'Could not issue the invoice.').message)
+        throw new ActionError(`${msg}${/[.!?]$/.test(msg) ? '' : '.'} The draft was saved.`)
+      }
       return res.data
     },
     onSuccess: (inv, issue) => {
       setError(null)
+      const msg = issue ? `Invoice ${inv.number} issued` : 'Draft invoice saved'
+      toast.success(msg)
+      if (!canView) {
+        // The invoice page needs invoices.view: stay here instead of landing on a 403.
+        setNote(`${msg}.`)
+        if (issue) setIssued(true)
+        else qc.setQueryData(invoiceKey(inv.id), inv)
+        invalidateInvoices(qc)
+        return
+      }
+      qc.setQueryData(invoiceKey(inv.id), inv)
       invalidateInvoices(qc)
-      toast.success(issue ? `Invoice ${inv.number} issued` : 'Draft invoice saved')
       void navigate({ to: '/sales/invoices/$id', params: { id: inv.id } })
     },
     onError: (e) => {
@@ -150,8 +194,9 @@ function InvoiceForm({ order, invoice }: { order: SalesOrder; invoice?: Invoice 
       setError(e instanceof ActionError ? e.message : 'Something went wrong, try again.')
     },
   })
-  const go = (issue: boolean) => { setError(null); setRowError({}); run.mutate(issue) }
-  const busy = run.isPending
+  const go = (issue: boolean) => { setError(null); setNote(null); setRowError({}); setFieldError({}); run.mutate(issue) }
+  const busy = run.isPending || issued
+  if (existingDraft) return <Navigate to="/sales/invoices/$id/edit" params={{ id: existingDraft }} replace />
   const num = 'text-right tabular-nums'
   return (
     <div className="flex flex-col gap-4">
@@ -161,9 +206,16 @@ function InvoiceForm({ order, invoice }: { order: SalesOrder; invoice?: Invoice 
           <span className="text-muted-foreground">/</span>
           <h1 className="text-xl font-semibold">{invoice ? 'Edit draft invoice' : `New invoice for ${order.number} · ${order.customer_name}`}</h1>
         </div>
-        <div className="flex items-center gap-2">
-          <Label htmlFor="inv-date">Date</Label>
-          <Input id="inv-date" type="date" placeholder={invoice ? 'Today at issue' : undefined} className="w-40" value={date} onChange={(e) => { setDate(e.target.value); setDateTouched(true) }} />
+        <div className="flex flex-col items-end gap-1">
+          <div className="flex items-center gap-2">
+            <Label htmlFor="inv-date">Date</Label>
+            <Input id="inv-date" type="date" className="w-40" value={date} aria-describedby={!date || fieldError.invoice_date ? 'inv-date-help' : undefined} onChange={(e) => { setDate(e.target.value); setDateTouched(true); setFieldError({ ...fieldError, invoice_date: undefined }) }} />
+          </div>
+          {fieldError.invoice_date ? (
+            <p id="inv-date-help" role="alert" className="text-xs text-destructive">{fieldError.invoice_date}</p>
+          ) : (
+            !date && <p id="inv-date-help" className="text-xs text-muted-foreground">Today's date is used when the invoice is issued.</p>
+          )}
         </div>
       </div>
       <Card className="overflow-x-auto p-2">
@@ -207,7 +259,7 @@ function InvoiceForm({ order, invoice }: { order: SalesOrder; invoice?: Invoice 
                         productId={r.l.product_id}
                         qty={r.n as number}
                         value={r.picked}
-                        exclude={rows.filter((o) => o.id !== r.id).flatMap((o) => o.picked.map((x) => x.id))}
+                        exclude={rows.filter((o) => o.id !== r.id && o.active).flatMap((o) => o.picked.map((x) => x.id))}
                         disabled={busy}
                         onChange={(next) => { setSerials({ ...serials, [r.id]: next }); setRowError({ ...rowError, [r.id]: '' }) }}
                       />
@@ -224,25 +276,31 @@ function InvoiceForm({ order, invoice }: { order: SalesOrder; invoice?: Invoice 
       <Card className="grid grid-cols-1 gap-3 p-4 md:grid-cols-2">
         <div className="flex flex-col gap-1">
           <Label htmlFor="inv-transporter">Transporter</Label>
-          <Input id="inv-transporter" maxLength={200} value={transporter} onChange={(e) => setTransporter(e.target.value)} />
+          <Input id="inv-transporter" maxLength={MAX.transporter_name} value={transporter} aria-invalid={!!fieldError.transporter_name} onChange={(e) => { setTransporter(e.target.value); clearField('transporter_name') }} />
+          {fieldMsg('transporter_name')}
         </div>
         <div className="flex flex-col gap-1">
           <Label htmlFor="inv-vehicle">Vehicle</Label>
-          <Input id="inv-vehicle" maxLength={50} value={vehicle} onChange={(e) => setVehicle(e.target.value)} />
+          <Input id="inv-vehicle" maxLength={MAX.vehicle_number} value={vehicle} aria-invalid={!!fieldError.vehicle_number} onChange={(e) => { setVehicle(e.target.value); clearField('vehicle_number') }} />
+          {fieldMsg('vehicle_number')}
         </div>
         <div className="flex flex-col gap-1">
           <Label htmlFor="inv-notes">Notes</Label>
-          <textarea id="inv-notes" rows={3} className="rounded-md border border-input bg-card px-2 py-1 text-sm" value={notes} onChange={(e) => setNotes(e.target.value)} />
+          <textarea id="inv-notes" rows={3} maxLength={MAX.notes} className="rounded-md border border-input bg-card px-2 py-1 text-sm" value={notes} aria-invalid={!!fieldError.notes} onChange={(e) => { setNotes(e.target.value); clearField('notes') }} />
+          {fieldMsg('notes')}
         </div>
         <div className="flex flex-col gap-1">
           <Label htmlFor="inv-terms">Terms</Label>
-          <textarea id="inv-terms" rows={3} placeholder={invoice ? undefined : 'Company default terms are used when left empty'} className="rounded-md border border-input bg-card px-2 py-1 text-sm" value={terms} onChange={(e) => setTerms(e.target.value)} />
+          <textarea id="inv-terms" rows={3} maxLength={MAX.terms} placeholder={invoice || draftId ? undefined : 'Company default terms are used when left empty'} className="rounded-md border border-input bg-card px-2 py-1 text-sm" value={terms} aria-invalid={!!fieldError.terms} onChange={(e) => { setTerms(e.target.value); setTermsTouched(true); clearField('terms') }} />
+          {fieldMsg('terms')}
         </div>
       </Card>
       <TotalsPanel totals={preview} showGst calculating={calculating} />
       {previewError && <ErrorNote message={previewError} />}
-      <WarningsList warnings={preview?.warnings ?? []} />
+      <WarningsList warnings={(preview?.warnings ?? []).map((w) => ({ ...w, line_no: orderLineNo(w.line_no) ?? w.line_no, message: relined(w.message) }))} />
+      {trackingFailed && <ErrorNote message="Could not load the products. Refresh to try again." />}
       {error && <ErrorNote message={error} />}
+      {note && <p role="status" className="text-sm text-green-700">{note}</p>}
       {hint && <p className="text-sm text-muted-foreground">{hint}</p>}
       <div className="flex gap-2">
         <Button type="button" variant="outline" disabled={busy || !allValid} onClick={() => go(false)}>Save draft</Button>
@@ -263,7 +321,7 @@ function InvoiceForm({ order, invoice }: { order: SalesOrder; invoice?: Invoice 
 
 /** /sales/invoices/new?order= (no `invoiceId`) and /sales/invoices/$id/edit. */
 export function InvoiceEditorPage({ orderId, invoiceId }: { orderId?: string; invoiceId?: string }) {
-  const { api } = useAuth()
+  const { api, permissions } = useAuth()
   const inv = useQuery({ ...invoiceQueryOptions(api, invoiceId ?? ''), enabled: !!invoiceId })
   const oid = invoiceId ? inv.data?.sales_order.id : orderId
   const ord = useQuery({ ...salesOrderQueryOptions(api, oid ?? ''), enabled: !!oid })
@@ -274,9 +332,11 @@ export function InvoiceEditorPage({ orderId, invoiceId }: { orderId?: string; in
   if (inv.data && inv.data.status !== 'draft') {
     return (
       <p className="text-sm text-destructive">
-        Only draft invoices can be edited. <Link to="/sales/invoices/$id" params={{ id: inv.data.id }} className="underline">Open the invoice</Link>
+        Only draft invoices can be edited.{' '}
+        {can(permissions, 'invoices.view') && <Link to="/sales/invoices/$id" params={{ id: inv.data.id }} className="underline">Open the invoice</Link>}
       </p>
     )
   }
-  return <InvoiceForm key={inv.data?.updated_at ?? ord.data.id} order={ord.data} invoice={inv.data} />
+  // Keyed on identity only: a save rewrites the cached invoice and must not remount the form mid-issue.
+  return <InvoiceForm key={inv.data?.id ?? ord.data.id} order={ord.data} invoice={inv.data} />
 }

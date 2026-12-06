@@ -17,6 +17,7 @@ const product = {
     { created_at: '2026-11-05T10:00:00Z', type: 'purchase_return', qty: '-3.000', unit_cost: '100', vendor_name: 'Acme Traders', invoice_id: 'i1', invoice_number: 'PUR-0001' },
     { created_at: '2026-11-06T10:00:00Z', type: 'manual_adjustment', qty: '1.000', unit_cost: '100', vendor_name: null, invoice_id: null, invoice_number: null },
     { created_at: '2026-11-07T10:00:00Z', type: 'opening_stock', qty: '4.000', unit_cost: '100', vendor_name: null, invoice_id: null, invoice_number: null, opening_stock_entry_id: 'e1', opening_stock_number: 'OS/26-27/00001' },
+    { created_at: '2026-11-08T10:00:00Z', type: 'sales_dispatch', qty: '-2.000', unit_cost: '100', vendor_name: null, invoice_id: null, invoice_number: null, sales_invoice_id: 's1', sales_invoice_number: 'INV/26-27/00001' },
   ],
 }
 const brandsList = { items: [{ id: 'b1', name: 'Logi', status: 'active' }, { id: 'b2', name: 'Acme', status: 'active' }], total: 2 }
@@ -84,7 +85,8 @@ function renderDetail(perms: string[]) {
   const list = createRoute({ getParentRoute: () => root, path: '/inventory', component: () => <p>inventory list screen</p> })
   const review = createRoute({ getParentRoute: () => root, path: '/purchases/$id', component: () => <p>review screen</p> })
   const order = createRoute({ getParentRoute: () => root, path: '/sales/orders/$id', component: () => <p>order screen</p> })
-  const router = createRouter({ routeTree: root.addChildren([detail, list, review, order]), history: createMemoryHistory({ initialEntries: ['/inventory/p1'] }) })
+  const sinv = createRoute({ getParentRoute: () => root, path: '/sales/invoices/$id', component: () => <p>sales invoice screen</p> })
+  const router = createRouter({ routeTree: root.addChildren([detail, list, review, order, sinv]), history: createMemoryHistory({ initialEntries: ['/inventory/p1'] }) })
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   lastQc = qc
   return render(
@@ -119,6 +121,7 @@ describe('ProductDetailPage', () => {
     expect(link).toHaveAttribute('href', '/sales/orders/o1')
     expect(link.closest('tr')).toHaveTextContent('Zed Corp')
     expect(screen.getByRole('heading', { name: 'Open orders' })).toBeVisible()
+    expect(screen.getByRole('columnheader', { name: 'To invoice' })).toBeVisible()
     expect(screen.getAllByText('Reserved')[0].nextElementSibling).toHaveTextContent('3')
     expect(screen.getByText('Available').nextElementSibling).toHaveTextContent('4')
   })
@@ -200,7 +203,9 @@ describe('ProductDetailPage', () => {
     expect(screen.getAllByText('PUR-0001')).toHaveLength(2)
     expect(screen.getByText('15,10,400.50')).toBeVisible()
     expect(screen.getByRole('link', { name: 'OS/26-27/00001' })).toHaveAttribute('href', '/inventory/opening-stock/e1')
-    expect(screen.getByText('Stock changes only through purchases, opening stock and cancellations.')).toBeVisible()
+    expect(screen.getByRole('link', { name: 'INV/26-27/00001' })).toHaveAttribute('href', '/sales/invoices/s1')
+    expect(screen.getByText('Sales invoice')).toBeVisible()
+    expect(screen.getByText('Stock changes only through purchases, opening stock, sales invoices and cancellations.')).toBeVisible()
   })
 
   it('edit_saves_patch_without_quantity_fields', async () => {

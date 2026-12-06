@@ -20,7 +20,7 @@ export function WarningsList({ warnings }: { warnings: DocWarning[] }) {
   if (warnings.length === 0) return null
   return (
     <ul aria-label="Warnings" className="list-disc pl-5 text-sm text-amber-700">
-      {warnings.map((w, i) => <li key={`${w.code}-${w.line_no}-${i}`}>Line {w.line_no}: {w.message}</li>)}
+      {warnings.map((w, i) => <li key={`${w.code}-${w.line_no}-${i}`}>Line {w.line_no}: {w.message.replace(/^Line \d+:\s*/, '')}</li>)}
     </ul>
   )
 }

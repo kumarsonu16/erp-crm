@@ -546,4 +546,45 @@ describe('sales order invoicing', () => {
     renderAt(INV, '/sales/orders/o1')
     expect(await screen.findByText('Invoiced', { selector: 'span' })).toBeVisible()
   })
+
+  it('partly_invoiced_with_shortfall_offers_reserve_and_short_chip', async () => {
+    const calls = serve({
+      'GET /api/crm/sales-orders/o1': () => json(partly({ has_shortfall: true, lines: [oline({ qty: '4', invoiced_qty: '1', remaining_qty: '3', can_invoice_now: '2', reserved_qty: '2', short_qty: '1' })] })),
+      'POST /api/crm/sales-orders/o1/reserve': () => json(partly()),
+    })
+    const user = userEvent.setup()
+    renderAt(INV, '/sales/orders/o1')
+    expect(await screen.findByText('Short', { selector: 'span' })).toBeVisible()
+    await user.click(screen.getByRole('button', { name: 'Reserve available' }))
+    await waitFor(() => expect(calls.some((c) => c.path === '/api/crm/sales-orders/o1/reserve')).toBe(true))
+  })
+
+  it('close_remaining_hidden_while_a_draft_exists', async () => {
+    serve({ 'GET /api/crm/sales-orders/o1': () => json(partly({ open_draft_invoice_id: 'i9' })) })
+    renderAt(INV, '/sales/orders/o1')
+    expect(await screen.findByRole('link', { name: 'Open draft invoice' })).toBeVisible()
+    expect(screen.queryByRole('button', { name: 'Close remaining' })).toBeNull()
+  })
+
+  it('create_invoice_disabled_when_nothing_in_stock', async () => {
+    serve({ 'GET /api/crm/sales-orders/o1': () => json(partly({ lines: [oline({ qty: '4', invoiced_qty: '1', remaining_qty: '3', can_invoice_now: '0', reserved_qty: '0', short_qty: '3' })] })) })
+    renderAt(INV, '/sales/orders/o1')
+    expect(await screen.findByText('Nothing in stock to invoice yet')).toBeVisible()
+    expect(screen.queryByRole('link', { name: 'Create invoice' })).toBeNull()
+    expect(screen.getByRole('button', { name: 'Create invoice' })).toBeDisabled()
+  })
+
+  it('closed_order_remaining_shows_closed', async () => {
+    serve({ 'GET /api/crm/sales-orders/o1': () => json(partly({ status: 'closed', close_reason: 'Done' })) })
+    renderAt(INV, '/sales/orders/o1')
+    expect(await screen.findByText('Closed: Done')).toBeVisible()
+    expect(cellUnder('Remaining')).toHaveTextContent(/^closed$/)
+  })
+
+  it('invoice_links_are_plain_text_without_invoices_view', async () => {
+    serve({ 'GET /api/crm/sales-orders/o1': () => json(partly()) })
+    renderAt([...EDIT, 'invoices.create'], '/sales/orders/o1')
+    expect(await screen.findByText('INV/26-27/00001')).toBeVisible()
+    expect(screen.queryByRole('link', { name: 'INV/26-27/00001' })).toBeNull()
+  })
 })

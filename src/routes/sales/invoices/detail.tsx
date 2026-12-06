@@ -39,6 +39,13 @@ function addressLines(a: unknown, states: State[]): string[] {
   return [str('line1'), str('line2'), [str('city'), str('pincode')].filter(Boolean).join(' '), state].filter(Boolean)
 }
 
+/** "27 – Maharashtra"; the bare code while the states list loads or when unknown. */
+function placeOfSupply(code: string | null | undefined, states: State[]): string | null {
+  if (!code) return null
+  const name = states.find((x) => x.code === code)?.name
+  return name ? `${code} – ${name}` : code
+}
+
 function Party({ title, name, gstin, lines, extra }: { title: string; name?: string; gstin?: string; lines: string[]; extra?: string | null }) {
   return (
     <Card className="flex flex-col gap-1 p-4 text-sm">
@@ -53,17 +60,20 @@ function Party({ title, name, gstin, lines, extra }: { title: string; name?: str
 }
 
 interface RefForm { irn: string; irn_ack_no: string; irn_ack_date: string; eway_bill_number: string; eway_bill_date: string; transporter_name: string; vehicle_number: string; notes: string }
+/** InvoiceReferencesIn max lengths. */
+const REF_MAX: Partial<Record<keyof RefForm, number>> = { irn: 64, irn_ack_no: 30, eway_bill_number: 20, transporter_name: 200, vehicle_number: 30, notes: 5000 }
 const refForm = (i: Invoice): RefForm => ({
   irn: i.irn ?? '', irn_ack_no: i.irn_ack_no ?? '', irn_ack_date: i.irn_ack_date ?? '', eway_bill_number: i.eway_bill_number ?? '', eway_bill_date: i.eway_bill_date ?? '',
   transporter_name: i.transporter_name ?? '', vehicle_number: i.vehicle_number ?? '', notes: i.notes ?? '',
 })
 
-function ReferencesDialog({ invoice, open, onOpenChange, onSave, saving, error }: { invoice: Invoice; open: boolean; onOpenChange: (o: boolean) => void; onSave: (f: RefForm) => void; saving: boolean; error: string | null }) {
+function ReferencesDialog({ invoice, open, onOpenChange, onSave, saving, error, fieldErrors }: { invoice: Invoice; open: boolean; onOpenChange: (o: boolean) => void; onSave: (f: RefForm) => void; saving: boolean; error: string | null; fieldErrors: Record<string, string> }) {
   const [f, setF] = useState<RefForm>(() => refForm(invoice))
   const field = (key: keyof RefForm, label: string, type = 'text') => (
     <div className="flex flex-col gap-1">
       <Label htmlFor={`ref-${key}`}>{label}</Label>
-      <Input id={`ref-${key}`} type={type} value={f[key]} onChange={(e) => setF({ ...f, [key]: e.target.value })} />
+      <Input id={`ref-${key}`} type={type} maxLength={REF_MAX[key]} aria-invalid={!!fieldErrors[key]} value={f[key]} onChange={(e) => setF({ ...f, [key]: e.target.value })} />
+      {fieldErrors[key] && <p role="alert" className="text-xs text-destructive">{fieldErrors[key]}</p>}
     </div>
   )
   return (
@@ -80,7 +90,8 @@ function ReferencesDialog({ invoice, open, onOpenChange, onSave, saving, error }
           <div className="grid grid-cols-2 gap-3">{field('transporter_name', 'Transporter')}{field('vehicle_number', 'Vehicle')}</div>
           <div className="flex flex-col gap-1">
             <Label htmlFor="ref-notes">Notes</Label>
-            <textarea id="ref-notes" rows={3} className={TEXTAREA_CLASS} value={f.notes} onChange={(e) => setF({ ...f, notes: e.target.value })} />
+            <textarea id="ref-notes" rows={3} maxLength={REF_MAX.notes} aria-invalid={!!fieldErrors.notes} className={TEXTAREA_CLASS} value={f.notes} onChange={(e) => setF({ ...f, notes: e.target.value })} />
+            {fieldErrors.notes && <p role="alert" className="text-xs text-destructive">{fieldErrors.notes}</p>}
           </div>
           {error && <ErrorNote message={error} />}
           <DialogFooter>
@@ -101,6 +112,7 @@ function InvoiceView({ invoice }: { invoice: Invoice }) {
   const status = invoice.status
   const [error, setError] = useState<string | null>(null)
   const [refError, setRefError] = useState<string | null>(null)
+  const [refFields, setRefFields] = useState<Record<string, string>>({})
   const [issuing, setIssuing] = useState(false)
   const [deleting, setDeleting] = useState(false)
   const [cancelling, setCancelling] = useState(false)
@@ -162,11 +174,16 @@ function InvoiceView({ invoice }: { invoice: Invoice }) {
     mutationFn: async (f: RefForm) => {
       const body = Object.fromEntries(Object.entries(f).map(([k, v]) => [k, v.trim() || null]))
       const res = await api.PUT('/api/crm/sales-invoices/{invoice_id}/references', { ...path, body })
-      if (!res.data) throw new ActionError(formatApiError(res.error, res.response.status, 'Could not save the references.').message)
+      if (!res.data) {
+        const fe = formatApiError(res.error, res.response.status, 'Could not save the references.')
+        setRefFields(fe.fields)
+        throw new ActionError(Object.keys(fe.fields).length > 0 ? 'Check the fields marked in red' : fe.message)
+      }
       return res.data
     },
     onSuccess: (inv) => {
       setRefError(null)
+      setRefFields({})
       setEditingRefs(false)
       qc.setQueryData(invoiceKey(id), inv)
       invalidateInvoices(qc)
@@ -201,7 +218,11 @@ function InvoiceView({ invoice }: { invoice: Invoice }) {
           <h1 className="text-xl font-semibold">{invoice.number ?? 'Draft'}</h1>
           <InvoiceStatusBadge status={status} />
           <span className="text-sm text-muted-foreground">{invoice.invoice_date ? formatDate(invoice.invoice_date) : '—'}</span>
-          <Link to="/sales/orders/$id" params={{ id: invoice.sales_order.id }} className="text-sm text-primary underline">from {invoice.sales_order.number}</Link>
+          {can(permissions, 'sales.view') ? (
+            <Link to="/sales/orders/$id" params={{ id: invoice.sales_order.id }} className="text-sm text-primary underline">from {invoice.sales_order.number}</Link>
+          ) : (
+            <span className="text-sm text-muted-foreground">from {invoice.sales_order.number}</span>
+          )}
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {status === 'draft' && canDraft && (
@@ -220,7 +241,7 @@ function InvoiceView({ invoice }: { invoice: Invoice }) {
             </>
           )}
           {status === 'issued' && can(permissions, 'invoices.edit') && (
-            <Button type="button" variant="outline" onClick={() => { setRefError(null); setEditingRefs(true) }}>Edit IRN / e-way</Button>
+            <Button type="button" variant="outline" onClick={() => { setRefError(null); setRefFields({}); setEditingRefs(true) }}>Edit IRN / e-way</Button>
           )}
           {status === 'issued' && can(permissions, 'invoices.delete') && (
             <Button type="button" variant="outline" className="text-destructive" disabled={busy} onClick={open(setCancelling)}>Cancel invoice</Button>
@@ -235,7 +256,7 @@ function InvoiceView({ invoice }: { invoice: Invoice }) {
           name={typeof snap.name === 'string' ? snap.name : invoice.customer_name}
           gstin={typeof snap.gstin === 'string' ? snap.gstin : undefined}
           lines={addressLines(snap.billing_address, states)}
-          extra={invoice.place_of_supply}
+          extra={placeOfSupply(invoice.place_of_supply, states)}
         />
         <Party title="Ship to" lines={addressLines(invoice.ship_to, states)} />
       </div>
@@ -319,7 +340,7 @@ function InvoiceView({ invoice }: { invoice: Invoice }) {
           <textarea id="inv-cancel-reason" rows={3} maxLength={1000} className={TEXTAREA_CLASS} value={reason} onChange={(e) => setReason(e.target.value)} />
         </div>
       </ConfirmDialog>
-      <ReferencesDialog invoice={invoice} open={editingRefs} onOpenChange={setEditingRefs} onSave={(f) => refs.mutate(f)} saving={refs.isPending} error={refError} />
+      <ReferencesDialog invoice={invoice} open={editingRefs} onOpenChange={setEditingRefs} onSave={(f) => refs.mutate(f)} saving={refs.isPending} error={refError} fieldErrors={refFields} />
     </div>
   )
 }

@@ -3363,6 +3363,10 @@ export interface components {
             opening_stock_number?: string | null;
             /** Qty */
             qty: string;
+            /** Sales Invoice Id */
+            sales_invoice_id?: string | null;
+            /** Sales Invoice Number */
+            sales_invoice_number?: string | null;
             /** Type */
             type: string;
             /** Unit Cost */

@@ -49,6 +49,8 @@ function OrderView({ order, onEdit }: { order: SalesOrder; onEdit: () => void })
   const canCancel = !locked && (status === 'draft' ? canEdit : status === 'confirmed' && can(permissions, 'sales.approve'))
   const invoiceable = status === 'confirmed' || status === 'partly_invoiced'
   const showInvoiceCols = status === 'confirmed' || anyInvoiced
+  const nothingToInvoice = order.lines.every((l) => (parseFixed(l.can_invoice_now) ?? 0n) <= 0n)
+  const canViewInvoices = can(permissions, 'invoices.view')
 
   const fail = (e: unknown) => {
     const msg = e instanceof ActionError ? e.message : 'Something went wrong, try again.'
@@ -105,14 +107,19 @@ function OrderView({ order, onEdit }: { order: SalesOrder; onEdit: () => void })
         <div className="flex flex-wrap gap-2">
           {canEdit && status !== 'cancelled' && !locked && <Button type="button" variant="outline" disabled={busy} onClick={onEdit}>Edit</Button>}
           {canEdit && status === 'draft' && <Button type="button" disabled={busy} onClick={() => { setError(null); setConfirming(true) }}>Confirm order</Button>}
-          {canEdit && status === 'confirmed' && order.has_shortfall && <Button type="button" disabled={busy} onClick={() => run('reserve')}>Reserve available</Button>}
-          {can(permissions, 'invoices.create') && invoiceable && !hasDraft && (
+          {canEdit && invoiceable && order.has_shortfall && <Button type="button" disabled={busy} onClick={() => run('reserve')}>Reserve available</Button>}
+          {can(permissions, 'invoices.create') && invoiceable && !hasDraft && (nothingToInvoice ? (
+            <span className="inline-flex items-center gap-2">
+              <Button type="button" disabled aria-describedby="o-nothing-to-invoice">Create invoice</Button>
+              <span id="o-nothing-to-invoice" className="text-xs text-muted-foreground">Nothing in stock to invoice yet</span>
+            </span>
+          ) : (
             <Link to="/sales/invoices/new" search={{ order: id }} className={buttonVariants()}>Create invoice</Link>
-          )}
-          {hasDraft && order.open_draft_invoice_id && can(permissions, 'invoices.view') && (
+          ))}
+          {hasDraft && order.open_draft_invoice_id && canViewInvoices && (
             <Link to="/sales/invoices/$id" params={{ id: order.open_draft_invoice_id }} className={buttonVariants()}>Open draft invoice</Link>
           )}
-          {canEdit && status === 'partly_invoiced' && <Button type="button" variant="outline" disabled={busy} onClick={() => { setError(null); setClosing(true) }}>Close remaining</Button>}
+          {canEdit && status === 'partly_invoiced' && !hasDraft && <Button type="button" variant="outline" disabled={busy} onClick={() => { setError(null); setClosing(true) }}>Close remaining</Button>}
           {can(permissions, 'sales.download') && <Button type="button" variant="outline" disabled={pdf.isPending} onClick={() => { setError(null); pdf.mutate() }}>Download PDF</Button>}
           {canCancel && <Button type="button" variant="outline" className="text-destructive" disabled={busy} onClick={() => { setError(null); setCancelling(true) }}>Cancel order</Button>}
         </div>
@@ -146,11 +153,11 @@ function OrderView({ order, onEdit }: { order: SalesOrder; onEdit: () => void })
                   ...(anyInvoiced
                     ? [
                         { header: 'Invoiced', cell: (_l: unknown, i: number) => order.lines[i].invoiced_qty },
-                        { header: 'Remaining', cell: (_l: unknown, i: number) => order.lines[i].remaining_qty },
+                        { header: 'Remaining', cell: (_l: unknown, i: number) => (status === 'closed' ? <span className="text-muted-foreground">closed</span> : order.lines[i].remaining_qty) },
                       ]
                     : []),
                   { header: 'Reserved', cell: (_l, i) => order.lines[i].reserved_qty },
-                  ...(status === 'confirmed'
+                  ...(invoiceable
                     ? [
                         { header: 'Short', cell: (_l: unknown, i: number) => <span className={short(order.lines[i])}>{order.lines[i].short_qty}</span> },
                         { header: 'Available now', cell: (_l: unknown, i: number) => order.lines[i].available_now },
@@ -169,7 +176,11 @@ function OrderView({ order, onEdit }: { order: SalesOrder; onEdit: () => void })
           <ul className="flex flex-col gap-1">
             {order.invoices.map((inv) => (
               <li key={inv.id} className="flex items-center gap-4">
-                <Link to="/sales/invoices/$id" params={{ id: inv.id }} className="text-primary underline">{inv.number ?? 'Draft'}</Link>
+                {canViewInvoices ? (
+                  <Link to="/sales/invoices/$id" params={{ id: inv.id }} className="text-primary underline">{inv.number ?? 'Draft'}</Link>
+                ) : (
+                  <span>{inv.number ?? 'Draft'}</span>
+                )}
                 <span className="w-24 text-muted-foreground">{inv.invoice_date ? formatDate(inv.invoice_date) : '—'}</span>
                 <span className="w-28 text-right">₹{formatMoney(inv.grand_total)}</span>
                 <InvoiceStatusBadge status={inv.status} />
