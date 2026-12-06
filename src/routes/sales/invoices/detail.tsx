@@ -1,10 +1,15 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate } from '@tanstack/react-router'
+import { Download, Pencil, Send, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import { invalidateInvoices, InvoiceError, invoiceKey, invoiceQueryOptions, type Invoice } from '@/api/invoices'
 import { type State, useStates } from '@/api/meta'
 import { useAuth } from '@/auth/AuthProvider'
+import { BackLink } from '@/components/app/BackLink'
+import { PageError } from '@/components/app/DataStates'
+import { DetailGrid, DetailItem } from '@/components/app/DetailGrid'
+import { PageHeader } from '@/components/app/PageHeader'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
 import { ErrorNote, WarningsList } from '@/components/sales/notes'
 import { pdfName, saveBlob } from '@/components/sales/pdf'
@@ -13,7 +18,7 @@ import { Button } from '@/components/ui/button'
 import { buttonVariants } from '@/components/ui/button-variants'
 import { Card } from '@/components/ui/card'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
-import { Input } from '@/components/ui/input'
+import { Input, Select, textareaClass } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { formatApiError } from '@/lib/apiError'
@@ -25,8 +30,6 @@ import { InvoiceStatusBadge } from './StatusBadge'
 
 type Copy = 'original' | 'duplicate' | 'triplicate'
 const COPIES: [Copy, string][] = [['original', 'Original'], ['duplicate', 'Duplicate'], ['triplicate', 'Triplicate']]
-const SELECT_CLASS = 'h-8 rounded-md border border-input bg-card px-2 text-sm'
-const TEXTAREA_CLASS = 'rounded-md border border-input bg-card px-2 py-1 text-sm'
 const CANCEL_WARNING = "Cancel only if this invoice hasn't been reported in GSTR-1. Otherwise a credit note is needed (coming later)."
 
 /** Address dict (line1, line2, city, pincode, state_code) as printed lines, like the PDF. */
@@ -46,16 +49,16 @@ function placeOfSupply(code: string | null | undefined, states: State[]): string
   return name ? `${code} – ${name}` : code
 }
 
-function Party({ title, name, gstin, lines, extra }: { title: string; name?: string; gstin?: string; lines: string[]; extra?: string | null }) {
+function PartyItem({ title, name, gstin, lines }: { title: string; name?: string; gstin?: string; lines: string[] }) {
   return (
-    <Card className="flex flex-col gap-1 p-4 text-sm">
-      <h2 className="font-semibold">{title}</h2>
-      {name && <p>{name}</p>}
-      {gstin && <p>GSTIN: <span>{gstin}</span></p>}
-      {lines.map((l, i) => <p key={i}>{l}</p>)}
-      {extra && <p>Place of supply: <span>{extra}</span></p>}
-      {!name && !gstin && lines.length === 0 && !extra && <p className="text-muted-foreground">—</p>}
-    </Card>
+    <DetailItem label={title}>
+      <div className="flex flex-col gap-0.5">
+        {name && <p className="font-medium">{name}</p>}
+        {gstin && <p>GSTIN: <span>{gstin}</span></p>}
+        {lines.map((l, i) => <p key={i}>{l}</p>)}
+        {!name && !gstin && lines.length === 0 && <p className="text-subtle">—</p>}
+      </div>
+    </DetailItem>
   )
 }
 
@@ -90,7 +93,7 @@ function ReferencesDialog({ invoice, open, onOpenChange, onSave, saving, error, 
           <div className="grid grid-cols-2 gap-3">{field('transporter_name', 'Transporter')}{field('vehicle_number', 'Vehicle')}</div>
           <div className="flex flex-col gap-1">
             <Label htmlFor="ref-notes">Notes</Label>
-            <textarea id="ref-notes" rows={3} maxLength={REF_MAX.notes} aria-invalid={!!fieldErrors.notes} className={TEXTAREA_CLASS} value={f.notes} onChange={(e) => setF({ ...f, notes: e.target.value })} />
+            <textarea id="ref-notes" rows={3} maxLength={REF_MAX.notes} aria-invalid={!!fieldErrors.notes} className={textareaClass} value={f.notes} onChange={(e) => setF({ ...f, notes: e.target.value })} />
             {fieldErrors.notes && <p role="alert" className="text-xs text-destructive">{fieldErrors.notes}</p>}
           </div>
           {error && <ErrorNote message={error} />}
@@ -210,57 +213,64 @@ function InvoiceView({ invoice }: { invoice: Invoice }) {
   const filledRefs = refRows.filter(([, v]) => v)
 
   return (
-    <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-2">
-          <Link to="/sales/invoices" className="text-sm text-muted-foreground hover:underline">Invoices</Link>
-          <span className="text-muted-foreground">/</span>
-          <h1 className="text-xl font-semibold">{invoice.number ?? 'Draft'}</h1>
-          <InvoiceStatusBadge status={status} />
-          <span className="text-sm text-muted-foreground">{invoice.invoice_date ? formatDate(invoice.invoice_date) : '—'}</span>
-          {can(permissions, 'sales.view') ? (
-            <Link to="/sales/orders/$id" params={{ id: invoice.sales_order.id }} className="text-sm text-primary underline">from {invoice.sales_order.number}</Link>
-          ) : (
-            <span className="text-sm text-muted-foreground">from {invoice.sales_order.number}</span>
-          )}
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          {status === 'draft' && canDraft && (
-            <>
-              <Link to="/sales/invoices/$id/edit" params={{ id }} className={buttonVariants({ variant: 'outline' })}>Edit</Link>
-              <Button type="button" disabled={busy} onClick={open(setIssuing)}>Issue</Button>
-              <Button type="button" variant="outline" className="text-destructive" disabled={busy} onClick={open(setDeleting)}>Delete</Button>
-            </>
-          )}
-          {can(permissions, 'invoices.download') && (
-            <>
-              {status !== 'draft' && <select aria-label="PDF copy" className={SELECT_CLASS} value={copy} onChange={(e) => setCopy(e.target.value as Copy)}>
-                {COPIES.map(([v, label]) => <option key={v} value={v}>{label}</option>)}
-              </select>}
-              <Button type="button" variant="outline" disabled={pdf.isPending} onClick={() => { setError(null); pdf.mutate() }}>Download PDF</Button>
-            </>
-          )}
-          {status === 'issued' && can(permissions, 'invoices.edit') && (
-            <Button type="button" variant="outline" onClick={() => { setRefError(null); setRefFields({}); setEditingRefs(true) }}>Edit IRN / e-way</Button>
-          )}
-          {status === 'issued' && can(permissions, 'invoices.delete') && (
-            <Button type="button" variant="outline" className="text-destructive" disabled={busy} onClick={open(setCancelling)}>Cancel invoice</Button>
-          )}
-        </div>
-      </div>
+    <div className="mx-auto flex w-full max-w-[1400px] flex-col gap-5">
+      <PageHeader
+        title={invoice.number ?? 'Draft invoice'}
+        meta={<InvoiceStatusBadge status={status} />}
+        description={`${invoice.customer_name} · ${invoice.invoice_date ? formatDate(invoice.invoice_date) : '—'}`}
+        back={<div><BackLink to="/sales/invoices">Invoices</BackLink></div>}
+        actions={
+          <>
+            {status === 'draft' && canDraft && (
+              <>
+                <Link to="/sales/invoices/$id/edit" params={{ id }} className={buttonVariants({ variant: 'outline' })}><Pencil aria-hidden /> Edit</Link>
+                <Button type="button" disabled={busy} onClick={open(setIssuing)}><Send aria-hidden /> Issue</Button>
+                <Button type="button" variant="destructive-outline" disabled={busy} onClick={open(setDeleting)}><Trash2 aria-hidden /> Delete</Button>
+              </>
+            )}
+            {can(permissions, 'invoices.download') && (
+              <>
+                {status !== 'draft' && <Select aria-label="PDF copy" className="w-auto" value={copy} onChange={(e) => setCopy(e.target.value as Copy)}>
+                  {COPIES.map(([v, label]) => <option key={v} value={v}>{label}</option>)}
+                </Select>}
+                <Button type="button" variant="outline" disabled={pdf.isPending} onClick={() => { setError(null); pdf.mutate() }}><Download aria-hidden /> Download PDF</Button>
+              </>
+            )}
+            {status === 'issued' && can(permissions, 'invoices.edit') && (
+              <Button type="button" variant="outline" onClick={() => { setRefError(null); setRefFields({}); setEditingRefs(true) }}>Edit IRN / e-way</Button>
+            )}
+            {status === 'issued' && can(permissions, 'invoices.delete') && (
+              <Button type="button" variant="destructive-outline" disabled={busy} onClick={open(setCancelling)}>Cancel invoice</Button>
+            )}
+          </>
+        }
+      />
       {error && <ErrorNote message={error} />}
       {status === 'cancelled' && <p className="text-sm text-destructive">Cancelled{invoice.cancel_reason ? `: ${invoice.cancel_reason}` : ''}</p>}
-      <div className="grid gap-3 sm:grid-cols-2">
-        <Party
-          title="Bill to"
-          name={typeof snap.name === 'string' ? snap.name : invoice.customer_name}
-          gstin={typeof snap.gstin === 'string' ? snap.gstin : undefined}
-          lines={addressLines(snap.billing_address, states)}
-          extra={placeOfSupply(invoice.place_of_supply, states)}
-        />
-        <Party title="Ship to" lines={addressLines(invoice.ship_to, states)} />
-      </div>
-      <Card className="overflow-x-auto p-2">
+      <Card className="p-5">
+        <DetailGrid className="lg:grid-cols-3">
+          <PartyItem
+            title="Bill to"
+            name={typeof snap.name === 'string' ? snap.name : invoice.customer_name}
+            gstin={typeof snap.gstin === 'string' ? snap.gstin : undefined}
+            lines={addressLines(snap.billing_address, states)}
+          />
+          <PartyItem title="Ship to" lines={addressLines(invoice.ship_to, states)} />
+          <div className="flex min-w-0 flex-col gap-4">
+            {placeOfSupply(invoice.place_of_supply, states) && (
+              <DetailItem label="Place of supply"><span>{placeOfSupply(invoice.place_of_supply, states)}</span></DetailItem>
+            )}
+            <DetailItem label="Sales order">
+              {can(permissions, 'sales.view') ? (
+                <Link to="/sales/orders/$id" params={{ id: invoice.sales_order.id }} className="font-medium text-primary hover:underline">from {invoice.sales_order.number}</Link>
+              ) : (
+                <span>from {invoice.sales_order.number}</span>
+              )}
+            </DetailItem>
+          </div>
+        </DetailGrid>
+      </Card>
+      <Card className="overflow-x-auto p-3">
         <Table>
           <TableHeader>
             <TableRow>
@@ -301,8 +311,10 @@ function InvoiceView({ invoice }: { invoice: Invoice }) {
       </Card>
       <TotalsPanel totals={invoice} showGst />
       {filledRefs.length > 0 && (
-        <Card className="flex flex-col gap-1 p-4 text-sm">
-          {filledRefs.map(([label, v]) => <p key={label}>{label}: <span>{v}</span></p>)}
+        <Card className="p-5">
+          <DetailGrid>
+            {filledRefs.map(([label, v]) => <DetailItem key={label} label={label}><span>{v}</span></DetailItem>)}
+          </DetailGrid>
         </Card>
       )}
       {invoice.notes && <p className="text-sm">Notes: {invoice.notes}</p>}
@@ -337,7 +349,7 @@ function InvoiceView({ invoice }: { invoice: Invoice }) {
       >
         <div className="flex flex-col gap-1">
           <Label htmlFor="inv-cancel-reason">Reason</Label>
-          <textarea id="inv-cancel-reason" rows={3} maxLength={1000} className={TEXTAREA_CLASS} value={reason} onChange={(e) => setReason(e.target.value)} />
+          <textarea id="inv-cancel-reason" rows={3} maxLength={1000} className={textareaClass} value={reason} onChange={(e) => setReason(e.target.value)} />
         </div>
       </ConfirmDialog>
       <ReferencesDialog invoice={invoice} open={editingRefs} onOpenChange={setEditingRefs} onSave={(f) => refs.mutate(f)} saving={refs.isPending} error={refError} fieldErrors={refFields} />
@@ -351,7 +363,7 @@ export function InvoiceDetailPage({ id }: { id: string }) {
   if (q.isLoading) return <p className="text-sm text-muted-foreground">Loading…</p>
   if (!q.data) {
     const missing = q.error instanceof InvoiceError && q.error.status === 404
-    return <p className="text-sm text-destructive">{missing ? 'Invoice not found' : 'Could not load the invoice. Refresh to try again.'}</p>
+    return <PageError message={missing ? 'Invoice not found' : 'Could not load the invoice. Refresh to try again.'} />
   }
   return <InvoiceView invoice={q.data} />
 }

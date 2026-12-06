@@ -429,7 +429,7 @@ describe('invoice list', () => {
     renderPage(['invoices.view'], '/sales/invoices', <InvoicesPage />)
     expect(await screen.findByText('INV/26-27/00001')).toBeVisible()
     const rows = screen.getAllByRole('row')
-    expect(within(rows[1]).getByText('Draft', { selector: 'td' })).toBeVisible()
+    expect(within(rows[1]).getByRole('link', { name: 'Draft' })).toBeVisible()
     expect(within(rows[1]).getByText('—')).toBeVisible()
     expect(within(rows[2]).getByText('05-12-2026')).toBeVisible()
     expect(within(rows[2]).getByText('SO/26-27/00001')).toBeVisible()
@@ -456,7 +456,7 @@ describe('invoice detail', () => {
     const calls = serve({ 'POST /api/crm/sales-invoices/i1/issue': () => json({ ...draft, number: 'INV/26-27/00001', status: 'issued' }) })
     const user = userEvent.setup()
     renderPage(['invoices.view', 'invoices.create', 'sales.view'], '/sales/invoices/i1', <InvoiceDetailPage id="i1" />)
-    expect(await screen.findByRole('heading', { name: 'Draft' })).toBeVisible()
+    expect(await screen.findByRole('heading', { name: 'Draft invoice' })).toBeVisible()
     expect(screen.getByRole('link', { name: 'Edit' })).toBeVisible()
     expect(screen.getByRole('button', { name: 'Delete' })).toBeVisible()
     expect(screen.queryByRole('button', { name: 'Cancel invoice' })).toBeNull()
@@ -484,7 +484,7 @@ describe('invoice detail', () => {
   it('draft_without_create_has_no_actions', async () => {
     serve()
     renderPage(['invoices.view'], '/sales/invoices/i1', <InvoiceDetailPage id="i1" />)
-    await screen.findByRole('heading', { name: 'Draft' })
+    await screen.findByRole('heading', { name: 'Draft invoice' })
     expect(screen.queryByRole('button', { name: 'Issue' })).toBeNull()
     expect(screen.queryByRole('link', { name: 'Edit' })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Delete' })).toBeNull()
@@ -525,8 +525,8 @@ describe('invoice detail', () => {
   it('draft_ship_to_dash_when_empty', async () => {
     serve()
     renderPage(['invoices.view'], '/sales/invoices/i1', <InvoiceDetailPage id="i1" />)
-    await screen.findByRole('heading', { name: 'Draft' })
-    expect(within(screen.getByRole('heading', { name: 'Ship to' }).parentElement!).getByText('—')).toBeVisible()
+    await screen.findByRole('heading', { name: 'Draft invoice' })
+    expect(within(screen.getByText('Ship to').parentElement!).getByText('—')).toBeVisible()
   })
 
   it('cancelled_shows_reason_pdf_copy_and_no_actions', async () => {

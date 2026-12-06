@@ -5,6 +5,9 @@ import { toast } from 'sonner'
 import { invalidateInvoices, invoiceKey, invoiceQueryOptions, type Invoice, type InvoiceIn } from '@/api/invoices'
 import { salesOrderQueryOptions, type SalesOrder, type SalesOrderLine } from '@/api/salesOrders'
 import { useAuth } from '@/auth/AuthProvider'
+import { BackLink } from '@/components/app/BackLink'
+import { PageError } from '@/components/app/DataStates'
+import { PageHeader } from '@/components/app/PageHeader'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
 import { ErrorNote, WarningsList } from '@/components/sales/notes'
 import { SerialPicker, type PickedSerial } from '@/components/sales/SerialPicker'
@@ -12,8 +15,9 @@ import { TotalsPanel } from '@/components/sales/TotalsPanel'
 import { useServerPreview } from '@/components/sales/useServerPreview'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
-import { Input } from '@/components/ui/input'
+import { Input, textareaClass } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { formatApiError } from '@/lib/apiError'
 import { can } from '@/lib/can'
 import { istToday } from '@/lib/dateRange'
@@ -199,81 +203,21 @@ function InvoiceForm({ order, invoice }: { order: SalesOrder; invoice?: Invoice 
   if (existingDraft) return <Navigate to="/sales/invoices/$id/edit" params={{ id: existingDraft }} replace />
   const num = 'text-right tabular-nums'
   return (
-    <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-2">
-          <Link to="/sales/orders/$id" params={{ id: order.id }} className="text-sm text-muted-foreground hover:underline">{order.number}</Link>
-          <span className="text-muted-foreground">/</span>
-          <h1 className="text-xl font-semibold">{invoice ? 'Edit draft invoice' : `New invoice for ${order.number} · ${order.customer_name}`}</h1>
-        </div>
-        <div className="flex flex-col items-end gap-1">
-          <div className="flex items-center gap-2">
-            <Label htmlFor="inv-date">Date</Label>
-            <Input id="inv-date" type="date" className="w-40" value={date} aria-describedby={!date || fieldError.invoice_date ? 'inv-date-help' : undefined} onChange={(e) => { setDate(e.target.value); setDateTouched(true); setFieldError({ ...fieldError, invoice_date: undefined }) }} />
-          </div>
+    <div className="mx-auto flex w-full max-w-[1400px] flex-col gap-5">
+      <PageHeader
+        title={invoice ? 'Edit draft invoice' : `New invoice for ${order.number} · ${order.customer_name}`}
+        back={<BackLink to="/sales/orders/$id" params={{ id: order.id }}>{order.number}</BackLink>}
+      />
+      <Card className="grid grid-cols-1 gap-3 p-4 md:grid-cols-3">
+        <div className="flex flex-col gap-1">
+          <Label htmlFor="inv-date">Date</Label>
+          <Input id="inv-date" type="date" value={date} aria-describedby={!date || fieldError.invoice_date ? 'inv-date-help' : undefined} onChange={(e) => { setDate(e.target.value); setDateTouched(true); setFieldError({ ...fieldError, invoice_date: undefined }) }} />
           {fieldError.invoice_date ? (
             <p id="inv-date-help" role="alert" className="text-xs text-destructive">{fieldError.invoice_date}</p>
           ) : (
             !date && <p id="inv-date-help" className="text-xs text-muted-foreground">Today's date is used when the invoice is issued.</p>
           )}
         </div>
-      </div>
-      <Card className="overflow-x-auto p-2">
-        <table className="w-full text-sm">
-          <thead>
-            <tr className="text-left text-muted-foreground">
-              <th className="p-1">#</th><th className="p-1">Product</th>
-              <th className={`p-1 ${num}`}>Ordered</th><th className={`p-1 ${num}`}>Invoiced</th><th className={`p-1 ${num}`}>Remaining</th><th className={`p-1 ${num}`}>Can now</th>
-              <th className={`p-1 ${num}`}>Qty to invoice</th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows.flatMap((r) => {
-              const err = rowError[r.id] || (r.n === null ? `Enter 0 to ${r.max}` : null)
-              const out = [
-                <tr key={r.id} className="border-t">
-                  <td className="p-1">{r.l.line_no}</td>
-                  <td className="p-1">{r.l.description}</td>
-                  <td className={`p-1 ${num}`}>{r.l.qty}</td>
-                  <td className={`p-1 ${num}`}>{r.l.invoiced_qty}</td>
-                  <td className={`p-1 ${num}`}>{r.l.remaining_qty}</td>
-                  <td className={`p-1 ${num}`}>{r.l.can_invoice_now}</td>
-                  <td className="p-1">
-                    <Input
-                      aria-label={`Qty to invoice, line ${r.l.line_no}`}
-                      inputMode="decimal"
-                      className={`ml-auto w-24 text-right ${err ? 'border-destructive' : ''}`}
-                      value={qty[r.id] ?? ''}
-                      disabled={busy}
-                      onChange={(e) => { setQty({ ...qty, [r.id]: e.target.value }); setRowError({ ...rowError, [r.id]: '' }) }}
-                    />
-                  </td>
-                </tr>,
-              ]
-              if (r.serialized && r.active) {
-                out.push(
-                  <tr key={`${r.id}-s`}>
-                    <td />
-                    <td colSpan={6} className="p-1 pb-2">
-                      <SerialPicker
-                        productId={r.l.product_id}
-                        qty={r.n as number}
-                        value={r.picked}
-                        exclude={rows.filter((o) => o.id !== r.id && o.active).flatMap((o) => o.picked.map((x) => x.id))}
-                        disabled={busy}
-                        onChange={(next) => { setSerials({ ...serials, [r.id]: next }); setRowError({ ...rowError, [r.id]: '' }) }}
-                      />
-                    </td>
-                  </tr>,
-                )
-              }
-              if (err) out.push(<tr key={`${r.id}-e`}><td /><td colSpan={6} className="p-1"><p role="alert" className="text-xs text-destructive">Line {r.l.line_no}: {err}</p></td></tr>)
-              return out
-            })}
-          </tbody>
-        </table>
-      </Card>
-      <Card className="grid grid-cols-1 gap-3 p-4 md:grid-cols-2">
         <div className="flex flex-col gap-1">
           <Label htmlFor="inv-transporter">Transporter</Label>
           <Input id="inv-transporter" maxLength={MAX.transporter_name} value={transporter} aria-invalid={!!fieldError.transporter_name} onChange={(e) => { setTransporter(e.target.value); clearField('transporter_name') }} />
@@ -284,14 +228,71 @@ function InvoiceForm({ order, invoice }: { order: SalesOrder; invoice?: Invoice 
           <Input id="inv-vehicle" maxLength={MAX.vehicle_number} value={vehicle} aria-invalid={!!fieldError.vehicle_number} onChange={(e) => { setVehicle(e.target.value); clearField('vehicle_number') }} />
           {fieldMsg('vehicle_number')}
         </div>
+      </Card>
+      <Card className="overflow-x-auto p-3">
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>#</TableHead><TableHead>Product</TableHead>
+              <TableHead className={num}>Ordered</TableHead><TableHead className={num}>Invoiced</TableHead><TableHead className={num}>Remaining</TableHead><TableHead className={num}>Can now</TableHead>
+              <TableHead className={num}>Qty to invoice</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {rows.flatMap((r) => {
+              const err = rowError[r.id] || (r.n === null ? `Enter 0 to ${r.max}` : null)
+              const out = [
+                <TableRow key={r.id}>
+                  <TableCell>{r.l.line_no}</TableCell>
+                  <TableCell>{r.l.description}</TableCell>
+                  <TableCell className={num}>{r.l.qty}</TableCell>
+                  <TableCell className={num}>{r.l.invoiced_qty}</TableCell>
+                  <TableCell className={num}>{r.l.remaining_qty}</TableCell>
+                  <TableCell className={num}>{r.l.can_invoice_now}</TableCell>
+                  <TableCell>
+                    <Input
+                      aria-label={`Qty to invoice, line ${r.l.line_no}`}
+                      inputMode="decimal"
+                      className={`ml-auto w-24 text-right ${err ? 'border-destructive' : ''}`}
+                      value={qty[r.id] ?? ''}
+                      disabled={busy}
+                      onChange={(e) => { setQty({ ...qty, [r.id]: e.target.value }); setRowError({ ...rowError, [r.id]: '' }) }}
+                    />
+                  </TableCell>
+                </TableRow>,
+              ]
+              if (r.serialized && r.active) {
+                out.push(
+                  <TableRow key={`${r.id}-s`} className="hover:bg-transparent">
+                    <TableCell />
+                    <TableCell colSpan={6} className="pb-3">
+                      <SerialPicker
+                        productId={r.l.product_id}
+                        qty={r.n as number}
+                        value={r.picked}
+                        exclude={rows.filter((o) => o.id !== r.id && o.active).flatMap((o) => o.picked.map((x) => x.id))}
+                        disabled={busy}
+                        onChange={(next) => { setSerials({ ...serials, [r.id]: next }); setRowError({ ...rowError, [r.id]: '' }) }}
+                      />
+                    </TableCell>
+                  </TableRow>,
+                )
+              }
+              if (err) out.push(<TableRow key={`${r.id}-e`} className="hover:bg-transparent"><TableCell /><TableCell colSpan={6}><p role="alert" className="text-xs text-destructive">Line {r.l.line_no}: {err}</p></TableCell></TableRow>)
+              return out
+            })}
+          </TableBody>
+        </Table>
+      </Card>
+      <Card className="grid grid-cols-1 gap-3 p-4 md:grid-cols-2">
         <div className="flex flex-col gap-1">
           <Label htmlFor="inv-notes">Notes</Label>
-          <textarea id="inv-notes" rows={3} maxLength={MAX.notes} className="rounded-md border border-input bg-card px-2 py-1 text-sm" value={notes} aria-invalid={!!fieldError.notes} onChange={(e) => { setNotes(e.target.value); clearField('notes') }} />
+          <textarea id="inv-notes" rows={3} maxLength={MAX.notes} className={textareaClass} value={notes} aria-invalid={!!fieldError.notes} onChange={(e) => { setNotes(e.target.value); clearField('notes') }} />
           {fieldMsg('notes')}
         </div>
         <div className="flex flex-col gap-1">
           <Label htmlFor="inv-terms">Terms</Label>
-          <textarea id="inv-terms" rows={3} maxLength={MAX.terms} placeholder={invoice || draftId ? undefined : 'Company default terms are used when left empty'} className="rounded-md border border-input bg-card px-2 py-1 text-sm" value={terms} aria-invalid={!!fieldError.terms} onChange={(e) => { setTerms(e.target.value); setTermsTouched(true); clearField('terms') }} />
+          <textarea id="inv-terms" rows={3} maxLength={MAX.terms} placeholder={invoice || draftId ? undefined : 'Company default terms are used when left empty'} className={textareaClass} value={terms} aria-invalid={!!fieldError.terms} onChange={(e) => { setTerms(e.target.value); setTermsTouched(true); clearField('terms') }} />
           {fieldMsg('terms')}
         </div>
       </Card>
@@ -300,7 +301,7 @@ function InvoiceForm({ order, invoice }: { order: SalesOrder; invoice?: Invoice 
       <WarningsList warnings={(preview?.warnings ?? []).map((w) => ({ ...w, line_no: orderLineNo(w.line_no) ?? w.line_no, message: relined(w.message) }))} />
       {trackingFailed && <ErrorNote message="Could not load the products. Refresh to try again." />}
       {error && <ErrorNote message={error} />}
-      {note && <p role="status" className="text-sm text-green-700">{note}</p>}
+      {note && <p role="status" className="text-sm text-success">{note}</p>}
       {hint && <p className="text-sm text-muted-foreground">{hint}</p>}
       <div className="flex gap-2">
         <Button type="button" variant="outline" disabled={busy || !allValid} onClick={() => go(false)}>Save draft</Button>
@@ -325,9 +326,9 @@ export function InvoiceEditorPage({ orderId, invoiceId }: { orderId?: string; in
   const inv = useQuery({ ...invoiceQueryOptions(api, invoiceId ?? ''), enabled: !!invoiceId })
   const oid = invoiceId ? inv.data?.sales_order.id : orderId
   const ord = useQuery({ ...salesOrderQueryOptions(api, oid ?? ''), enabled: !!oid })
-  if (!invoiceId && !orderId) return <p className="text-sm text-destructive">Open this page from a sales order.</p>
-  if (invoiceId && inv.isError) return <p className="text-sm text-destructive">Could not load the invoice.</p>
-  if (ord.isError) return <p className="text-sm text-destructive">Could not load the order.</p>
+  if (!invoiceId && !orderId) return <PageError message="Open this page from a sales order." />
+  if (invoiceId && inv.isError) return <PageError message="Could not load the invoice." />
+  if (ord.isError) return <PageError message="Could not load the order." />
   if (!ord.data || (invoiceId && !inv.data)) return <p className="text-sm text-muted-foreground">Loading…</p>
   if (inv.data && inv.data.status !== 'draft') {
     return (

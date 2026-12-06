@@ -47,7 +47,7 @@ export function SerialPicker({ productId, qty, value, onChange, disabled, exclud
           </span>
         ))}
         <Button type="button" variant="outline" size="sm" disabled={disabled} onClick={() => setOpen((o) => !o)}>+ pick serial…</Button>
-        <span className={exact ? 'text-green-700' : 'text-amber-700'} aria-live="polite">{value.length} of {qty} picked{exact ? ' ✓' : ''}</span>
+        <span className={exact ? 'text-success' : 'text-amber-700'} aria-live="polite">{value.length} of {qty} picked{exact ? ' ✓' : ''}</span>
       </div>
       {open && (
         <div className="flex flex-col gap-1 rounded-md border p-2">
