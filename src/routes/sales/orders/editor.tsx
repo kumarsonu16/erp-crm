@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { Link, useNavigate } from '@tanstack/react-router'
+import { useNavigate } from '@tanstack/react-router'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import { invalidateSalesOrders, type SalesOrder, salesOrderKey } from '@/api/salesOrders'
@@ -12,11 +12,12 @@ import { TotalsPanel } from '@/components/sales/TotalsPanel'
 import { useServerPreview } from '@/components/sales/useServerPreview'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
-import { Input } from '@/components/ui/input'
+import { Input, textareaClass } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { formatApiError } from '@/lib/apiError'
 import { ActionError } from '@/lib/recordDetail'
 import { orderToEditorLines } from './toEditorLines'
+import { BackLink } from '@/components/app/BackLink'
 
 /** New order or edit of a draft/confirmed one. Totals always come from POST /sales-orders/preview; GST is always on. */
 export function OrderEditor({ order, onDone, onCancel }: {
@@ -74,11 +75,10 @@ export function OrderEditor({ order, onDone, onCancel }: {
     return saved && saved.product_id === l.product_id ? saved.reserved_qty : '—'
   }
   return (
-    <div className="flex flex-col gap-4">
-      <div className="flex items-center gap-2">
-        <Link to="/sales/orders" className="text-sm text-muted-foreground hover:underline">Orders</Link>
-        <span className="text-muted-foreground">/</span>
-        <h1 className="text-xl font-semibold">{order ? `Edit ${order.number}` : 'New order'}</h1>
+    <div className="mx-auto flex w-full max-w-[1400px] flex-col gap-5">
+      <div className="flex flex-wrap items-center gap-3">
+        <BackLink to="/sales/orders">Orders</BackLink>
+        <h1 className="text-[22px] font-semibold leading-tight tracking-[-0.02em]">{order ? `Edit ${order.number}` : 'New order'}</h1>
       </div>
       <Card className="grid grid-cols-1 gap-3 p-4 md:grid-cols-3">
         <div className="flex flex-col gap-1">
@@ -114,7 +114,7 @@ export function OrderEditor({ order, onDone, onCancel }: {
       <WarningsList warnings={preview?.warnings ?? []} />
       <Card className="flex flex-col gap-1 p-4">
         <Label htmlFor="o-notes">Notes</Label>
-        <textarea id="o-notes" rows={3} className="rounded-md border border-input bg-card px-2 py-1 text-sm" value={notes} onChange={(e) => setNotes(e.target.value)} />
+        <textarea id="o-notes" rows={3} className={textareaClass} value={notes} onChange={(e) => setNotes(e.target.value)} />
       </Card>
       {error && <ErrorNote message={error} />}
       <div className="flex gap-2">

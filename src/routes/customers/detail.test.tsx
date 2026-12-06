@@ -154,7 +154,7 @@ describe('CustomerDetailPage', () => {
     const calls = serve()
     const router = renderDetail(ALL)
     const user = userEvent.setup()
-    await user.click(await screen.findByRole('button', { name: 'Delete…' }))
+    await user.click(await screen.findByRole('button', { name: 'Delete' }))
     const dialog = await screen.findByRole('alertdialog', { name: 'Delete customer Acme Pvt Ltd?' })
     expect(calls.some((c) => c.method === 'DELETE')).toBe(false)
     await user.click(within(dialog).getByRole('button', { name: 'Delete' }))
@@ -168,14 +168,14 @@ describe('CustomerDetailPage', () => {
     renderDetail(['customers.view'])
     await screen.findByRole('heading', { name: 'Acme Pvt Ltd' })
     expect(screen.queryByRole('button', { name: 'Edit' })).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Delete…' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Delete' })).not.toBeInTheDocument()
   })
 
   it('edit_only_permission_hides_delete', async () => {
     serve()
     renderDetail(['customers.view', 'customers.edit'])
     expect(await screen.findByRole('button', { name: 'Edit' })).toBeVisible()
-    expect(screen.queryByRole('button', { name: 'Delete…' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Delete' })).not.toBeInTheDocument()
   })
 
   it('shows_not_found', async () => {

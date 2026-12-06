@@ -59,8 +59,8 @@ export function UploadPage() {
   const reading = upload.isPending
 
   return (
-    <div className="flex max-w-xl flex-col gap-4">
-      <h1 className="text-xl font-semibold">Upload invoice</h1>
+    <div className="mx-auto flex w-full max-w-xl flex-col gap-5">
+      <h1 className="text-[22px] font-semibold leading-tight tracking-[-0.02em]">Upload invoice</h1>
       <Card className="p-4">
         <form onSubmit={onSubmit} className="flex flex-col gap-4">
           <label

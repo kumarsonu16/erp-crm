@@ -84,7 +84,7 @@ describe('opening stock', () => {
     const user = userEvent.setup()
     const router = renderAt(['inventory.view'], '/inventory/opening-stock')
     expect(await screen.findByText('OS-0001')).toBeVisible()
-    expect(screen.getByText('15,104.00')).toBeVisible()
+    expect(screen.getByText('₹15,104.00')).toBeVisible()
     expect(screen.getByText('3')).toBeVisible()
     await user.selectOptions(screen.getByLabelText('Status'), 'draft')
     await waitFor(() => expect(screen.queryByText('OS-0001')).toBeNull())

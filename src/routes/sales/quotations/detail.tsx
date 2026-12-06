@@ -19,6 +19,11 @@ import { ActionError } from '@/lib/recordDetail'
 import { formatMoney } from '@/routes/purchases/money'
 import { QuotationEditor } from './editor'
 import { QuotationStatusBadge } from './StatusBadge'
+import { BackLink } from '@/components/app/BackLink'
+import { DetailGrid, DetailItem } from '@/components/app/DetailGrid'
+import { PageHeader } from '@/components/app/PageHeader'
+import { Copy, Download, Pencil } from 'lucide-react'
+import { PageError } from '@/components/app/DataStates'
 
 type Action = 'send' | 'accept' | 'reject' | 'cancel'
 const DONE: Record<Action, string> = { send: 'sent', accept: 'marked accepted', reject: 'marked rejected', cancel: 'cancelled' }
@@ -158,45 +163,46 @@ function QuotationView({ quotation, onEdit }: { quotation: Quotation; onEdit: ()
     act.mutate(a)
   }
   return (
-    <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-2">
-          <Link to="/sales/quotations" className="text-sm text-muted-foreground hover:underline">Quotations</Link>
-          <span className="text-muted-foreground">/</span>
-          <h1 className="text-xl font-semibold">{quotation.number}</h1>
-          <QuotationStatusBadge status={status} expired={quotation.is_expired} />
-        </div>
-        <div className="flex flex-wrap gap-2">
-          {editable && <Button type="button" variant="outline" disabled={busy} onClick={onEdit}>Edit</Button>}
-          {canEdit && status === 'draft' && <Button type="button" disabled={busy} onClick={() => run('send')}>Send</Button>}
-          {canEdit && status === 'sent' && <Button type="button" disabled={busy} onClick={() => run('accept')}>Mark accepted</Button>}
-          {canEdit && status === 'sent' && <Button type="button" variant="outline" disabled={busy} onClick={() => run('reject')}>Mark rejected</Button>}
-          {canEdit && status === 'accepted' && can(permissions, 'sales.create') && (
-            <Button type="button" disabled={busy} onClick={() => { setError(null); setConverting(true) }}>Convert to order</Button>
-          )}
-          {can(permissions, 'quotations.create') && <Button type="button" variant="outline" disabled={busy} onClick={() => { setError(null); duplicate.mutate() }}>Duplicate</Button>}
-          {can(permissions, 'quotations.download') && <Button type="button" variant="outline" disabled={pdf.isPending} onClick={() => { setError(null); pdf.mutate() }}>Download PDF</Button>}
-          {canEdit && (status === 'draft' || status === 'sent' || status === 'accepted') && (
-            <Button type="button" variant="outline" className="text-destructive" disabled={busy} onClick={() => setCancelling(true)}>Cancel</Button>
-          )}
-        </div>
-      </div>
+    <div className="mx-auto flex w-full max-w-[1400px] flex-col gap-5">
+      <PageHeader
+        title={quotation.number}
+        meta={<QuotationStatusBadge status={status} expired={quotation.is_expired} />}
+        description={`${quotation.customer_name} · valid until ${formatDate(quotation.valid_until)}`}
+        back={<div><BackLink to="/sales/quotations">Quotations</BackLink></div>}
+        actions={
+          <>
+            {can(permissions, 'quotations.download') && <Button type="button" variant="outline" disabled={pdf.isPending} onClick={() => { setError(null); pdf.mutate() }}><Download aria-hidden /> Download PDF</Button>}
+            {can(permissions, 'quotations.create') && <Button type="button" variant="outline" disabled={busy} onClick={() => { setError(null); duplicate.mutate() }}><Copy aria-hidden /> Duplicate</Button>}
+            {editable && <Button type="button" variant="outline" disabled={busy} onClick={onEdit}><Pencil aria-hidden /> Edit</Button>}
+            {canEdit && (status === 'draft' || status === 'sent' || status === 'accepted') && (
+              <Button type="button" variant="destructive-outline" disabled={busy} onClick={() => setCancelling(true)}>Cancel</Button>
+            )}
+            {canEdit && status === 'sent' && <Button type="button" variant="outline" disabled={busy} onClick={() => run('reject')}>Mark rejected</Button>}
+            {canEdit && status === 'sent' && <Button type="button" disabled={busy} onClick={() => run('accept')}>Mark accepted</Button>}
+            {canEdit && status === 'draft' && <Button type="button" disabled={busy} onClick={() => run('send')}>Send</Button>}
+            {canEdit && status === 'accepted' && can(permissions, 'sales.create') && (
+              <Button type="button" disabled={busy} onClick={() => { setError(null); setConverting(true) }}>Convert to order</Button>
+            )}
+          </>
+        }
+      />
       {error && <ErrorNote message={error} />}
-      <Card className="flex flex-col gap-1 p-4 text-sm">
-        <p>Customer: {quotation.customer_name}</p>
-        <p>Date: {formatDate(quotation.quote_date)}</p>
-        <p>Valid until: {formatDate(quotation.valid_until)}</p>
-        <p>{quotation.include_gst ? 'Prices include GST as shown' : 'Prices exclusive of GST'}</p>
-        {quotation.sales_order && (
-          <p>
-            Order:{' '}
-            <Link to="/sales/orders/$id" params={{ id: quotation.sales_order.id }} className="text-primary underline">{quotation.sales_order.number}</Link>
-          </p>
-        )}
-        {quotation.notes && <p>Notes: {quotation.notes}</p>}
-        {quotation.terms && <p className="whitespace-pre-line">Terms: {quotation.terms}</p>}
+      <Card className="p-5">
+        <DetailGrid>
+          <DetailItem label="Customer"><span className="font-medium">{quotation.customer_name}</span></DetailItem>
+          <DetailItem label="Quotation date">{formatDate(quotation.quote_date)}</DetailItem>
+          <DetailItem label="Valid until"><span className={quotation.is_expired ? 'text-destructive' : undefined}>{formatDate(quotation.valid_until)}</span></DetailItem>
+          <DetailItem label="GST">{quotation.include_gst ? 'Prices include GST as shown' : 'Prices exclusive of GST'}</DetailItem>
+          {quotation.sales_order && (
+            <DetailItem label="Order">
+              <Link to="/sales/orders/$id" params={{ id: quotation.sales_order.id }} className="font-medium text-primary hover:underline">{quotation.sales_order.number}</Link>
+            </DetailItem>
+          )}
+          {quotation.notes && <DetailItem label="Notes" wide><span className="whitespace-pre-line">{quotation.notes}</span></DetailItem>}
+          {quotation.terms && <DetailItem label="Terms" wide><span className="whitespace-pre-line">{quotation.terms}</span></DetailItem>}
+        </DetailGrid>
       </Card>
-      <Card className="overflow-x-auto p-2">
+      <Card className="overflow-x-auto p-3">
         <LinesEditor lines={toEditorLines(quotation)} priced={quotation.lines} showGst={quotation.include_gst} readOnly />
       </Card>
       <TotalsPanel totals={quotation} showGst={quotation.include_gst} />
@@ -223,7 +229,7 @@ export function QuotationDetailPage({ id }: { id: string }) {
   if (q.isLoading) return <p className="text-sm text-muted-foreground">Loading…</p>
   if (!q.data) {
     const missing = q.error instanceof QuotationError && q.error.status === 404
-    return <p className="text-sm text-destructive">{missing ? 'Quotation not found' : 'Could not load the quotation. Refresh to try again.'}</p>
+    return <PageError message={missing ? 'Quotation not found' : 'Could not load the quotation. Refresh to try again.'} />
   }
   if (editing) return <QuotationEditor key={q.data.updated_at} quotation={q.data} onDone={() => setEditing(false)} onCancel={() => setEditing(false)} />
   return <QuotationView quotation={q.data} onEdit={() => setEditing(true)} />

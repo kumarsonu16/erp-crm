@@ -1,14 +1,19 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate, useSearch } from '@tanstack/react-router'
-import { Ban, ExternalLink, Eye, FilePen, FileUp, PencilLine, Search, Trash2 } from 'lucide-react'
+import { Ban, ExternalLink, Eye, FilePen, FileUp, PencilLine, Receipt, Trash2 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
 import type { components } from '@/api/schema'
 import { useAuth } from '@/auth/AuthProvider'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
-import { Button } from '@/components/ui/button'
+import { TableStateRows } from '@/components/app/DataStates'
+import { FilterBar, SearchInput } from '@/components/app/Filters'
+import { Page, PageHeader } from '@/components/app/PageHeader'
+import { Pagination } from '@/components/app/Pagination'
+import { RecordLink } from '@/components/app/RowActions'
+import { Button, buttonVariants } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
-import { Input } from '@/components/ui/input'
+import { Input, Select, Textarea } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { formatApiError } from '@/lib/apiError'
@@ -18,7 +23,7 @@ import { type DateRange, rangeToDates } from '@/lib/dateRange'
 import { CancelAndCorrectDialog } from './CancelAndCorrectDialog'
 import { SerialsRemovedNote } from './SerialsRemovedNote'
 import { useCancelAndCorrect, useCanCorrect } from './useCancelAndCorrect'
-import { formatMoney } from './money'
+import { formatInr } from './money'
 import { type PurchasesSearch, type StatusFilter, validatePurchasesSearch } from './search'
 import { StatusBadge } from './StatusBadge'
 
@@ -43,7 +48,6 @@ const RANGE_OPTIONS: [DateRange, string][] = [
   ['30d', 'Last 30 days'],
   ['custom', 'Custom range…'],
 ]
-const SELECT_CLASS = 'h-8 rounded-md border border-input bg-card px-2 text-sm'
 const COLS = 7
 
 /** Names the invoice in action labels: its number, or a description of the draft. */
@@ -118,7 +122,6 @@ export function PurchasesPage() {
   const open = (id: string) => void navigate({ to: '/purchases/$id', params: { id } })
   const rows = list.data?.items ?? []
   const total = list.data?.total ?? 0
-  const shownTo = offset + rows.length
 
   // A page past the end (stale link, or its last row was deleted): go to the last real page.
   const lastPage = Math.max(1, Math.ceil(total / PAGE_SIZE))
@@ -176,66 +179,53 @@ export function PurchasesPage() {
   const busyId = action.isPending ? action.variables?.row.id : correct.isPending ? correct.variables?.id : undefined
 
   return (
-    <div className="flex flex-col gap-4">
-      <div className="flex items-center justify-between gap-3">
-        <h1 className="text-xl font-semibold">Purchases</h1>
-        <Can code="invoice_ai.create">
-          <div className="flex items-center gap-2">
-            <Button type="button" variant="outline" size="sm" disabled={manual.isPending} onClick={() => manual.mutate()}>
-              <PencilLine className="h-4 w-4" aria-hidden /> Enter manually
+    <Page>
+      <PageHeader
+        title="Purchases"
+        description="Vendor invoices: upload a bill for AI extraction or enter one manually, then review and confirm to add stock."
+        actions={
+          <Can code="invoice_ai.create">
+            <Button type="button" variant="outline" disabled={manual.isPending} onClick={() => manual.mutate()}>
+              <PencilLine aria-hidden /> Enter manually
             </Button>
-            <Link to="/purchases/upload" className="inline-flex h-8 items-center justify-center gap-1.5 whitespace-nowrap rounded-md bg-primary px-3 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90">
-              <FileUp className="h-4 w-4" aria-hidden /> Upload invoice
+            <Link to="/purchases/upload" className={buttonVariants()}>
+              <FileUp aria-hidden /> Upload invoice
             </Link>
-          </div>
-        </Can>
-      </div>
-      <div className="flex flex-wrap items-center gap-2">
-        <div className="relative w-full sm:w-72">
-          <Search className="pointer-events-none absolute left-2.5 top-2 h-4 w-4 text-muted-foreground" aria-hidden />
-          <Input
-            type="search"
+          </Can>
+        }
+      />
+      <Card className="overflow-hidden">
+        <FilterBar>
+          <SearchInput
             aria-label="Search purchases"
             placeholder="Number, vendor, invoice no., GSTIN"
-            className="pl-8"
             value={qInput}
             onChange={(e) => setQInput(e.target.value)}
+            onClear={() => setQInput('')}
+            className="sm:w-80"
           />
-        </div>
-        <select aria-label="Status" className={SELECT_CLASS} value={status} onChange={(e) => go({ status: e.target.value as StatusFilter })}>
-          {STATUS_OPTIONS.map(([v, label]) => (
-            <option key={v} value={v}>{label}</option>
-          ))}
-        </select>
-        <select aria-label="Date" className={SELECT_CLASS} value={range} onChange={(e) => go({ range: e.target.value as DateRange })}>
-          {RANGE_OPTIONS.map(([v, label]) => (
-            <option key={v} value={v}>{label}</option>
-          ))}
-        </select>
-        {range === 'custom' && (
-          <>
-            <Label htmlFor="purchases-from" className="text-sm">From</Label>
-            <Input
-              id="purchases-from"
-              type="date"
-              className="w-auto"
-              value={search.from ?? ''}
-              max={search.to}
-              onChange={(e) => go({ from: e.target.value || undefined })}
-            />
-            <Label htmlFor="purchases-to" className="text-sm">To</Label>
-            <Input
-              id="purchases-to"
-              type="date"
-              className="w-auto"
-              value={search.to ?? ''}
-              min={search.from}
-              onChange={(e) => go({ to: e.target.value || undefined })}
-            />
-          </>
-        )}
-      </div>
-      <Card className="overflow-hidden">
+          <Select aria-label="Status" value={status} onChange={(e) => go({ status: e.target.value as StatusFilter })}>
+            {STATUS_OPTIONS.map(([v, label]) => (
+              <option key={v} value={v}>{label}</option>
+            ))}
+          </Select>
+          <Select aria-label="Date" value={range} onChange={(e) => go({ range: e.target.value as DateRange })}>
+            {RANGE_OPTIONS.map(([v, label]) => (
+              <option key={v} value={v}>{label}</option>
+            ))}
+          </Select>
+          {range === 'custom' && (
+            <div className="flex flex-wrap items-center gap-2">
+              <Label htmlFor="purchases-from" className="text-muted-foreground">From</Label>
+              <Input id="purchases-from" type="date" className="w-auto" value={search.from ?? ''} max={search.to} onChange={(e) => go({ from: e.target.value || undefined })} />
+              <Label htmlFor="purchases-to" className="text-muted-foreground">To</Label>
+              <Input id="purchases-to" type="date" className="w-auto" value={search.to ?? ''} min={search.from} onChange={(e) => go({ to: e.target.value || undefined })} />
+            </div>
+          )}
+          {filtered && (
+            <Button variant="ghost" size="sm" className="text-primary" onClick={clearFilters}>Reset</Button>
+          )}
+        </FilterBar>
         <Table>
           <TableHeader>
             <TableRow>
@@ -245,26 +235,23 @@ export function PurchasesPage() {
               <TableHead>Vendor invoice no.</TableHead>
               <TableHead>Invoice date</TableHead>
               <TableHead className="text-right">Total</TableHead>
-              <TableHead><span className="sr-only">Actions</span></TableHead>
+              <TableHead className="text-right"><span className="sr-only">Actions</span></TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
-            {list.isLoading && (
-              <TableRow><TableCell colSpan={COLS} className="text-muted-foreground">Loading purchases…</TableCell></TableRow>
-            )}
-            {list.isError && (
-              <TableRow><TableCell colSpan={COLS} className="text-destructive">Could not load purchases. Refresh to try again.</TableCell></TableRow>
-            )}
-            {list.data && rows.length === 0 && !pastEnd && (
-              <TableRow>
-                <TableCell colSpan={COLS} className="text-muted-foreground">
-                  <div className="flex items-center gap-3">
-                    No invoices match these filters
-                    {filtered && <Button variant="outline" size="sm" onClick={clearFilters}>Clear filters</Button>}
-                  </div>
-                </TableCell>
-              </TableRow>
-            )}
+            <TableStateRows
+              cols={COLS}
+              loading={list.isLoading}
+              error={list.isError}
+              empty={!!list.data && rows.length === 0 && !pastEnd}
+              loadingLabel="Loading purchases…"
+              errorTitle="Could not load purchases"
+              errorDescription="Refresh to try again."
+              emptyIcon={Receipt}
+              emptyTitle="No invoices match these filters"
+              emptyDescription={filtered ? 'Try another search, status or date range.' : 'Upload a vendor bill or enter one manually to get started.'}
+              emptyAction={filtered ? <Button variant="outline" size="sm" onClick={clearFilters}>Clear filters</Button> : undefined}
+            />
             {rows.map((r) => (
               <TableRow
                 key={r.id}
@@ -273,16 +260,18 @@ export function PurchasesPage() {
                 onClick={() => open(r.id)}
                 onKeyDown={(e) => e.target === e.currentTarget && e.key === 'Enter' && open(r.id)}
               >
-                <TableCell>{r.number ?? '—'}</TableCell>
+                <TableCell className="whitespace-nowrap">
+                  {r.number ? <RecordLink to="/purchases/$id" params={{ id: r.id }}>{r.number}</RecordLink> : <span className="text-subtle">—</span>}
+                </TableCell>
                 <TableCell>
                   <StatusBadge status={r.status} />
                 </TableCell>
-                <TableCell>{r.vendor_name ?? '—'}</TableCell>
-                <TableCell>{r.vendor_invoice_no ?? '—'}</TableCell>
-                <TableCell>{r.invoice_date ?? '—'}</TableCell>
-                <TableCell className="text-right tabular-nums">{r.grand_total == null ? '—' : formatMoney(r.grand_total)}</TableCell>
+                <TableCell className="max-w-56 truncate font-medium">{r.vendor_name ?? <span className="font-normal text-subtle">—</span>}</TableCell>
+                <TableCell className="whitespace-nowrap tabular-nums text-muted-foreground">{r.vendor_invoice_no ?? '—'}</TableCell>
+                <TableCell className="whitespace-nowrap text-muted-foreground">{r.invoice_date ? formatDate(r.invoice_date) : '—'}</TableCell>
+                <TableCell className="whitespace-nowrap text-right font-medium tabular-nums">{r.grand_total == null ? <span className="font-normal text-subtle">—</span> : formatInr(r.grand_total)}</TableCell>
                 {/* Buttons handle their own clicks; the row must not also open. */}
-                <TableCell className="text-right" onClick={(e) => e.stopPropagation()}>
+                <TableCell className="py-0 pr-2 text-right" onClick={(e) => e.stopPropagation()}>
                   <RowActions
                     row={r}
                     canDelete={canDelete}
@@ -297,16 +286,8 @@ export function PurchasesPage() {
             ))}
           </TableBody>
         </Table>
+        <Pagination offset={offset} shown={rows.length} total={total} page={pageNo} pageSize={PAGE_SIZE} noun="invoices" onPage={(p) => go({ page: p })} />
       </Card>
-      {total > 0 && rows.length > 0 && (
-        <div className="flex items-center justify-between gap-3 text-sm text-muted-foreground">
-          <span>Showing {offset + 1}–{shownTo} of {total}</span>
-          <div className="flex gap-2">
-            <Button variant="outline" size="sm" disabled={pageNo <= 1} onClick={() => go({ page: pageNo - 1 })}>Previous</Button>
-            <Button variant="outline" size="sm" disabled={shownTo >= total} onClick={() => go({ page: pageNo + 1 })}>Next</Button>
-          </div>
-        </div>
-      )}
 
       <ConfirmDialog
         open={pending?.kind === 'delete'}
@@ -330,14 +311,7 @@ export function PurchasesPage() {
         {pending?.kind === 'cancel' && <SerialsRemovedNote invoiceId={pending.row.id} />}
         <div className="flex flex-col gap-1">
           <Label htmlFor="cancel-reason">Reason</Label>
-          <textarea
-            id="cancel-reason"
-            rows={3}
-            value={reason}
-            onChange={(e) => setReason(e.target.value)}
-            placeholder="Optional"
-            className="rounded-md border border-input bg-card px-2.5 py-1.5 text-sm placeholder:text-muted-foreground"
-          />
+          <Textarea id="cancel-reason" rows={3} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Optional" />
         </div>
       </ConfirmDialog>
       <CancelAndCorrectDialog
@@ -345,12 +319,15 @@ export function PurchasesPage() {
         onClose={() => setCorrecting(null)}
         onConfirm={(id, reason) => correct.mutate({ id, reason })}
       />
-    </div>
+    </Page>
   )
 }
 
-const ICON = 'h-3.5 w-3.5'
+const ICON_BTN =
+  'inline-flex h-8 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-md px-2 text-[12.5px] font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:pointer-events-none disabled:opacity-50 [&_svg]:size-3.5'
+const ICON_BTN_DANGER = 'text-destructive/90 hover:bg-destructive-soft hover:text-destructive'
 
+/** Compact labelled actions; each keeps a full accessible name naming the invoice. */
 function RowActions({ row, canDelete, canCorrect, busy, onView, onAsk, onCorrect }: {
   row: Row
   canDelete: boolean
@@ -367,36 +344,29 @@ function RowActions({ row, canDelete, canCorrect, busy, onView, onAsk, onCorrect
   const correctLabel = `Cancel & correct ${label}`
   const driveLabel = `Open in Google Drive (${label})`
   return (
-    <div className="flex justify-end gap-1">
-      <Button variant="outline" size="sm" aria-label={viewLabel} title={viewLabel} onClick={onView}>
-        <Eye className={ICON} aria-hidden /> View
-      </Button>
-      {canDelete && row.status === 'draft' && (
-        <Button variant="ghost" size="sm" className="text-destructive" aria-label={deleteLabel} title={deleteLabel} disabled={busy} onClick={() => onAsk('delete')}>
-          <Trash2 className={ICON} aria-hidden /> Delete
-        </Button>
-      )}
-      {canDelete && row.status === 'confirmed' && (
-        <Button variant="ghost" size="sm" className="text-destructive" aria-label={cancelLabel} title={cancelLabel} disabled={busy} onClick={() => onAsk('cancel')}>
-          <Ban className={ICON} aria-hidden /> Cancel
-        </Button>
+    <div className="flex flex-wrap justify-end gap-0.5">
+      <button type="button" className={ICON_BTN} aria-label={viewLabel} title={viewLabel} onClick={onView}>
+        <Eye aria-hidden /> View
+      </button>
+      {row.file_url && (
+        <a href={row.file_url} target="_blank" rel="noopener noreferrer" aria-label={driveLabel} title={driveLabel} className={ICON_BTN}>
+          <ExternalLink aria-hidden /> Open in Google Drive
+        </a>
       )}
       {canDelete && canCorrect && row.status === 'confirmed' && (
-        <Button variant="ghost" size="sm" aria-label={correctLabel} title={correctLabel} disabled={busy} onClick={onCorrect}>
-          <FilePen className={ICON} aria-hidden /> Cancel &amp; correct
-        </Button>
+        <button type="button" className={ICON_BTN} aria-label={correctLabel} title={correctLabel} disabled={busy} onClick={onCorrect}>
+          <FilePen aria-hidden /> Cancel &amp; correct
+        </button>
       )}
-      {row.file_url && (
-        <a
-          href={row.file_url}
-          target="_blank"
-          rel="noopener noreferrer"
-          aria-label={driveLabel}
-          title={driveLabel}
-          className="inline-flex h-7 items-center justify-center gap-1.5 whitespace-nowrap rounded-md px-2 text-xs font-medium transition-colors hover:bg-muted"
-        >
-          <ExternalLink className={ICON} aria-hidden /> Open in Google Drive
-        </a>
+      {canDelete && row.status === 'confirmed' && (
+        <button type="button" className={`${ICON_BTN} ${ICON_BTN_DANGER}`} aria-label={cancelLabel} title={cancelLabel} disabled={busy} onClick={() => onAsk('cancel')}>
+          <Ban aria-hidden /> Cancel
+        </button>
+      )}
+      {canDelete && row.status === 'draft' && (
+        <button type="button" className={`${ICON_BTN} ${ICON_BTN_DANGER}`} aria-label={deleteLabel} title={deleteLabel} disabled={busy} onClick={() => onAsk('delete')}>
+          <Trash2 aria-hidden /> Delete
+        </button>
       )}
     </div>
   )

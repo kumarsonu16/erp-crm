@@ -20,6 +20,12 @@ import { parseFixed } from '@/routes/purchases/money'
 import { orderToEditorLines } from './toEditorLines'
 import { OrderEditor } from './editor'
 import { OrderStatusBadge } from './StatusBadge'
+import { textareaClass } from '@/components/ui/input'
+import { BackLink } from '@/components/app/BackLink'
+import { DetailGrid, DetailItem } from '@/components/app/DetailGrid'
+import { PageHeader } from '@/components/app/PageHeader'
+import { Download, Pencil } from 'lucide-react'
+import { PageError } from '@/components/app/DataStates'
 
 type Action = 'confirm' | 'reserve' | 'cancel'
 const DONE: Record<Action, string> = { confirm: 'confirmed', reserve: 'updated: available stock reserved', cancel: 'cancelled' }
@@ -84,38 +90,39 @@ function OrderView({ order, onEdit }: { order: SalesOrder; onEdit: () => void })
   }
   const busy = act.isPending
   return (
-    <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-2">
-          <Link to="/sales/orders" className="text-sm text-muted-foreground hover:underline">Orders</Link>
-          <span className="text-muted-foreground">/</span>
-          <h1 className="text-xl font-semibold">{order.number}</h1>
-          <OrderStatusBadge status={status} short={order.has_shortfall} />
-        </div>
-        <div className="flex flex-wrap gap-2">
-          {canEdit && status !== 'cancelled' && <Button type="button" variant="outline" disabled={busy} onClick={onEdit}>Edit</Button>}
-          {canEdit && status === 'draft' && <Button type="button" disabled={busy} onClick={() => { setError(null); setConfirming(true) }}>Confirm order</Button>}
-          {canEdit && status === 'confirmed' && order.has_shortfall && <Button type="button" disabled={busy} onClick={() => run('reserve')}>Reserve available</Button>}
-          {can(permissions, 'sales.download') && <Button type="button" variant="outline" disabled={pdf.isPending} onClick={() => { setError(null); pdf.mutate() }}>Download PDF</Button>}
-          {canCancel && <Button type="button" variant="outline" className="text-destructive" disabled={busy} onClick={() => { setError(null); setCancelling(true) }}>Cancel order</Button>}
-        </div>
-      </div>
+    <div className="mx-auto flex w-full max-w-[1400px] flex-col gap-5">
+      <PageHeader
+        title={order.number}
+        meta={<OrderStatusBadge status={status} short={order.has_shortfall} />}
+        description={`${order.customer_name} · ${formatDate(order.order_date)}`}
+        back={<div><BackLink to="/sales/orders">Orders</BackLink></div>}
+        actions={
+          <>
+            {can(permissions, 'sales.download') && <Button type="button" variant="outline" disabled={pdf.isPending} onClick={() => { setError(null); pdf.mutate() }}><Download aria-hidden /> Download PDF</Button>}
+            {canEdit && status !== 'cancelled' && <Button type="button" variant="outline" disabled={busy} onClick={onEdit}><Pencil aria-hidden /> Edit</Button>}
+            {canCancel && <Button type="button" variant="destructive-outline" disabled={busy} onClick={() => { setError(null); setCancelling(true) }}>Cancel order</Button>}
+            {canEdit && status === 'confirmed' && order.has_shortfall && <Button type="button" disabled={busy} onClick={() => run('reserve')}>Reserve available</Button>}
+            {canEdit && status === 'draft' && <Button type="button" disabled={busy} onClick={() => { setError(null); setConfirming(true) }}>Confirm order</Button>}
+          </>
+        }
+      />
       {error && <ErrorNote message={error} />}
-      <Card className="flex flex-col gap-1 p-4 text-sm">
-        <p>Customer: {order.customer_name}</p>
-        <p>Date: {formatDate(order.order_date)}</p>
-        {order.customer_po_number && <p>Customer PO: {order.customer_po_number}</p>}
-        {order.expected_dispatch_date && <p>Expected dispatch: {formatDate(order.expected_dispatch_date)}</p>}
-        {order.quotation && (
-          <p>
-            Quotation:{' '}
-            <Link to="/sales/quotations/$id" params={{ id: order.quotation.id }} className="text-primary underline">{order.quotation.number}</Link>
-          </p>
-        )}
-        {order.notes && <p>Notes: {order.notes}</p>}
-        {status === 'cancelled' && order.cancel_reason && <p>Cancelled: {order.cancel_reason}</p>}
+      <Card className="p-5">
+        <DetailGrid>
+          <DetailItem label="Customer"><span className="font-medium">{order.customer_name}</span></DetailItem>
+          <DetailItem label="Order date">{formatDate(order.order_date)}</DetailItem>
+          <DetailItem label="Customer PO">{order.customer_po_number ?? <span className="text-subtle">—</span>}</DetailItem>
+          <DetailItem label="Expected dispatch">{order.expected_dispatch_date ? formatDate(order.expected_dispatch_date) : <span className="text-subtle">—</span>}</DetailItem>
+          {order.quotation && (
+            <DetailItem label="Quotation">
+              <Link to="/sales/quotations/$id" params={{ id: order.quotation.id }} className="font-medium text-primary hover:underline">{order.quotation.number}</Link>
+            </DetailItem>
+          )}
+          {order.notes && <DetailItem label="Notes" wide><span className="whitespace-pre-line">{order.notes}</span></DetailItem>}
+          {status === 'cancelled' && order.cancel_reason && <DetailItem label="Cancellation reason" wide><span className="text-destructive">Cancelled: {order.cancel_reason}</span></DetailItem>}
+        </DetailGrid>
       </Card>
-      <Card className="overflow-x-auto p-2">
+      <Card className="overflow-x-auto p-3">
         <LinesEditor
           lines={viewLines}
           priced={order.lines}
@@ -158,7 +165,7 @@ function OrderView({ order, onEdit }: { order: SalesOrder; onEdit: () => void })
         {needsReason && (
           <div className="flex flex-col gap-1">
             <Label htmlFor="o-reason">Reason</Label>
-            <textarea id="o-reason" rows={3} maxLength={1000} className="rounded-md border border-input bg-card px-2 py-1 text-sm" value={reason} onChange={(e) => setReason(e.target.value)} />
+            <textarea id="o-reason" rows={3} maxLength={1000} className={textareaClass} value={reason} onChange={(e) => setReason(e.target.value)} />
           </div>
         )}
       </ConfirmDialog>
@@ -173,7 +180,7 @@ export function SalesOrderDetailPage({ id }: { id: string }) {
   if (q.isLoading) return <p className="text-sm text-muted-foreground">Loading…</p>
   if (!q.data) {
     const missing = q.error instanceof SalesOrderError && q.error.status === 404
-    return <p className="text-sm text-destructive">{missing ? 'Order not found' : 'Could not load the order. Refresh to try again.'}</p>
+    return <PageError message={missing ? 'Order not found' : 'Could not load the order. Refresh to try again.'} />
   }
   if (editing) return <OrderEditor key={q.data.updated_at} order={q.data} onDone={() => setEditing(false)} onCancel={() => setEditing(false)} />
   return <OrderView order={q.data} onEdit={() => setEditing(true)} />

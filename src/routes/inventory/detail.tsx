@@ -20,6 +20,11 @@ import { LoadError, loadErrorMessage, useRecordMutations } from '@/lib/recordDet
 import { formatMoney } from '../purchases/money'
 import { changedProductFields, type ProductValues, productSchema, productToValues } from './productForm'
 import { ProductFields } from './ProductFields'
+import { selectClass } from '@/components/ui/input'
+import { BackLink } from '@/components/app/BackLink'
+import { PageError } from '@/components/app/DataStates'
+import { PageHeader } from '@/components/app/PageHeader'
+import { Trash2 } from 'lucide-react'
 
 type Update = components['schemas']['ProductUpdate']
 
@@ -86,23 +91,22 @@ export function ProductDetailPage({ id }: { id: string }) {
   }
 
   if (query.isLoading) return <p className="text-sm text-muted-foreground">Loading product…</p>
-  if (query.isError || !product) return <p className="text-sm text-destructive">{loadErrorMessage(query.error, 'product')}</p>
+  if (query.isError || !product) return <PageError message={loadErrorMessage(query.error, 'product')} />
 
   return (
-    <div className="flex flex-col gap-4">
-      <div className="flex items-center justify-between gap-3">
-        <div className="flex items-center gap-2">
-          <Link to="/inventory" className="text-sm text-muted-foreground hover:underline">Inventory</Link>
-          <span className="text-muted-foreground">/</span>
-          <h1 className="text-xl font-semibold">{product.name}</h1>
-          {product.status === 'inactive' && <Badge variant="muted">Inactive</Badge>}
-        </div>
-        {canDelete && !(product.status === 'inactive' && !product.can_delete) && (
-          <Button variant="ghost" size="sm" className="text-destructive" onClick={() => setConfirmOpen(true)}>
-            Delete…
+    <div className="mx-auto flex w-full max-w-[1400px] flex-col gap-5">
+      <PageHeader
+        back={<div><BackLink to="/inventory">Inventory</BackLink></div>}
+        title={product.name}
+        meta={product.status === 'inactive' ? <Badge variant="muted" dot>Inactive</Badge> : <Badge variant="success" dot>Active</Badge>}
+        actions={
+          canDelete && !(product.status === 'inactive' && !product.can_delete) && (
+            <Button variant="destructive-outline" onClick={() => setConfirmOpen(true)}>
+            <Trash2 aria-hidden /> Delete
           </Button>
-        )}
-      </div>
+          )
+        }
+      />
 
       <Card className="p-4">
         <dl className="mb-4 grid grid-cols-2 gap-3 text-sm md:grid-cols-4">
@@ -129,7 +133,7 @@ export function ProductDetailPage({ id }: { id: string }) {
             <ProductFields form={form} current={product} canEdit={canEdit} cost={product.avg_cost} onMarginInvalid={setMarginInvalid} />
             <div className="flex flex-col gap-1">
               <Label htmlFor="p-status">Status</Label>
-              <select id="p-status" className="h-8 rounded-md border border-input bg-card px-2 text-sm" {...register('status')}>
+              <select id="p-status" className={selectClass} {...register('status')}>
                 <option value="active">Active</option>
                 <option value="inactive">Inactive</option>
               </select>
@@ -147,7 +151,7 @@ export function ProductDetailPage({ id }: { id: string }) {
       {product.tracking_type === 'serialized' && (
         <section className="flex flex-col gap-2">
           <div className="flex items-center justify-between gap-3">
-            <h2 className="text-sm font-semibold">
+            <h2 className="text-[15px] font-semibold tracking-[-0.01em]">
               Serial numbers <span className="font-normal text-muted-foreground">({product.serial_count})</span>
               {product.serials_pending > 0 && <Badge variant="muted" className="ml-2">Serials pending: {product.serials_pending}</Badge>}
             </h2>
@@ -162,7 +166,7 @@ export function ProductDetailPage({ id }: { id: string }) {
 
       {product.open_orders.length > 0 && (
         <section className="flex flex-col gap-2">
-          <h2 className="text-sm font-semibold">Open orders</h2>
+          <h2 className="text-[15px] font-semibold tracking-[-0.01em]">Open orders</h2>
           <Card className="overflow-hidden">
             <Table>
               <TableHeader>
@@ -191,7 +195,7 @@ export function ProductDetailPage({ id }: { id: string }) {
       )}
 
       <section className="flex flex-col gap-2">
-        <h2 className="text-sm font-semibold">Stock movements</h2>
+        <h2 className="text-[15px] font-semibold tracking-[-0.01em]">Stock movements</h2>
         <Card className="overflow-hidden">
           <Table>
             <TableHeader>

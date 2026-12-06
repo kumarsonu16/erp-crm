@@ -1,9 +1,10 @@
 import { useQuery } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 import { useAuth } from '@/auth/AuthProvider'
-import { Input } from '@/components/ui/input'
+import { Input, selectClass } from '@/components/ui/input'
+import { cn } from '@/lib/utils'
 
-const SELECT_CLASS = 'h-8 w-full rounded-md border border-input bg-card px-2 text-sm'
+const SELECT_CLASS = cn(selectClass, 'w-full')
 
 /**
  * Searchable product picker backed by GET /api/crm/products?q= (zero-stock products included).

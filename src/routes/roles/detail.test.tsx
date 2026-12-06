@@ -123,7 +123,7 @@ describe('RoleDetailPage', () => {
     }
     expect(screen.queryByRole('button', { name: 'Save permissions' })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Edit details' })).toBeNull()
-    expect(screen.queryByRole('button', { name: 'Delete…' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Delete' })).toBeNull()
   })
 
   it('read_only_without_roles_edit', async () => {
@@ -159,7 +159,7 @@ describe('RoleDetailPage', () => {
     await user.click(await screen.findByRole('button', { name: 'Edit details' }))
     expect(screen.getByLabelText('Name')).toBeDisabled()
     expect(screen.getByText("System role names can't be changed")).toBeVisible()
-    expect(screen.queryByRole('button', { name: 'Delete…' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Delete' })).toBeNull()
     const desc = screen.getByLabelText('Description')
     await user.clear(desc)
     await user.type(desc, 'Buys things')
@@ -172,7 +172,7 @@ describe('RoleDetailPage', () => {
     const calls = serve(customRole)
     renderDetail(customRole, ALL)
     const user = userEvent.setup()
-    await user.click(await screen.findByRole('button', { name: 'Delete…' }))
+    await user.click(await screen.findByRole('button', { name: 'Delete' }))
     const dialog = await screen.findByRole('alertdialog')
     expect(within(dialog).getByText('Delete role Accountant?')).toBeVisible()
     expect(calls.some((c) => c.method === 'DELETE')).toBe(false)
@@ -188,7 +188,7 @@ describe('RoleDetailPage', () => {
     const err = vi.spyOn(toast, 'error').mockImplementation(() => '' as never)
     renderDetail(customRole, ALL)
     const user = userEvent.setup()
-    await user.click(await screen.findByRole('button', { name: 'Delete…' }))
+    await user.click(await screen.findByRole('button', { name: 'Delete' }))
     await user.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Delete' }))
     await waitFor(() =>
       expect(err).toHaveBeenCalledWith('This role is assigned to 2 users — remove it from them first'),
@@ -291,7 +291,7 @@ describe('RoleDetailPage', () => {
     const user = userEvent.setup()
     // Unsaved edits don't stop the redirect after a delete.
     await user.click(await screen.findByRole('checkbox', { name: 'Vendors: Edit' }))
-    await user.click(screen.getByRole('button', { name: 'Delete…' }))
+    await user.click(screen.getByRole('button', { name: 'Delete' }))
     await user.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Delete' }))
     expect(await screen.findByText('roles list screen')).toBeVisible()
     await new Promise((r) => setTimeout(r, 50))

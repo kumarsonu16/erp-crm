@@ -1,23 +1,44 @@
 @import "tailwindcss";
 
-/* CRM design tokens: calm, dense, ledger-paper greys with a petrol accent. */
+/*
+ * RentoGadgets ERP design tokens.
+ * Canvas is cool slate-grey, cards are white, one blue accent carries every primary action.
+ * Semantic pairs (bg + fg) drive badges, alerts and inline validation.
+ */
 :root {
-  --background: #f4f5f3;
-  --foreground: #17202a;
+  --background: #f8fafc;
+  --foreground: #172033;
   --card: #ffffff;
-  --muted: #eceee9;
-  --muted-foreground: #5b6772;
-  --border: #dcdfd9;
-  --input: #c9cec7;
-  --primary: #0e6f73;
+  --muted: #f1f5f9;
+  --muted-foreground: #64748b;
+  --subtle: #94a3b8;
+  --border: #e2e8f0;
+  --input: #cbd5e1;
+  --primary: #2563eb;
+  --primary-hover: #1d4ed8;
   --primary-foreground: #ffffff;
-  --accent: #e3efee;
-  --destructive: #b3261e;
-  --ring: #0e6f73;
-  --sidebar: #10222b;
-  --sidebar-foreground: #c4d2d6;
-  --sidebar-active: #1b3743;
-  --radius: 6px;
+  --accent: #eff6ff;
+  --accent-foreground: #1d4ed8;
+  --ring: #2563eb;
+
+  --success: #15803d;
+  --success-soft: #ecfdf3;
+  --warning: #b45309;
+  --warning-soft: #fffbeb;
+  --destructive: #dc2626;
+  --destructive-soft: #fef2f2;
+  --info: #0369a1;
+  --info-soft: #f0f9ff;
+
+  --sidebar: #101d32;
+  --sidebar-foreground: #a9b6cc;
+  --sidebar-muted: #6b7a93;
+  --sidebar-active: #1a2a45;
+  --sidebar-border: #1f2e48;
+
+  --radius: 8px;
+  --shadow-card: 0 1px 2px rgb(16 29 50 / 0.04), 0 1px 3px rgb(16 29 50 / 0.06);
+  --shadow-pop: 0 10px 30px -10px rgb(16 29 50 / 0.25), 0 2px 6px rgb(16 29 50 / 0.08);
 }
 
 @theme inline {
@@ -26,18 +47,34 @@
   --color-card: var(--card);
   --color-muted: var(--muted);
   --color-muted-foreground: var(--muted-foreground);
+  --color-subtle: var(--subtle);
   --color-border: var(--border);
   --color-input: var(--input);
   --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
   --color-primary-foreground: var(--primary-foreground);
   --color-accent: var(--accent);
-  --color-destructive: var(--destructive);
+  --color-accent-foreground: var(--accent-foreground);
   --color-ring: var(--ring);
+  --color-success: var(--success);
+  --color-success-soft: var(--success-soft);
+  --color-warning: var(--warning);
+  --color-warning-soft: var(--warning-soft);
+  --color-destructive: var(--destructive);
+  --color-destructive-soft: var(--destructive-soft);
+  --color-info: var(--info);
+  --color-info-soft: var(--info-soft);
   --color-sidebar: var(--sidebar);
   --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-muted: var(--sidebar-muted);
   --color-sidebar-active: var(--sidebar-active);
+  --color-sidebar-border: var(--sidebar-border);
   --radius-md: var(--radius);
-  --font-sans: "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+  --radius-lg: 10px;
+  --radius-xl: 12px;
+  --shadow-card: var(--shadow-card);
+  --shadow-pop: var(--shadow-pop);
+  --font-sans: "Inter", "Inter var", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
 }
 
 html {
@@ -47,10 +84,40 @@ body {
   background: var(--background);
   color: var(--foreground);
   font-family: var(--font-sans);
+  font-feature-settings: "cv11", "ss01";
   font-variant-numeric: tabular-nums;
   -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
 }
 *:focus-visible {
   outline: 2px solid var(--ring);
-  outline-offset: 1px;
+  outline-offset: 2px;
+}
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: none;
+}
+::selection {
+  background: #dbeafe;
+}
+
+/* Tree rows revealed on expand (Masters → Categories). */
+@keyframes tree-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+.animate-tree-in {
+  animation: tree-in 160ms ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
 }

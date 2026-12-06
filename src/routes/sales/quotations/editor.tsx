@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Link, useNavigate } from '@tanstack/react-router'
+import { useNavigate } from '@tanstack/react-router'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import { invalidateQuotations, type Quotation, quotationKey } from '@/api/quotations'
@@ -13,11 +13,12 @@ import { TotalsPanel } from '@/components/sales/TotalsPanel'
 import { useServerPreview } from '@/components/sales/useServerPreview'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
-import { Input } from '@/components/ui/input'
+import { Input, textareaClass } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { formatApiError } from '@/lib/apiError'
 import { addDays, istToday } from '@/lib/dateRange'
 import { ActionError } from '@/lib/recordDetail'
+import { BackLink } from '@/components/app/BackLink'
 
 /** New quotation or edit of a draft/sent one. Totals always come from POST /quotations/preview. */
 export function QuotationEditor({ quotation, defaults, onDone, onCancel }: {
@@ -80,11 +81,10 @@ export function QuotationEditor({ quotation, defaults, onDone, onCancel }: {
   const pricedOk = !!preview && preview.lines.length === lines.length && preview.lines.every((l, i) => l.product_id === lines[i].product_id)
   const priced = pricedOk && !calculating ? preview.lines : undefined
   return (
-    <div className="flex flex-col gap-4">
-      <div className="flex items-center gap-2">
-        <Link to="/sales/quotations" className="text-sm text-muted-foreground hover:underline">Quotations</Link>
-        <span className="text-muted-foreground">/</span>
-        <h1 className="text-xl font-semibold">{quotation ? `Edit ${quotation.number}` : 'New quotation'}</h1>
+    <div className="mx-auto flex w-full max-w-[1400px] flex-col gap-5">
+      <div className="flex flex-wrap items-center gap-3">
+        <BackLink to="/sales/quotations">Quotations</BackLink>
+        <h1 className="text-[22px] font-semibold leading-tight tracking-[-0.02em]">{quotation ? `Edit ${quotation.number}` : 'New quotation'}</h1>
       </div>
       <Card className="grid grid-cols-1 gap-3 p-4 md:grid-cols-3">
         <div className="flex flex-col gap-1">
@@ -109,11 +109,11 @@ export function QuotationEditor({ quotation, defaults, onDone, onCancel }: {
       <Card className="grid grid-cols-1 gap-3 p-4 md:grid-cols-2">
         <div className="flex flex-col gap-1">
           <Label htmlFor="q-notes">Notes</Label>
-          <textarea id="q-notes" rows={3} className="rounded-md border border-input bg-card px-2 py-1 text-sm" value={notes} onChange={(e) => setNotes(e.target.value)} />
+          <textarea id="q-notes" rows={3} className={textareaClass} value={notes} onChange={(e) => setNotes(e.target.value)} />
         </div>
         <div className="flex flex-col gap-1">
           <Label htmlFor="q-terms">Terms</Label>
-          <textarea id="q-terms" rows={3} className="rounded-md border border-input bg-card px-2 py-1 text-sm" value={terms} onChange={(e) => setTerms(e.target.value)} />
+          <textarea id="q-terms" rows={3} className={textareaClass} value={terms} onChange={(e) => setTerms(e.target.value)} />
         </div>
       </Card>
       {error && <ErrorNote message={error} />}

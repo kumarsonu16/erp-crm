@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Link } from '@tanstack/react-router'
+
 import { useState } from 'react'
 import { toast } from 'sonner'
 import { type Entry, invalidateOpeningStock, openingEntryKey, openingEntryQueryOptions, OpeningStockError } from '@/api/openingStock'
@@ -17,6 +17,9 @@ import { ActionError } from '@/lib/recordDetail'
 import { formatMoney } from '@/routes/purchases/money'
 import { StatusBadge } from '@/routes/purchases/StatusBadge'
 import { OpeningStockEditor } from './editor'
+import { textareaClass } from '@/components/ui/input'
+import { BackLink } from '@/components/app/BackLink'
+import { PageError } from '@/components/app/DataStates'
 
 type Line = Entry['lines'][number]
 
@@ -72,16 +75,15 @@ function ReadOnlyEntry({ entry }: { entry: Entry }) {
     },
   })
   return (
-    <div className="flex flex-col gap-4">
+    <div className="mx-auto flex w-full max-w-[1400px] flex-col gap-5">
       <div className="flex items-center justify-between gap-3">
-        <div className="flex items-center gap-2">
-          <Link to="/inventory/opening-stock" className="text-sm text-muted-foreground hover:underline">Opening stock</Link>
-          <span className="text-muted-foreground">/</span>
-          <h1 className="text-xl font-semibold">{entry.number ?? 'Draft'}</h1>
+        <div className="flex flex-wrap items-center gap-3">
+          <BackLink to="/inventory/opening-stock">Opening stock</BackLink>
+          <h1 className="text-[22px] font-semibold leading-tight tracking-[-0.02em]">{entry.number ?? 'Draft'}</h1>
           <StatusBadge status={entry.status} />
         </div>
         {entry.status === 'confirmed' && can(permissions, 'inventory.delete') && (
-          <Button type="button" variant="outline" className="text-destructive" disabled={cancel.isPending} onClick={() => { setReason(''); setAsking(true) }}>Cancel</Button>
+          <Button type="button" variant="destructive-outline" disabled={cancel.isPending} onClick={() => { setReason(''); setAsking(true) }}>Cancel</Button>
         )}
       </div>
       {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
@@ -131,7 +133,7 @@ function ReadOnlyEntry({ entry }: { entry: Entry }) {
       >
         <div className="flex flex-col gap-1">
           <Label htmlFor="os-cancel-reason">Reason</Label>
-          <textarea id="os-cancel-reason" rows={3} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Optional" className="rounded-md border border-input bg-card px-2.5 py-1.5 text-sm placeholder:text-muted-foreground" />
+          <textarea id="os-cancel-reason" rows={3} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Optional" className={textareaClass} />
         </div>
       </ConfirmDialog>
     </div>
@@ -144,7 +146,7 @@ export function OpeningStockDetailPage({ id }: { id: string }) {
   if (q.isLoading) return <p className="text-sm text-muted-foreground">Loading…</p>
   if (!q.data) {
     const missing = q.error instanceof OpeningStockError && q.error.status === 404
-    return <p className="text-sm text-destructive">{missing ? 'Opening stock entry not found' : 'Could not load the entry. Refresh to try again.'}</p>
+    return <PageError message={missing ? 'Opening stock entry not found' : 'Could not load the entry. Refresh to try again.'} />
   }
   const entry = q.data
   if (entry.status === 'draft' && can(permissions, 'inventory.create')) return <OpeningStockEditor key={entry.id} entry={entry} />

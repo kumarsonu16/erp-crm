@@ -35,6 +35,9 @@ import { Label } from '@/components/ui/label'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { formatApiError } from '@/lib/apiError'
 import { Can, can } from '@/lib/can'
+import { PageHeader } from '@/components/app/PageHeader'
+import { SearchInput } from '@/components/app/Filters'
+import { UserPlus } from 'lucide-react'
 
 type UserOut = components['schemas']['UserOut']
 type RoleOut = components['schemas']['RoleOut']
@@ -250,13 +253,16 @@ export function UsersPage() {
   }
 
   return (
-    <div className="flex flex-col gap-4">
-      <div className="flex items-center justify-between gap-3">
-        <h1 className="text-xl font-semibold">Users</h1>
-        <Can code="users.create">
-          <Button onClick={() => setNewOpen(true)}>New user</Button>
-        </Can>
-      </div>
+    <div className="mx-auto flex w-full max-w-[1400px] flex-col gap-5">
+      <PageHeader
+        title="Users"
+        description="People who can sign in, their roles and whether they are active."
+        actions={
+          <Can code="users.create">
+            <Button onClick={() => setNewOpen(true)}><UserPlus aria-hidden /> New user</Button>
+          </Can>
+        }
+      />
       <form
         role="search"
         onSubmit={(e) => {
@@ -264,9 +270,9 @@ export function UsersPage() {
           setPage(1)
           setSearch(q.trim())
         }}
-        className="flex max-w-md gap-2"
+        className="flex w-full max-w-md gap-2"
       >
-        <Input aria-label="Search users" placeholder="Search by name or email" value={q} onChange={(e) => setQ(e.target.value)} />
+        <SearchInput aria-label="Search users" placeholder="Search by name or email" value={q} onChange={(e) => setQ(e.target.value)} className="sm:w-full" />
         <Button type="submit" variant="outline">Search</Button>
       </form>
       <Card className="overflow-hidden">

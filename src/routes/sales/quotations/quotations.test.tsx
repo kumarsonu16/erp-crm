@@ -97,7 +97,7 @@ describe('quotations', () => {
     const user = userEvent.setup()
     renderAt(['quotations.view', 'quotations.create'], '/sales/quotations')
     expect(await screen.findByText('QT/26-27/00001')).toBeVisible()
-    expect(screen.getByText('1,18,000.00')).toBeVisible()
+    expect(screen.getByText('₹1,18,000.00')).toBeVisible()
     expect(screen.getByText('Expired', { selector: 'span' })).toBeVisible()
     expect(screen.getByRole('link', { name: 'New quotation' })).toBeVisible()
     await user.selectOptions(screen.getByLabelText('Status'), 'expired')

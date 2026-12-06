@@ -1,7 +1,7 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useQuery } from '@tanstack/react-query'
-import { Link, useNavigate } from '@tanstack/react-router'
-import { useEffect, useState } from 'react'
+import { useNavigate } from '@tanstack/react-router'
+import { type ReactNode, useEffect, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { toast } from 'sonner'
 import { z } from 'zod'
@@ -10,15 +10,20 @@ import { useAuth } from '@/auth/AuthProvider'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Card } from '@/components/ui/card'
-import { Input } from '@/components/ui/input'
+import { Card, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Input, selectClass, Textarea } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { can } from '@/lib/can'
 import { formatDate } from '@/lib/date'
 import { diffFields, LoadError, loadErrorMessage, useRecordMutations } from '@/lib/recordDetail'
-import { formatMoney } from '../purchases/money'
+import { formatInr } from '../purchases/money'
 import { StatusBadge } from '../purchases/StatusBadge'
+import { BackLink } from '@/components/app/BackLink'
+import { PageError, TableStateRows } from '@/components/app/DataStates'
+import { DetailGrid, DetailItem } from '@/components/app/DetailGrid'
+import { Page, PageHeader } from '@/components/app/PageHeader'
+import { FileText, MapPin, Pencil, Phone, StickyNote, Trash2, type LucideIcon } from 'lucide-react'
 
 type Detail = components['schemas']['VendorDetail']
 type Update = components['schemas']['VendorUpdate']
@@ -83,12 +88,37 @@ function changedFields(values: Values, vendor: Detail): Update {
   return out as Update
 }
 
+const Empty = () => <span className="text-subtle">—</span>
+const v = (x: string | null | undefined): ReactNode => x || <Empty />
+const mono = (x: string | null | undefined): ReactNode => (x ? <span className="font-medium tracking-wide tabular-nums">{x}</span> : <Empty />)
+
+function SectionIcon({ icon: Icon }: { icon: LucideIcon }) {
+  return (
+    <span className="flex h-7 w-7 items-center justify-center rounded-md bg-accent text-accent-foreground">
+      <Icon className="h-4 w-4" aria-hidden />
+    </span>
+  )
+}
+
+function Section({ icon, title, children }: { icon: LucideIcon; title: string; children: ReactNode }) {
+  return (
+    <Card>
+      <CardHeader className="flex-row items-center gap-2.5">
+        <SectionIcon icon={icon} />
+        <CardTitle>{title}</CardTitle>
+      </CardHeader>
+      <div className="p-5">{children}</div>
+    </Card>
+  )
+}
+
 export function VendorDetailPage({ id }: { id: string }) {
   const { api, permissions } = useAuth()
   const navigate = useNavigate()
   const canEdit = can(permissions, 'vendors.edit')
   const canDelete = can(permissions, 'vendors.delete')
   const [confirmOpen, setConfirmOpen] = useState(false)
+  const [editing, setEditing] = useState(false)
 
   const query = useQuery({
     queryKey: ['vendor', id],
@@ -124,94 +154,152 @@ export function VendorDetailPage({ id }: { id: string }) {
       return
     }
     clearSaveError()
-    save.mutate(body)
+    save.mutate(body, { onSuccess: () => setEditing(false) })
   }
 
   if (query.isLoading) return <p className="text-sm text-muted-foreground">Loading vendor…</p>
-  if (query.isError || !vendor) return <p className="text-sm text-destructive">{loadErrorMessage(query.error, 'vendor')}</p>
+  if (query.isError || !vendor) return <PageError message={loadErrorMessage(query.error, 'vendor')} />
+
+  const inactive = vendor.status === 'inactive'
+  const stateText = vendor.state ? (vendor.state_code ? `${vendor.state} (${vendor.state_code})` : vendor.state) : vendor.state_code
+  const cancelEdit = () => {
+    reset(toValues(vendor))
+    clearSaveError()
+    setEditing(false)
+  }
 
   return (
-    <div className="flex flex-col gap-4">
-      <div className="flex items-center justify-between gap-3">
-        <div className="flex items-center gap-2">
-          <Link to="/vendors" className="text-sm text-muted-foreground hover:underline">Vendors</Link>
-          <span className="text-muted-foreground">/</span>
-          <h1 className="text-xl font-semibold">{vendor.name}</h1>
-          {vendor.status === 'inactive' && <Badge variant="muted">Inactive</Badge>}
-        </div>
-        {canDelete && !(vendor.status === 'inactive' && !vendor.can_delete) && (
-          <Button variant="ghost" size="sm" className="text-destructive" onClick={() => setConfirmOpen(true)}>
-            Delete…
-          </Button>
-        )}
-      </div>
+    <Page>
+      <PageHeader
+        back={<div><BackLink to="/vendors">Vendors</BackLink></div>}
+        title={vendor.name}
+        meta={inactive ? <Badge variant="muted" dot>Inactive</Badge> : <Badge variant="success" dot>Active</Badge>}
+        description={vendor.gstin ? <>GSTIN <span className="tabular-nums">{vendor.gstin}</span></> : 'Supplier without GSTIN'}
+        actions={
+          !editing && (
+            <>
+              {canEdit && (
+                <Button variant="outline" onClick={() => setEditing(true)}>
+                  <Pencil aria-hidden /> Edit
+                </Button>
+              )}
+              {canDelete && !(inactive && !vendor.can_delete) && (
+                <Button variant="destructive-outline" onClick={() => setConfirmOpen(true)}>
+                  <Trash2 aria-hidden /> Delete
+                </Button>
+              )}
+            </>
+          )
+        }
+      />
 
-      <Card className="p-4">
-        <form onSubmit={handleSubmit(onSubmit)} className="flex flex-col gap-4" noValidate>
-          <fieldset disabled={!canEdit} className="grid grid-cols-1 gap-3 md:grid-cols-3">
-            {TEXT_FIELDS.map((k) => {
-              const err = formState.errors[k]?.message
-              return (
-                <div key={k} className={`flex flex-col gap-1 ${k === 'address' || k === 'notes' ? 'md:col-span-3' : ''}`}>
-                  <Label htmlFor={`v-${k}`}>{LABELS[k]}</Label>
-                  <Input id={`v-${k}`} aria-invalid={!!err} aria-describedby={err ? `v-${k}-err` : undefined} {...register(k)} />
-                  {err && <p id={`v-${k}-err`} className="text-xs text-destructive">{err}</p>}
-                </div>
-              )
-            })}
-            <div className="flex flex-col gap-1">
-              <Label htmlFor="v-status">Status</Label>
-              <select id="v-status" className="h-8 rounded-md border border-input bg-card px-2 text-sm" {...register('status')}>
-                <option value="active">Active</option>
-                <option value="inactive">Inactive</option>
-              </select>
-            </div>
-          </fieldset>
-          {saveError && <p role="alert" className="text-sm text-destructive">{saveError}</p>}
-          {canEdit && (
-            <div>
+      {editing ? (
+        <Card>
+          <CardHeader>
+            <CardTitle>Edit vendor</CardTitle>
+            <CardDescription>Vendor details are also used to match uploaded purchase bills by GSTIN and PAN.</CardDescription>
+          </CardHeader>
+          <form onSubmit={handleSubmit(onSubmit)} className="flex flex-col gap-5 p-5" noValidate>
+            <fieldset className="grid grid-cols-1 gap-4 md:grid-cols-3">
+              {TEXT_FIELDS.map((k) => {
+                const err = formState.errors[k]?.message
+                const wide = k === 'address' || k === 'notes'
+                const common = { id: `v-${k}`, 'aria-invalid': !!err, 'aria-describedby': err ? `v-${k}-err` : undefined, ...register(k) }
+                return (
+                  <div key={k} className={`flex flex-col gap-1.5 ${wide ? 'md:col-span-3' : ''}`}>
+                    <Label htmlFor={`v-${k}`}>{LABELS[k]}</Label>
+                    {wide ? <Textarea rows={2} {...common} /> : <Input {...common} />}
+                    {err && <p id={`v-${k}-err`} className="text-xs text-destructive">{err}</p>}
+                  </div>
+                )
+              })}
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor="v-status">Status</Label>
+                <select id="v-status" className={selectClass} {...register('status')}>
+                  <option value="active">Active</option>
+                  <option value="inactive">Inactive</option>
+                </select>
+              </div>
+            </fieldset>
+            {saveError && <p role="alert" className="text-sm text-destructive">{saveError}</p>}
+            <div className="flex justify-end gap-2 border-t border-border pt-4">
+              <Button variant="outline" onClick={cancelEdit} disabled={save.isPending}>Cancel</Button>
               <Button type="submit" disabled={save.isPending}>Save</Button>
             </div>
-          )}
-        </form>
-      </Card>
-
-      <section className="flex flex-col gap-2">
-        <h2 className="text-sm font-semibold">Recent invoices</h2>
-        <Card className="overflow-hidden">
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Number</TableHead>
-                <TableHead>Status</TableHead>
-                <TableHead>Vendor invoice no.</TableHead>
-                <TableHead>Invoice date</TableHead>
-                <TableHead className="text-right">Total</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {vendor.recent_invoices.length === 0 && (
-                <TableRow><TableCell colSpan={5} className="text-muted-foreground">No invoices yet.</TableCell></TableRow>
-              )}
-              {vendor.recent_invoices.map((r) => (
-                <TableRow
-                  key={r.id}
-                  tabIndex={0}
-                  className="cursor-pointer"
-                  onClick={() => void navigate({ to: '/purchases/$id', params: { id: r.id } })}
-                  onKeyDown={(e) => e.key === 'Enter' && void navigate({ to: '/purchases/$id', params: { id: r.id } })}
-                >
-                  <TableCell>{r.number ?? '—'}</TableCell>
-                  <TableCell><StatusBadge status={r.status as 'draft' | 'confirmed' | 'cancelled'} /></TableCell>
-                  <TableCell>{r.vendor_invoice_no ?? '—'}</TableCell>
-                  <TableCell>{r.invoice_date ? formatDate(r.invoice_date) : '—'}</TableCell>
-                  <TableCell className="text-right tabular-nums">{r.grand_total == null ? '—' : formatMoney(r.grand_total)}</TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
+          </form>
         </Card>
-      </section>
+      ) : (
+        <>
+          <Card className="p-5">
+            <DetailGrid>
+              <DetailItem label="GSTIN">{mono(vendor.gstin)}</DetailItem>
+              <DetailItem label="PAN">{mono(vendor.pan)}</DetailItem>
+              <DetailItem label="State">{v(stateText)}</DetailItem>
+              <DetailItem label="City">{v(vendor.city)}</DetailItem>
+            </DetailGrid>
+          </Card>
+
+          <div className="grid grid-cols-1 gap-5 xl:grid-cols-3">
+            <Card className="self-start overflow-hidden xl:col-span-2">
+              <CardHeader className="flex-row items-center gap-2.5">
+                <SectionIcon icon={FileText} />
+                <CardTitle>Recent invoices</CardTitle>
+              </CardHeader>
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Number</TableHead>
+                    <TableHead>Status</TableHead>
+                    <TableHead>Vendor invoice no.</TableHead>
+                    <TableHead>Invoice date</TableHead>
+                    <TableHead className="text-right">Total</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {vendor.recent_invoices.length === 0 && (
+                    <TableStateRows cols={5} empty emptyTitle="No invoices yet" emptyDescription="Purchase bills from this vendor will show up here." />
+                  )}
+                  {vendor.recent_invoices.map((r) => (
+                    <TableRow
+                      key={r.id}
+                      tabIndex={0}
+                      className="cursor-pointer"
+                      onClick={() => void navigate({ to: '/purchases/$id', params: { id: r.id } })}
+                      onKeyDown={(e) => e.key === 'Enter' && void navigate({ to: '/purchases/$id', params: { id: r.id } })}
+                    >
+                      <TableCell className="whitespace-nowrap font-medium text-primary">{r.number ?? '—'}</TableCell>
+                      <TableCell><StatusBadge status={r.status as 'draft' | 'confirmed' | 'cancelled'} /></TableCell>
+                      <TableCell className="whitespace-nowrap tabular-nums text-muted-foreground">{r.vendor_invoice_no ?? '—'}</TableCell>
+                      <TableCell className="whitespace-nowrap text-muted-foreground">{r.invoice_date ? formatDate(r.invoice_date) : '—'}</TableCell>
+                      <TableCell className="whitespace-nowrap text-right font-medium tabular-nums">{r.grand_total == null ? '—' : formatInr(r.grand_total)}</TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </Card>
+
+            <div className="flex flex-col gap-5">
+              <Section icon={Phone} title="Contact">
+                <dl className="flex flex-col gap-4">
+                  <DetailItem label="Phone">{vendor.phone ? <a href={`tel:${vendor.phone}`} className="tabular-nums hover:underline">{vendor.phone}</a> : <Empty />}</DetailItem>
+                  <DetailItem label="Email">{vendor.email ? <a href={`mailto:${vendor.email}`} className="text-primary hover:underline">{vendor.email}</a> : <Empty />}</DetailItem>
+                </dl>
+              </Section>
+              <Section icon={MapPin} title="Address">
+                <dl className="flex flex-col gap-4">
+                  <DetailItem label="Address">{vendor.address ? <span className="whitespace-pre-line">{vendor.address}</span> : <Empty />}</DetailItem>
+                  <DetailItem label="PIN">{v(vendor.pin)}</DetailItem>
+                </dl>
+              </Section>
+              <Section icon={StickyNote} title="Notes">
+                <dl>
+                  <DetailItem label="Notes">{vendor.notes ? <span className="whitespace-pre-wrap">{vendor.notes}</span> : <Empty />}</DetailItem>
+                </dl>
+              </Section>
+            </div>
+          </div>
+        </>
+      )}
 
       <ConfirmDialog
         open={confirmOpen}
@@ -226,6 +314,6 @@ export function VendorDetailPage({ id }: { id: string }) {
         destructive
         onConfirm={() => remove.mutate()}
       />
-    </div>
+    </Page>
   )
 }

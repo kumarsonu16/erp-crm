@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Link, useNavigate } from '@tanstack/react-router'
+import { useNavigate } from '@tanstack/react-router'
 import { Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { toast } from 'sonner'
@@ -8,7 +8,7 @@ import { useAuth } from '@/auth/AuthProvider'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
-import { Input } from '@/components/ui/input'
+import { Input, selectClass } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { formatApiError } from '@/lib/apiError'
 import { can } from '@/lib/can'
@@ -17,6 +17,9 @@ import { ActionError } from '@/lib/recordDetail'
 import { DECIMAL_RE, formatFixed, mulFixed, parseFixed, sumFixed } from '@/routes/purchases/money'
 import { NewProductDialog } from './NewProductDialog'
 import { ProductPicker } from './ProductPicker'
+import { cn } from '@/lib/utils'
+import { BackLink } from '@/components/app/BackLink'
+import { PageError } from '@/components/app/DataStates'
 
 interface LineState {
   key: number
@@ -27,7 +30,7 @@ interface LineState {
   notes: string
 }
 
-const SELECT_CLASS = 'h-8 w-full rounded-md border border-input bg-card px-2 text-sm'
+const SELECT_CLASS = cn(selectClass, 'w-full')
 let keyCounter = 0
 const nextKey = () => ++keyCounter
 
@@ -159,11 +162,10 @@ export function OpeningStockEditor({ entry }: { entry?: Entry }) {
   const busy = save.isPending || confirm.isPending || del.isPending
 
   return (
-    <div className="flex flex-col gap-4">
-      <div className="flex items-center gap-2">
-        <Link to="/inventory/opening-stock" className="text-sm text-muted-foreground hover:underline">Opening stock</Link>
-        <span className="text-muted-foreground">/</span>
-        <h1 className="text-xl font-semibold">{entry ? 'Draft opening stock' : 'New opening stock'}</h1>
+    <div className="mx-auto flex w-full max-w-[1400px] flex-col gap-5">
+      <div className="flex flex-wrap items-center gap-3">
+        <BackLink to="/inventory/opening-stock">Opening stock</BackLink>
+        <h1 className="text-[22px] font-semibold leading-tight tracking-[-0.02em]">{entry ? 'Draft opening stock' : 'New opening stock'}</h1>
       </div>
       {entry && entry.warnings.length > 0 && (
         <ul className="flex flex-col gap-1 rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900" aria-label="Warnings">
@@ -247,7 +249,7 @@ export function OpeningStockEditor({ entry }: { entry?: Entry }) {
           <div className="flex flex-wrap gap-2">
             <Button type="button" disabled={busy} onClick={() => submit(() => save.mutate())}>Save draft</Button>
             {entry && canApprove && <Button type="button" variant="outline" disabled={busy || lines.length === 0} onClick={() => submit(() => setAsking('confirm'))}>Confirm</Button>}
-            {entry && <Button type="button" variant="ghost" className="text-destructive" disabled={busy} onClick={() => setAsking('delete')}>Delete draft</Button>}
+            {entry && <Button type="button" variant="destructive-outline" disabled={busy} onClick={() => setAsking('delete')}><Trash2 aria-hidden /> Delete draft</Button>}
           </div>
         )}
       </Card>
@@ -283,7 +285,7 @@ export function OpeningStockEditor({ entry }: { entry?: Entry }) {
 export function NewOpeningStockPage() {
   const { permissions } = useAuth()
   if (!can(permissions, 'inventory.create')) {
-    return <p className="text-sm text-destructive">You don't have permission to create opening stock</p>
+    return <PageError message="You don't have permission to create opening stock" retry={false} />
   }
   return <OpeningStockEditor />
 }
