@@ -25,7 +25,7 @@ import { formatApiError } from '@/lib/apiError'
 import { can } from '@/lib/can'
 import { formatDate } from '@/lib/date'
 import { ActionError } from '@/lib/recordDetail'
-import { formatFixed, formatInr, formatMoney } from '@/routes/purchases/money'
+import { formatFixed, formatInr, formatMoney, parseFixed } from '@/routes/purchases/money'
 import { invalidatePayments } from '@/api/payments'
 import { DocPaymentsList, InvoicePaymentChip } from '@/routes/sales/payments/DocPayments'
 import { minMoney } from '@/routes/sales/payments/fixed'
@@ -133,7 +133,7 @@ function InvoiceView({ invoice }: { invoice: Invoice }) {
   const snap = invoice.customer_snapshot ?? {}
   const showPayments = can(permissions, 'payments.view') && invoice.payments != null
   const canPay = can(permissions, 'payments.create')
-  const dueNow = (invoice.due ?? '0') !== '0' && Number(invoice.due) > 0
+  const dueNow = (parseFixed(invoice.due) ?? 0n) > 0n
   const creditUse = minMoney(invoice.customer_credit, invoice.due)
 
   const fail = (e: unknown) => {

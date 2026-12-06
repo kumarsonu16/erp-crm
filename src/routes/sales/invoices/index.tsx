@@ -32,7 +32,7 @@ const PAGE_SIZE = 50
 const STATUS_OPTIONS: [StatusFilter, string][] = [
   ['all', 'All'], ['draft', 'Draft'], ['issued', 'Issued'], ['cancelled', 'Cancelled'],
 ]
-const PAY_LABEL: Record<string, string> = { all: 'All payments', unpaid: 'Unpaid', partly_paid: 'Partly paid', paid: 'Paid' }
+const PAY_LABEL: Record<string, string> = { all: 'All', unpaid: 'Unpaid', partly_paid: 'Partly paid', paid: 'Paid' }
 
 export function InvoicesPage() {
   const { api, permissions } = useAuth()
@@ -136,7 +136,7 @@ export function InvoicesPage() {
           onClearAll={clearAll}
           extra={showPay && (
             <Select aria-label="Payment status" value={pay ?? 'all'} onChange={(e) => go({ payment_status: e.target.value === 'all' ? undefined : (e.target.value as InvoicesSearch['payment_status']) })}>
-              {PAY_STATUSES.map((v) => <option key={v} value={v}>{v === 'all' ? 'All payments' : PAY_LABEL[v]}</option>)}
+              {PAY_STATUSES.map((v) => <option key={v} value={v}>{PAY_LABEL[v]}</option>)}
             </Select>
           )}
           extraChips={pay ? <FilterChip label={PAY_LABEL[pay]} onRemove={() => go({ payment_status: undefined })} /> : undefined}

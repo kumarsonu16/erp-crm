@@ -57,7 +57,7 @@ export const summaryQueryOptions = (api: ApiClient, customerId: string) =>
 
 /** After money moves: payments, the invoices / orders they pay, and customer figures. */
 export function invalidatePayments(qc: QueryClient) {
-  for (const queryKey of [['payments'], ['sales-invoices'], ['sales-orders'], ['customers']]) void qc.invalidateQueries({ queryKey })
+  for (const queryKey of [['payments'], ['sales-invoices'], ['sales-orders'], ['customers'], ['dashboard']]) void qc.invalidateQueries({ queryKey })
 }
 
 export interface ParsedErrors {

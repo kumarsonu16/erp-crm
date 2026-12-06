@@ -5,9 +5,9 @@ import { formatDate } from '@/lib/date'
 import { formatInr } from '@/routes/purchases/money'
 
 const LABEL: Record<string, string> = { unpaid: 'Unpaid', partly_paid: 'Partly paid', paid: 'Paid' }
-const VARIANT: Record<string, BadgeVariant> = { unpaid: 'warning', partly_paid: 'info', paid: 'success' }
+const VARIANT: Record<string, BadgeVariant> = { unpaid: 'muted', partly_paid: 'warning', paid: 'success' }
 
-/** Invoice payment chip: Unpaid (warning), Partly paid (info), Paid (success). */
+/** Invoice payment chip: Unpaid (muted), Partly paid (warning), Paid (success). */
 export function InvoicePaymentChip({ status }: { status: string }) {
   return <Badge dot variant={VARIANT[status] ?? 'muted'}>{LABEL[status] ?? status}</Badge>
 }

@@ -9,6 +9,7 @@ import { DashboardPage } from '@/routes/dashboard'
 import { InvoiceDetailPage } from '@/routes/sales/invoices/detail'
 import { InvoicesPage } from '@/routes/sales/invoices/index'
 import { validateInvoicesSearch } from '@/routes/sales/invoices/search'
+import { InvoicePaymentChip } from '@/routes/sales/payments/DocPayments'
 import { SalesOrderDetailPage } from '@/routes/sales/orders/detail'
 import { authValue, json, mockFetch } from '@/test/utils'
 
@@ -233,5 +234,21 @@ describe('customer and dashboard', () => {
     renderAt('/', ['sales.view'])
     await screen.findByText('Confirmed orders')
     expect(screen.queryByText('Outstanding receivables')).toBeNull()
+  })
+})
+
+describe('payment chip', () => {
+  it('chip_variants_unpaid_muted_partly_warning_paid_success', () => {
+    render(<><InvoicePaymentChip status="unpaid" /><InvoicePaymentChip status="partly_paid" /><InvoicePaymentChip status="paid" /></>)
+    expect(screen.getByText('Unpaid').className).toContain('bg-muted')
+    expect(screen.getByText('Partly paid').className).toContain('bg-warning-soft')
+    expect(screen.getByText('Paid').className).toContain('bg-success-soft')
+  })
+
+  it('all_payments_option_is_labelled_all', async () => {
+    serve()
+    renderAt('/sales/invoices', VIEW)
+    const sel = await screen.findByLabelText('Payment status')
+    expect(within(sel).getByRole('option', { name: 'All' })).toBeVisible()
   })
 })
