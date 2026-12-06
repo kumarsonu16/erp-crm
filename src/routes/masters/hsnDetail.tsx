@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Link, useNavigate } from '@tanstack/react-router'
-import { Pencil, Plus, Trash2 } from 'lucide-react'
+import { useNavigate } from '@tanstack/react-router'
+import { Pencil, Plus, Trash2, Check } from 'lucide-react'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import { hsnKey, type HsnRate } from '@/api/masters'
@@ -16,6 +16,9 @@ import { can } from '@/lib/can'
 import { formatDate } from '@/lib/date'
 import { LoadError, loadErrorMessage } from '@/lib/recordDetail'
 import { assertOk, errorText, formatRate, SELECT_CLASS } from './common'
+import { BackLink } from '@/components/app/BackLink'
+import { PageError } from '@/components/app/DataStates'
+import { PageHeader } from '@/components/app/PageHeader'
 
 /** Add (rate undefined) or edit a rate period. */
 function RateForm({ hsnId, rate, onDone }: { hsnId: string; rate?: HsnRate; onDone: () => void }) {
@@ -153,7 +156,7 @@ export function HsnDetailPage({ id }: { id: string }) {
   })
 
   if (query.isLoading) return <p className="text-sm text-muted-foreground">Loading HSN / SAC…</p>
-  if (query.isError || !hsn) return <p className="text-sm text-destructive">{loadErrorMessage(query.error, 'HSN / SAC code')}</p>
+  if (query.isError || !hsn) return <PageError message={loadErrorMessage(query.error, 'HSN / SAC code')} />
 
   const save = () => {
     const body: { description?: string; kind?: string; status?: string } = {}
@@ -167,22 +170,31 @@ export function HsnDetailPage({ id }: { id: string }) {
   const rates = hsn.rates ?? []
 
   return (
-    <div className="flex flex-col gap-4">
-      <div className="flex items-center justify-between gap-3">
-        <div className="flex items-center gap-2">
-          <Link to="/masters/hsn" className="text-sm text-muted-foreground hover:underline">HSN / SAC</Link>
-          <span className="text-muted-foreground">/</span>
-          <h1 className="text-xl font-semibold tabular-nums">{hsn.code}</h1>
-          {hsn.needs_review && <Badge>Needs review</Badge>}
-          {hsn.status === 'inactive' && <Badge variant="muted">Inactive</Badge>}
-        </div>
-        <div className="flex items-center gap-2">
-          {canEdit && hsn.needs_review && (
-            <Button size="sm" disabled={patch.isPending} onClick={() => patch.mutate({ needs_review: false })}>Mark reviewed</Button>
-          )}
-          {canDelete && <Button size="sm" variant="outline" className="text-destructive" onClick={() => setConfirmDelete(true)}>Delete…</Button>}
-        </div>
-      </div>
+    <div className="mx-auto flex w-full max-w-[1400px] flex-col gap-5">
+      <PageHeader
+        back={<div><BackLink to="/masters/hsn">HSN / SAC</BackLink></div>}
+        title={<span className="tabular-nums">{hsn.code}</span>}
+        meta={
+          <>
+            {hsn.needs_review && <Badge variant="warning">Needs review</Badge>}
+            {hsn.status === 'inactive' ? <Badge variant="muted" dot>Inactive</Badge> : <Badge variant="success" dot>Active</Badge>}
+          </>
+        }
+        actions={
+          <>
+            {canDelete && (
+              <Button variant="destructive-outline" onClick={() => setConfirmDelete(true)}>
+                <Trash2 aria-hidden /> Delete
+              </Button>
+            )}
+            {canEdit && hsn.needs_review && (
+              <Button disabled={patch.isPending} onClick={() => patch.mutate({ needs_review: false })}>
+                <Check aria-hidden /> Mark reviewed
+              </Button>
+            )}
+          </>
+        }
+      />
 
       <Card className="p-4">
         <form className="flex flex-col gap-4" onSubmit={(e) => { e.preventDefault(); save() }}>
@@ -213,7 +225,7 @@ export function HsnDetailPage({ id }: { id: string }) {
 
       <section className="flex flex-col gap-2">
         <div className="flex items-center justify-between">
-          <h2 className="text-sm font-semibold">Rate history</h2>
+          <h2 className="text-[15px] font-semibold tracking-[-0.01em]">Rate history</h2>
           {canEdit && rateForm === null && (
             <Button size="sm" variant="outline" onClick={() => setRateForm('add')}><Plus className="h-4 w-4" aria-hidden /> Add rate</Button>
           )}
@@ -241,7 +253,7 @@ export function HsnDetailPage({ id }: { id: string }) {
                     <TableCell className="tabular-nums">{r.effective_to ? formatDate(r.effective_to) : 'Open'}</TableCell>
                     <TableCell className="text-right">
                       {canEdit && <Button variant="ghost" size="sm" aria-label={`Edit rate from ${r.effective_from}`} onClick={() => setRateForm(r.id)}><Pencil className="h-4 w-4" aria-hidden /></Button>}
-                      {canEdit && <Button variant="ghost" size="sm" className="text-destructive" aria-label={`Delete rate from ${r.effective_from}`} onClick={() => setRateToDelete(r)}><Trash2 className="h-4 w-4" aria-hidden /></Button>}
+                      {canEdit && <Button variant="ghost-destructive" size="icon-sm" title="Delete rate" aria-label={`Delete rate from ${r.effective_from}`} onClick={() => setRateToDelete(r)}><Trash2 aria-hidden /></Button>}
                     </TableCell>
                   </TableRow>
                 ),

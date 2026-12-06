@@ -366,7 +366,7 @@ describe('ProductDetailPage', () => {
   it('delete_dialog_wording_unused', async () => {
     serve({ can_delete: true })
     renderDetail(ALL)
-    await userEvent.setup().click(await screen.findByRole('button', { name: 'Delete…' }))
+    await userEvent.setup().click(await screen.findByRole('button', { name: 'Delete' }))
     expect(screen.getByText('Delete product Wireless keyboard?')).toBeVisible()
     expect(screen.getByText('This product has never been stocked and will be deleted.')).toBeVisible()
     expect(screen.getByRole('button', { name: 'Delete' })).toBeVisible()
@@ -375,7 +375,7 @@ describe('ProductDetailPage', () => {
   it('delete_dialog_wording_used', async () => {
     serve({ can_delete: false })
     renderDetail(ALL)
-    await userEvent.setup().click(await screen.findByRole('button', { name: 'Delete…' }))
+    await userEvent.setup().click(await screen.findByRole('button', { name: 'Delete' }))
     expect(screen.getByText('This product has stock history, so it will be marked Inactive instead of deleted.')).toBeVisible()
     expect(screen.getByRole('button', { name: 'Make inactive' })).toBeVisible()
   })
@@ -385,7 +385,7 @@ describe('ProductDetailPage', () => {
     const ok = vi.spyOn(toast, 'success').mockImplementation(() => '' as never)
     renderDetail(ALL)
     const user = userEvent.setup()
-    await user.click(await screen.findByRole('button', { name: 'Delete…' }))
+    await user.click(await screen.findByRole('button', { name: 'Delete' }))
     await user.click(screen.getByRole('button', { name: 'Delete' }))
     expect(await screen.findByText('inventory list screen')).toBeVisible()
     expect(ok).toHaveBeenCalledWith('Product deleted')
@@ -400,7 +400,7 @@ describe('ProductDetailPage', () => {
     const ok = vi.spyOn(toast, 'success').mockImplementation(() => '' as never)
     renderDetail(ALL)
     const user = userEvent.setup()
-    await user.click(await screen.findByRole('button', { name: 'Delete…' }))
+    await user.click(await screen.findByRole('button', { name: 'Delete' }))
     await user.click(screen.getByRole('button', { name: 'Make inactive' }))
     expect(await screen.findByText('inventory list screen')).toBeVisible()
     expect(ok).toHaveBeenCalledWith('Product marked inactive')
@@ -412,7 +412,7 @@ describe('ProductDetailPage', () => {
     renderDetail(['inventory.view'])
     expect(await screen.findByText('Wireless keyboard')).toBeVisible()
     expect(screen.queryByRole('button', { name: 'Save' })).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Delete…' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Delete' })).not.toBeInTheDocument()
   })
 
   it('inactive_blocked_product_hides_delete', async () => {

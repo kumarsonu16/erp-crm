@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
-import { Plus } from 'lucide-react'
+import { Plus, ShieldCheck } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { useAuth } from '@/auth/AuthProvider'
 import { Badge } from '@/components/ui/badge'
@@ -12,6 +12,8 @@ import { Label } from '@/components/ui/label'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { formatApiError } from '@/lib/apiError'
 import { can } from '@/lib/can'
+import { PageHeader } from '@/components/app/PageHeader'
+import { TableStateRows } from '@/components/app/DataStates'
 
 export function RolesPage() {
   const { api, permissions } = useAuth()
@@ -27,15 +29,18 @@ export function RolesPage() {
   })
   const open = (id: string) => void navigate({ to: '/roles/$id', params: { id } })
   return (
-    <div className="flex flex-col gap-4">
-      <div className="flex items-center justify-between gap-3">
-        <h1 className="text-xl font-semibold">Roles</h1>
-        {can(permissions, 'roles.create') && (
-          <Button size="sm" onClick={() => setCreating(true)}>
-            <Plus className="h-4 w-4" aria-hidden /> New role
-          </Button>
-        )}
-      </div>
+    <div className="mx-auto flex w-full max-w-[1400px] flex-col gap-5">
+      <PageHeader
+        title="Roles"
+        description="Roles bundle permissions. Open a role to change what its users can see and do."
+        actions={
+          can(permissions, 'roles.create') && (
+            <Button onClick={() => setCreating(true)}>
+              <Plus aria-hidden /> New role
+            </Button>
+          )
+        }
+      />
       <Card className="overflow-hidden">
         <Table>
           <TableHeader>
@@ -47,16 +52,15 @@ export function RolesPage() {
             </TableRow>
           </TableHeader>
           <TableBody>
-            {isLoading && (
-              <TableRow>
-                <TableCell colSpan={4} className="text-muted-foreground">Loading roles…</TableCell>
-              </TableRow>
-            )}
-            {isError && (
-              <TableRow>
-                <TableCell colSpan={4} className="text-destructive">Could not load roles. Refresh to try again.</TableCell>
-              </TableRow>
-            )}
+            <TableStateRows
+              cols={4}
+              loading={isLoading}
+              error={isError}
+              empty={!!data && data.length === 0}
+              loadingLabel="Loading roles…"
+              errorTitle="Could not load roles. Refresh to try again."
+              emptyTitle="No roles yet."
+            />
             {data?.map((r) => (
               <TableRow
                 key={r.id}
@@ -66,11 +70,14 @@ export function RolesPage() {
                 onKeyDown={(e) => e.key === 'Enter' && open(r.id)}
               >
                 <TableCell className="font-medium">
-                  {r.name} {r.is_system && <Badge variant="muted">System</Badge>}
+                  <span className="flex items-center gap-2">
+                    <ShieldCheck className="h-4 w-4 text-muted-foreground" aria-hidden />
+                    {r.name} {r.is_system && <Badge variant="muted">System</Badge>}
+                  </span>
                 </TableCell>
                 <TableCell className="text-muted-foreground">{r.description}</TableCell>
-                <TableCell className="text-right">{r.user_count}</TableCell>
-                <TableCell className="text-right">{r.permissions.length}</TableCell>
+                <TableCell className="text-right tabular-nums">{r.user_count}</TableCell>
+                <TableCell className="text-right tabular-nums">{r.permissions.length}</TableCell>
               </TableRow>
             ))}
           </TableBody>

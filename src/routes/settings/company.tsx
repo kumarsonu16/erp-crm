@@ -10,10 +10,12 @@ import type { components } from '@/api/schema'
 import { useAuth } from '@/auth/AuthProvider'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
-import { Input } from '@/components/ui/input'
+import { Input, selectClass, textareaClass } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { formatApiError } from '@/lib/apiError'
 import { can } from '@/lib/can'
+import { PageHeader } from '@/components/app/PageHeader'
+import { PageError } from '@/components/app/DataStates'
 
 type Out = components['schemas']['CompanyOut']
 type In = components['schemas']['CompanyIn']
@@ -209,7 +211,7 @@ export function CompanyPage() {
   })
 
   if (query.isLoading) return <p className="text-sm text-muted-foreground">Loading company profile…</p>
-  if (query.isError || !company) return <p className="text-sm text-destructive">Could not load the company profile. Refresh to try again.</p>
+  if (query.isError || !company) return <PageError message="Could not load the company profile. Refresh to try again." />
 
   const field = (k: keyof Values, label: string, extra: { inputMode?: 'numeric' } = {}) => (
     <div className="flex flex-col gap-1">
@@ -220,9 +222,9 @@ export function CompanyPage() {
   )
 
   return (
-    <div className="flex flex-col gap-4">
-      <h1 className="text-xl font-semibold">Company profile</h1>
-      <Card className="p-4">
+    <div className="mx-auto flex w-full max-w-5xl flex-col gap-5">
+      <PageHeader title="Company profile" description="Your business details, GST registration and the terms printed on quotations and orders." />
+      <Card className="p-5">
         <form onSubmit={handleSubmit((v) => save.mutate(v))} className="flex flex-col gap-4" noValidate>
           <fieldset disabled={!canEdit} className="grid grid-cols-1 gap-3 md:grid-cols-3">
             {field('legal_name', 'Legal name')}
@@ -230,7 +232,7 @@ export function CompanyPage() {
             {field('gstin', 'GSTIN')}
             <div className="flex flex-col gap-1">
               <Label htmlFor="co-state_code">State</Label>
-              <select id="co-state_code" className="h-8 rounded-md border border-input bg-card px-2 text-sm" {...register('state_code')}>
+              <select id="co-state_code" className={selectClass} {...register('state_code')}>
                 <option value="">—</option>
                 {states.map((s) => <option key={s.code} value={s.code}>{s.name} ({s.code})</option>)}
               </select>
@@ -244,7 +246,7 @@ export function CompanyPage() {
             {field('quotation_validity_days', 'Quotation validity (days)', { inputMode: 'numeric' })}
             <div className="flex flex-col gap-1 md:col-span-3">
               <Label htmlFor="co-quotation_terms">Quotation terms</Label>
-              <textarea id="co-quotation_terms" rows={4} className="rounded-md border border-input bg-card px-2 py-1 text-sm" {...register('quotation_terms')} />
+              <textarea id="co-quotation_terms" rows={4} className={textareaClass} {...register('quotation_terms')} />
             </div>
             <h2 className="text-base font-semibold md:col-span-3">Bank details (printed on invoices)</h2>
             {field('bank_account_name', 'Account name')}

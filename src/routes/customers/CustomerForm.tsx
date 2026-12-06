@@ -9,7 +9,7 @@ import { type State, useStates } from '@/api/meta'
 import type { components } from '@/api/schema'
 import { useAuth } from '@/auth/AuthProvider'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
+import { Input, selectClass, textareaClass } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { formatApiError } from '@/lib/apiError'
 import { ActionError } from '@/lib/recordDetail'
@@ -229,8 +229,8 @@ interface Props {
   onCancel?: () => void
 }
 
-const SELECT = 'h-8 w-full rounded-md border border-input bg-card px-2 text-sm disabled:opacity-60'
-const TEXTAREA = 'rounded-md border border-input bg-card px-2.5 py-1.5 text-sm placeholder:text-muted-foreground'
+const SELECT = cn(selectClass, 'w-full')
+const TEXTAREA = textareaClass
 
 /** Create / edit form shared by the New customer page and the customer detail page. */
 export function CustomerForm({ initial, submitLabel, onSave, onSaved, onCancel }: Props) {

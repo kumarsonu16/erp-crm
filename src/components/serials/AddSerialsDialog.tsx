@@ -10,6 +10,8 @@ import { Label } from '@/components/ui/label'
 import { formatApiError } from '@/lib/apiError'
 import { formatDate } from '@/lib/date'
 import { parseSerials } from './parseSerials'
+import { cn } from '@/lib/utils'
+import { selectClass, textareaClass } from '@/components/ui/input'
 
 type Source = components['schemas']['SerialSource']
 type SourceLine = components['schemas']['SourceLineOut']
@@ -127,7 +129,7 @@ export function AddSerialsDialog({ productId, source, open, onOpenChange, onDone
               <Label htmlFor="serial-source">Source line</Label>
               <select
                 id="serial-source"
-                className="h-8 rounded-md border border-input bg-card px-2 text-sm"
+                className={selectClass}
                 value={picked}
                 onChange={(e) => setPicked(e.target.value)}
               >
@@ -151,7 +153,7 @@ export function AddSerialsDialog({ productId, source, open, onOpenChange, onDone
               autoCapitalize="off"
               autoComplete="off"
               spellCheck={false}
-              className="rounded-md border border-input bg-card px-2 py-1 font-mono text-sm"
+              className={cn(textareaClass, 'font-mono')}
               value={text}
               onChange={(e) => setText(e.target.value)}
             />

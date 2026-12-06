@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useBlocker, useNavigate } from '@tanstack/react-router'
-import { Pencil } from 'lucide-react'
+import { Pencil, Trash2 } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { toast } from 'sonner'
 import type { components } from '@/api/schema'
@@ -15,6 +15,7 @@ import { formatApiError } from '@/lib/apiError'
 import { can } from '@/lib/can'
 import { ActionError, LoadError, loadErrorMessage } from '@/lib/recordDetail'
 import { PermissionMatrix } from './PermissionMatrix'
+import { PageError } from '@/components/app/DataStates'
 
 type Role = components['schemas']['RoleOut']
 type Details = { name: string; description: string }
@@ -117,9 +118,9 @@ export function RoleDetailPage({ id }: { id: string }) {
   })
 
   if (roleQuery.isLoading || catalogQuery.isLoading) return <p className="text-sm text-muted-foreground">Loading role…</p>
-  if (roleQuery.isError || !role) return <p className="text-sm text-destructive">{loadErrorMessage(roleQuery.error, 'role')}</p>
+  if (roleQuery.isError || !role) return <PageError message={loadErrorMessage(roleQuery.error, 'role')} />
   if (catalogQuery.isError || !catalogQuery.data) {
-    return <p className="text-sm text-destructive">Could not load the permission list. Refresh to try again.</p>
+    return <PageError message="Could not load the permission list. Refresh to try again." />
   }
   const catalog = catalogQuery.data
 
@@ -130,7 +131,7 @@ export function RoleDetailPage({ id }: { id: string }) {
   const onLeave = () => void navigate({ to: '/roles' })
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="mx-auto flex w-full max-w-[1400px] flex-col gap-5">
       <div className="flex items-start justify-between gap-3">
         <div className="flex flex-col gap-1">
           <div className="flex items-center gap-2">
@@ -138,7 +139,7 @@ export function RoleDetailPage({ id }: { id: string }) {
               Roles
             </button>
             <span className="text-muted-foreground">/</span>
-            <h1 className="text-xl font-semibold">{role.name}</h1>
+            <h1 className="text-[22px] font-semibold leading-tight tracking-[-0.02em]">{role.name}</h1>
             {role.is_system && <Badge variant="muted">System</Badge>}
           </div>
           {!editingDetails && role.description && <p className="text-sm text-muted-foreground">{role.description}</p>}
@@ -147,15 +148,15 @@ export function RoleDetailPage({ id }: { id: string }) {
             {isSuperAdmin && ' · Super Admin has every permission and cannot be edited'}
           </p>
         </div>
-        <div className="flex items-center gap-1">
+        <div className="flex items-center gap-2">
           {canEdit && !editingDetails && (
-            <Button variant="ghost" size="sm" onClick={() => setDetails({ name: role.name, description: role.description ?? '' })}>
-              <Pencil className="h-4 w-4" aria-hidden /> Edit details
+            <Button variant="outline" onClick={() => setDetails({ name: role.name, description: role.description ?? '' })}>
+              <Pencil aria-hidden /> Edit details
             </Button>
           )}
           {canDelete && (
-            <Button variant="ghost" size="sm" className="text-destructive" onClick={() => setAskDelete(true)}>
-              Delete…
+            <Button variant="destructive-outline" onClick={() => setAskDelete(true)}>
+              <Trash2 aria-hidden /> Delete
             </Button>
           )}
         </div>

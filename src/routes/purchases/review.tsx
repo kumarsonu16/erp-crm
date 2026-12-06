@@ -19,9 +19,9 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
 import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
+import { Button, buttonVariants } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
-import { Input } from '@/components/ui/input'
+import { Input, selectClass } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { formatApiError } from '@/lib/apiError'
 import { Can, can } from '@/lib/can'
@@ -46,6 +46,7 @@ import { InvoicePreview } from './InvoicePreview'
 import { issuesFor, type Issue } from './issues'
 import { formatFixed, formatMoney, ONE_RUPEE } from './money'
 import { StatusBadge } from './StatusBadge'
+import { PageError } from '@/components/app/DataStates'
 
 type Kind = 'text' | 'date' | 'money' | 'number'
 type LineField =
@@ -204,7 +205,7 @@ function Section({ title, children, extra }: { title: string; children: ReactNod
   return (
     <section aria-label={title} className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center gap-2">
-        <h2 className="text-sm font-semibold">{title}</h2>
+        <h2 className="text-[15px] font-semibold tracking-[-0.01em]">{title}</h2>
         {extra}
       </div>
       {children}
@@ -253,7 +254,7 @@ function VendorSection() {
           <Label htmlFor="vendor-choice">Book against</Label>
           <select
             id="vendor-choice"
-            className="h-8 rounded-md border border-input bg-card px-2 text-sm"
+            className={selectClass}
             {...form.register('vendor')}
           >
             {options.map((o) => (
@@ -328,7 +329,7 @@ function ProductCell({ index, stock }: { index: number; stock: StockRow[] | unde
       )}
       <select
         aria-label={`Line ${index + 1} product`}
-        className="h-8 rounded-md border border-input bg-card px-2 text-sm"
+        className={selectClass}
         {...form.register(`lines.${index}.product`)}
       >
         {opts.map((o) => (
@@ -630,7 +631,7 @@ function InvoiceForm({
       <form onSubmit={onSave} noValidate className="flex flex-col gap-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-2">
-            <h1 className="text-xl font-semibold">
+            <h1 className="text-[22px] font-semibold leading-tight tracking-[-0.02em]">
               {draft.status === 'draft' ? 'Review invoice' : 'Purchase invoice'}
               {draft.data.invoice_number ? ` ${draft.data.invoice_number}` : ''}
             </h1>
@@ -814,7 +815,7 @@ export function ReviewInvoice({ id }: { id: string }) {
   })
 
   if (q.isLoading) return <p className="text-sm text-muted-foreground">Loading invoice…</p>
-  if (!q.data) return <p className="text-sm text-destructive">{q.error?.message ?? 'Could not load the invoice.'}</p>
+  if (!q.data) return <PageError message={q.error?.message ?? 'Could not load the invoice.'} />
 
   const draft = q.data
   const editable = draft.status === 'draft' && can(permissions, 'invoice_ai.create')
@@ -829,7 +830,7 @@ export function ReviewInvoice({ id }: { id: string }) {
                 href={draft.file_url}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex h-8 items-center gap-1.5 rounded-md border border-input bg-card px-3 text-sm font-medium hover:bg-accent"
+                className={buttonVariants({ variant: 'outline' })}
               >
                 <ExternalLink className="h-4 w-4" aria-hidden /> Open in Google Drive
               </a>

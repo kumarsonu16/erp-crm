@@ -9,10 +9,10 @@ export const AlertDialogTrigger = A.Trigger
 export function AlertDialogContent({ className, ...props }: ComponentProps<typeof A.Content>) {
   return (
     <A.Portal>
-      <A.Overlay className="fixed inset-0 z-50 bg-black/40" />
+      <A.Overlay className="fixed inset-0 z-50 bg-[#0b1424]/45 backdrop-blur-[2px]" />
       <A.Content
         className={cn(
-          'fixed left-1/2 top-1/2 z-50 w-[calc(100%-2rem)] max-w-sm -translate-x-1/2 -translate-y-1/2 rounded-md border border-border bg-card p-5 shadow-lg',
+          'fixed left-1/2 top-1/2 z-50 w-[calc(100%-2rem)] max-w-sm -translate-x-1/2 -translate-y-1/2 rounded-xl border border-border bg-card p-6 shadow-pop',
           className,
         )}
         {...props}
@@ -24,10 +24,10 @@ export const AlertDialogHeader = (p: HTMLAttributes<HTMLDivElement>) => (
   <div {...p} className={cn('mb-4 flex flex-col gap-1', p.className)} />
 )
 export const AlertDialogFooter = (p: HTMLAttributes<HTMLDivElement>) => (
-  <div {...p} className={cn('mt-5 flex justify-end gap-2', p.className)} />
+  <div {...p} className={cn('mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end', p.className)} />
 )
 export const AlertDialogTitle = (p: ComponentProps<typeof A.Title>) => (
-  <A.Title {...p} className={cn('text-base font-semibold', p.className)} />
+  <A.Title {...p} className={cn('text-base font-semibold tracking-[-0.01em]', p.className)} />
 )
 export const AlertDialogDescription = (p: ComponentProps<typeof A.Description>) => (
   <A.Description {...p} className={cn('text-sm text-muted-foreground', p.className)} />

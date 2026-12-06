@@ -108,7 +108,7 @@ describe('PurchasesPage', () => {
   it('lists_invoices_and_opens_review', async () => {
     renderAt(() => <PurchasesPage />, authValue(['purchases.view']))
     expect(await screen.findByText('PI/26-27/00001')).toBeVisible()
-    expect(screen.getByText('15,10,400.50')).toBeVisible()
+    expect(screen.getByText('₹15,10,400.50')).toBeVisible()
     expect(within(table()).getByText('Draft')).toBeVisible()
     expect(within(table()).getByText('Confirmed')).toBeVisible()
     await userEvent.click(screen.getByText('Acme Traders'))

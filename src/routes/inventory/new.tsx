@@ -1,6 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { Link, useNavigate } from '@tanstack/react-router'
+import { useNavigate } from '@tanstack/react-router'
 import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { toast } from 'sonner'
@@ -12,6 +12,7 @@ import { can } from '@/lib/can'
 import { ActionError } from '@/lib/recordDetail'
 import { emptyProductValues, newProductBody, type ProductValues, productSchema } from './productForm'
 import { ProductFields } from './ProductFields'
+import { BackLink } from '@/components/app/BackLink'
 
 export function NewProductPage() {
   const { api, permissions } = useAuth()
@@ -38,21 +39,20 @@ export function NewProductPage() {
 
   const header = (
     <div className="flex items-center gap-2">
-      <Link to="/inventory" className="text-sm text-muted-foreground hover:underline">Inventory</Link>
-      <span className="text-muted-foreground">/</span>
-      <h1 className="text-xl font-semibold">New product</h1>
+      <BackLink to="/inventory">Inventory</BackLink>
+      <h1 className="text-[22px] font-semibold leading-tight tracking-[-0.02em]">New product</h1>
     </div>
   )
   if (!can(permissions, 'products.create')) {
     return (
-      <div className="flex flex-col gap-4">
+      <div className="mx-auto flex w-full max-w-[1400px] flex-col gap-5">
         {header}
         <p className="text-sm text-destructive">You don't have permission to create products</p>
       </div>
     )
   }
   return (
-    <div className="flex flex-col gap-4">
+    <div className="mx-auto flex w-full max-w-[1400px] flex-col gap-5">
       {header}
       <Card className="p-4">
         <form

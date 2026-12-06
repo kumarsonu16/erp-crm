@@ -1,9 +1,10 @@
 import { formatApiError } from '@/lib/apiError'
+import { selectClass } from '@/components/ui/input'
 
 /** A failed mutation whose message is already user-facing. */
 export class ActionError extends Error {}
 
-export const SELECT_CLASS = 'h-8 rounded-md border border-input bg-card px-2 text-sm'
+export const SELECT_CLASS = selectClass
 
 /** Throws an ActionError carrying the API's message when the response failed. */
 export function assertOk(res: { error?: unknown; response: Response }, fallback: string) {

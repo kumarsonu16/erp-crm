@@ -1,3 +1,4 @@
+import { Pencil, Trash2 } from 'lucide-react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { toast } from 'sonner'
@@ -9,7 +10,7 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
-import { Input } from '@/components/ui/input'
+import { Input, selectClass } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { formatApiError } from '@/lib/apiError'
@@ -88,11 +89,11 @@ export function SerialTable({ productId }: { productId: string }) {
                 )}
               </TableCell>
               {canEdit && (
-                <TableCell className="whitespace-nowrap">
-                  <Button variant="ghost" size="sm" aria-label={`Edit ${u.serial}`} onClick={() => setEditing(u)}>Edit</Button>
+                <TableCell className="whitespace-nowrap text-right">
+                  <Button variant="ghost" size="icon-sm" className="text-muted-foreground" title="Edit serial" aria-label={`Edit ${u.serial}`} onClick={() => setEditing(u)}><Pencil aria-hidden /></Button>
                   {deletable(u) && (
-                    <Button variant="ghost" size="sm" className="text-destructive" aria-label={`Delete ${u.serial}`} onClick={() => setDeleting(u)}>
-                      Delete
+                    <Button variant="ghost-destructive" size="icon-sm" title="Delete serial" aria-label={`Delete ${u.serial}`} onClick={() => setDeleting(u)}>
+                      <Trash2 aria-hidden />
                     </Button>
                   )}
                 </TableCell>
@@ -175,7 +176,7 @@ function EditUnitDialog({ unit, onClose }: { unit: Unit; onClose: () => void }) 
             <Label htmlFor="u-status">Unit status</Label>
             <select
               id="u-status"
-              className="h-8 rounded-md border border-input bg-card px-2 text-sm"
+              className={selectClass}
               value={status}
               disabled={!handStatus}
               onChange={(e) => setStatus(e.target.value as Unit['status'])}

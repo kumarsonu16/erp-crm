@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { createMemoryHistory, createRootRoute, createRoute, createRouter, Outlet, RouterProvider } from '@tanstack/react-router'
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { StockError } from '@/api/stock'
 import { AuthContext, type AuthState } from '@/auth/AuthProvider'
@@ -72,8 +72,8 @@ describe('InventoryPage', () => {
     renderAt(authValue(['inventory.view', 'products.create']))
     await screen.findByText('SSD')
     expect(screen.getByText('Serials pending: 4')).toBeVisible()
-    expect(screen.getAllByText(/Serials pending/)).toHaveLength(1)
-    expect(screen.getByRole('link', { name: '+ New product' })).toHaveAttribute('href', '/inventory/new')
+    expect(within(screen.getByRole('table')).getAllByText(/Serials pending/)).toHaveLength(1)
+    expect(screen.getByRole('link', { name: 'New product' })).toHaveAttribute('href', '/inventory/new')
     expect(screen.getByRole('link', { name: 'Opening stock' })).toHaveAttribute('href', '/inventory/opening-stock')
     expect(screen.getByRole('link', { name: 'Serial lookup' })).toHaveAttribute('href', '/inventory/serials')
   })
@@ -89,7 +89,7 @@ describe('InventoryPage', () => {
     mockFetch(() => json([row]))
     renderAt(authValue(['inventory.view']))
     await screen.findByText('Bolt')
-    expect(screen.queryByRole('link', { name: '+ New product' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'New product' })).not.toBeInTheDocument()
   })
 
   it('lists_stock_with_money_format', async () => {
@@ -103,10 +103,10 @@ describe('InventoryPage', () => {
   it('inventory_list_brand_category_columns', async () => {
     mockFetch(() => json([row, { ...row, product_id: 'z', name: 'Nut', brand_name: null, category_name: null }]))
     renderAt(authValue(['inventory.view']))
-    expect(await screen.findByText('Logi')).toBeVisible()
+    expect(await within(await screen.findByRole('table')).findByText('Logi')).toBeVisible()
     expect(screen.getByRole('columnheader', { name: 'Brand' })).toBeVisible()
     expect(screen.getByRole('columnheader', { name: 'Category' })).toBeVisible()
-    expect(screen.getByText('Fasteners')).toBeVisible()
+    expect(within(screen.getByRole('table')).getByText('Fasteners')).toBeVisible()
   })
 
   it('shows_load_error', async () => {

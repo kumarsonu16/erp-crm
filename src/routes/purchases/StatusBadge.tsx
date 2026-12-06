@@ -4,7 +4,7 @@ type Status = 'draft' | 'confirmed' | 'cancelled'
 
 /** Draft / Confirmed / Cancelled badge for a purchase invoice. */
 export function StatusBadge({ status }: { status: Status }) {
-  if (status === 'draft') return <Badge variant="muted">Draft</Badge>
-  if (status === 'cancelled') return <Badge variant="destructive">Cancelled</Badge>
-  return <Badge>Confirmed</Badge>
+  if (status === 'draft') return <Badge dot variant="muted">Draft</Badge>
+  if (status === 'cancelled') return <Badge dot variant="destructive">Cancelled</Badge>
+  return <Badge dot variant="success">Confirmed</Badge>
 }

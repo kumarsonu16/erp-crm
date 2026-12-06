@@ -54,9 +54,9 @@ export function PermissionMatrix({ catalog, selected, onChange, disabled, granta
     />
   )
   return (
-    <div className="flex flex-col gap-4">
+    <div className="mx-auto flex w-full max-w-[1400px] flex-col gap-5">
       <section className="flex flex-col gap-2">
-        <h2 className="text-sm font-semibold">In use</h2>
+        <h2 className="text-[15px] font-semibold tracking-[-0.01em]">In use</h2>
         {group('In use', inUse)}
       </section>
       {soon.length > 0 && (

@@ -1,21 +1,25 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { Link, useNavigate, useSearch } from '@tanstack/react-router'
-import { Search } from 'lucide-react'
+import { PackagePlus, Plus } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useAuth } from '@/auth/AuthProvider'
-import { Button } from '@/components/ui/button'
+import { TableStateRows } from '@/components/app/DataStates'
+import { FilterBar, SearchInput } from '@/components/app/Filters'
+import { Page, PageHeader } from '@/components/app/PageHeader'
+import { Pagination } from '@/components/app/Pagination'
+import { buttonVariants } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
-import { Input } from '@/components/ui/input'
+import { Select } from '@/components/ui/input'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { can } from '@/lib/can'
 import { formatDate } from '@/lib/date'
-import { formatMoney } from '@/routes/purchases/money'
+import { formatInr } from '@/routes/purchases/money'
+import { InventoryTabs } from '../InventoryTabs'
 import { StatusBadge } from '@/routes/purchases/StatusBadge'
 import { type OpeningSearch, type StatusFilter, validateOpeningSearch } from './search'
 
 const PAGE_SIZE = 50
-const SELECT_CLASS = 'h-8 rounded-md border border-input bg-card px-2 text-sm'
-const OPTIONS: [StatusFilter, string][] = [['all', 'All'], ['draft', 'Draft'], ['confirmed', 'Confirmed'], ['cancelled', 'Cancelled']]
+const OPTIONS: [StatusFilter, string][] = [['all', 'All statuses'], ['draft', 'Draft'], ['confirmed', 'Confirmed'], ['cancelled', 'Cancelled']]
 const COLS = 5
 
 export function OpeningStockListPage() {
@@ -49,33 +53,29 @@ export function OpeningStockListPage() {
   })
   const rows = list.data?.items ?? []
   const total = list.data?.total ?? 0
-  const shownTo = offset + rows.length
   const open = (id: string) => void navigate({ to: '/inventory/opening-stock/$id', params: { id } })
 
   return (
-    <div className="flex flex-col gap-4">
-      <div className="flex items-center justify-between gap-3">
-        <div className="flex items-center gap-2">
-          <Link to="/inventory" className="text-sm text-muted-foreground hover:underline">Inventory</Link>
-          <span className="text-muted-foreground">/</span>
-          <h1 className="text-xl font-semibold">Opening stock</h1>
-        </div>
-        {can(permissions, 'inventory.create') && (
-          <Link to="/inventory/opening-stock/new" className="inline-flex h-8 items-center justify-center whitespace-nowrap rounded-md bg-primary px-3 text-sm font-medium text-primary-foreground hover:bg-primary/90">
-            New opening stock
-          </Link>
-        )}
-      </div>
-      <div className="flex flex-wrap items-center gap-2">
-        <div className="relative w-full sm:w-72">
-          <Search className="pointer-events-none absolute left-2.5 top-2 h-4 w-4 text-muted-foreground" aria-hidden />
-          <Input type="search" aria-label="Search opening stock" placeholder="Number" className="pl-8" value={qInput} onChange={(e) => setQInput(e.target.value)} />
-        </div>
-        <select aria-label="Status" className={SELECT_CLASS} value={status} onChange={(e) => go({ status: e.target.value === 'all' ? undefined : (e.target.value as OpeningSearch['status']) })}>
-          {OPTIONS.map(([v, label]) => <option key={v} value={v}>{label}</option>)}
-        </select>
-      </div>
+    <Page>
+      <PageHeader
+        title="Inventory"
+        description="Opening stock records quantities and costs you already held before using this system."
+        actions={
+          can(permissions, 'inventory.create') && (
+            <Link to="/inventory/opening-stock/new" className={buttonVariants()}>
+              <Plus aria-hidden /> New opening stock
+            </Link>
+          )
+        }
+      />
+      <InventoryTabs />
       <Card className="overflow-hidden">
+        <FilterBar>
+          <SearchInput aria-label="Search opening stock" placeholder="Number" value={qInput} onChange={(e) => setQInput(e.target.value)} onClear={() => setQInput('')} />
+          <Select aria-label="Status" value={status} onChange={(e) => go({ status: e.target.value === 'all' ? undefined : (e.target.value as OpeningSearch['status']) })}>
+            {OPTIONS.map(([v, label]) => <option key={v} value={v}>{label}</option>)}
+          </Select>
+        </FilterBar>
         <Table>
           <TableHeader>
             <TableRow>
@@ -87,30 +87,31 @@ export function OpeningStockListPage() {
             </TableRow>
           </TableHeader>
           <TableBody>
-            {list.isLoading && <TableRow><TableCell colSpan={COLS} className="text-muted-foreground">Loading opening stock…</TableCell></TableRow>}
-            {list.isError && <TableRow><TableCell colSpan={COLS} className="text-destructive">Could not load opening stock. Refresh to try again.</TableCell></TableRow>}
-            {list.data && rows.length === 0 && <TableRow><TableCell colSpan={COLS} className="text-muted-foreground">No opening stock entries</TableCell></TableRow>}
+            <TableStateRows
+              cols={COLS}
+              loading={list.isLoading}
+              error={list.isError}
+              empty={!!list.data && rows.length === 0}
+              loadingLabel="Loading opening stock…"
+              errorTitle="Could not load opening stock"
+              errorDescription="Refresh to try again."
+              emptyIcon={PackagePlus}
+              emptyTitle="No opening stock entries"
+              emptyDescription="Record stock you held before going live, so quantities and average costs start correct."
+            />
             {rows.map((r) => (
               <TableRow key={r.id} tabIndex={0} className="cursor-pointer" onClick={() => open(r.id)} onKeyDown={(e) => e.key === 'Enter' && open(r.id)}>
-                <TableCell>{r.number ?? 'Draft'}</TableCell>
-                <TableCell>{formatDate(r.entry_date)}</TableCell>
+                <TableCell className={r.number ? 'font-medium tabular-nums text-primary' : 'text-muted-foreground'}>{r.number ?? 'Draft'}</TableCell>
+                <TableCell className="whitespace-nowrap text-muted-foreground">{formatDate(r.entry_date)}</TableCell>
                 <TableCell><StatusBadge status={r.status} /></TableCell>
                 <TableCell className="text-right tabular-nums">{r.line_count}</TableCell>
-                <TableCell className="text-right tabular-nums">{formatMoney(r.value)}</TableCell>
+                <TableCell className="whitespace-nowrap text-right font-medium tabular-nums">{formatInr(r.value)}</TableCell>
               </TableRow>
             ))}
           </TableBody>
         </Table>
+        <Pagination offset={offset} shown={rows.length} total={total} page={pageNo} pageSize={PAGE_SIZE} noun="entries" onPage={(p) => go({ page: p })} />
       </Card>
-      {total > 0 && rows.length > 0 && (
-        <div className="flex items-center justify-between gap-3 text-sm text-muted-foreground">
-          <span>Showing {offset + 1}–{shownTo} of {total}</span>
-          <div className="flex gap-2">
-            <Button variant="outline" size="sm" disabled={pageNo <= 1} onClick={() => go({ page: pageNo - 1 })}>Previous</Button>
-            <Button variant="outline" size="sm" disabled={shownTo >= total} onClick={() => go({ page: pageNo + 1 })}>Next</Button>
-          </div>
-        </div>
-      )}
-    </div>
+    </Page>
   )
 }

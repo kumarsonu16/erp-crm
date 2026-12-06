@@ -1,9 +1,9 @@
-import { Badge } from '@/components/ui/badge'
+import { Badge, type BadgeVariant } from '@/components/ui/badge'
 
-/** Invoice status chip: Draft (muted), Issued, Cancelled (destructive). */
+const LABEL: Record<string, string> = { draft: 'Draft', issued: 'Issued', cancelled: 'Cancelled' }
+const VARIANT: Record<string, BadgeVariant> = { draft: 'muted', issued: 'success', cancelled: 'destructive' }
+
+/** Invoice status chip: Draft (muted), Issued (success), Cancelled (destructive). */
 export function InvoiceStatusBadge({ status }: { status: string }) {
-  if (status === 'draft') return <Badge variant="muted">Draft</Badge>
-  if (status === 'cancelled') return <Badge variant="destructive">Cancelled</Badge>
-  if (status === 'issued') return <Badge>Issued</Badge>
-  return <Badge variant="muted">{status}</Badge>
+  return <Badge dot variant={VARIANT[status] ?? 'muted'}>{LABEL[status] ?? status}</Badge>
 }

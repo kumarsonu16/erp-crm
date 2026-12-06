@@ -1,13 +1,18 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { Link, useNavigate, useSearch } from '@tanstack/react-router'
-import { Plus, Search } from 'lucide-react'
+import { Contact, Plus } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useStates } from '@/api/meta'
 import { useAuth } from '@/auth/AuthProvider'
+import { TableStateRows } from '@/components/app/DataStates'
+import { FilterBar, SearchInput } from '@/components/app/Filters'
+import { Page, PageHeader } from '@/components/app/PageHeader'
+import { Pagination } from '@/components/app/Pagination'
+import { RecordLink } from '@/components/app/RowActions'
 import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
+import { Button, buttonVariants } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
-import { Input } from '@/components/ui/input'
+import { Select } from '@/components/ui/input'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { Can } from '@/lib/can'
 import { customerName, firstPhone, typeLabel } from './customer'
@@ -16,16 +21,15 @@ import { type CustomersSearch, type StatusFilter, type TypeFilter, validateCusto
 const PAGE_SIZE = 50
 const COLS = 6
 const TYPE_OPTIONS: [TypeFilter, string][] = [
-  ['all', 'All'],
+  ['all', 'All types'],
   ['individual', 'Individual'],
   ['company', 'Company'],
 ]
 const STATUS_OPTIONS: [StatusFilter, string][] = [
   ['active', 'Active'],
   ['inactive', 'Inactive'],
-  ['all', 'All'],
+  ['all', 'All statuses'],
 ]
-const SELECT_CLASS = 'h-8 rounded-md border border-input bg-card px-2 text-sm'
 
 export function CustomersPage() {
   const { api } = useAuth()
@@ -80,7 +84,6 @@ export function CustomersPage() {
   const open = (id: string) => void navigate({ to: '/customers/$id', params: { id } })
   const rows = list.data?.items ?? []
   const total = list.data?.total ?? 0
-  const shownTo = offset + rows.length
 
   // A page past the end (stale link, or its last row was deleted): go to the last real page.
   const lastPage = Math.max(1, Math.ceil(total / PAGE_SIZE))
@@ -97,42 +100,42 @@ export function CustomersPage() {
   const stateName = (code: string | null | undefined) => (code ? (states.find((s) => s.code === code)?.name ?? code) : '—')
 
   return (
-    <div className="flex flex-col gap-4">
-      <div className="flex items-center justify-between gap-3">
-        <h1 className="text-xl font-semibold">Customers</h1>
-        <Can code="customers.create">
-          <Link
-            to="/customers/new"
-            className="inline-flex h-8 items-center justify-center gap-1.5 whitespace-nowrap rounded-md bg-primary px-3 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
-          >
-            <Plus className="h-4 w-4" aria-hidden /> New customer
-          </Link>
-        </Can>
-      </div>
-      <div className="flex flex-wrap items-center gap-2">
-        <div className="relative w-full sm:w-72">
-          <Search className="pointer-events-none absolute left-2.5 top-2 h-4 w-4 text-muted-foreground" aria-hidden />
-          <Input
-            type="search"
+    <Page>
+      <PageHeader
+        title="Customers"
+        description="Individuals and companies you sell to, with GST registration and addresses."
+        actions={
+          <Can code="customers.create">
+            <Link to="/customers/new" className={buttonVariants()}>
+              <Plus aria-hidden /> New customer
+            </Link>
+          </Can>
+        }
+      />
+      <Card className="overflow-hidden">
+        <FilterBar>
+          <SearchInput
             aria-label="Search customers"
             placeholder="Client ID, name, GSTIN, phone, email"
-            className="pl-8"
             value={qInput}
             onChange={(e) => setQInput(e.target.value)}
+            onClear={() => setQInput('')}
+            className="sm:w-80"
           />
-        </div>
-        <select aria-label="Type" className={SELECT_CLASS} value={type} onChange={(e) => go({ type: e.target.value as TypeFilter })}>
-          {TYPE_OPTIONS.map(([v, label]) => (
-            <option key={v} value={v}>{label}</option>
-          ))}
-        </select>
-        <select aria-label="Status" className={SELECT_CLASS} value={status} onChange={(e) => go({ status: e.target.value as StatusFilter })}>
-          {STATUS_OPTIONS.map(([v, label]) => (
-            <option key={v} value={v}>{label}</option>
-          ))}
-        </select>
-      </div>
-      <Card className="overflow-hidden">
+          <Select aria-label="Type" value={type} onChange={(e) => go({ type: e.target.value as TypeFilter })}>
+            {TYPE_OPTIONS.map(([v, label]) => (
+              <option key={v} value={v}>{label}</option>
+            ))}
+          </Select>
+          <Select aria-label="Status" value={status} onChange={(e) => go({ status: e.target.value as StatusFilter })}>
+            {STATUS_OPTIONS.map(([v, label]) => (
+              <option key={v} value={v}>{label}</option>
+            ))}
+          </Select>
+          {filtered && (
+            <Button variant="ghost" size="sm" className="text-primary" onClick={clearFilters}>Reset</Button>
+          )}
+        </FilterBar>
         <Table>
           <TableHeader>
             <TableRow>
@@ -145,22 +148,19 @@ export function CustomersPage() {
             </TableRow>
           </TableHeader>
           <TableBody>
-            {list.isLoading && (
-              <TableRow><TableCell colSpan={COLS} className="text-muted-foreground">Loading customers…</TableCell></TableRow>
-            )}
-            {list.isError && (
-              <TableRow><TableCell colSpan={COLS} className="text-destructive">Could not load customers. Refresh to try again.</TableCell></TableRow>
-            )}
-            {list.data && rows.length === 0 && !pastEnd && (
-              <TableRow>
-                <TableCell colSpan={COLS} className="text-muted-foreground">
-                  <div className="flex items-center gap-3">
-                    {filtered ? 'No customers match these filters' : 'No customers yet.'}
-                    {filtered && <Button variant="outline" size="sm" onClick={clearFilters}>Clear filters</Button>}
-                  </div>
-                </TableCell>
-              </TableRow>
-            )}
+            <TableStateRows
+              cols={COLS}
+              loading={list.isLoading}
+              error={list.isError}
+              empty={!!list.data && rows.length === 0 && !pastEnd}
+              loadingLabel="Loading customers…"
+              errorTitle="Could not load customers"
+              errorDescription="Refresh to try again."
+              emptyIcon={Contact}
+              emptyTitle={filtered ? 'No customers match these filters' : 'No customers yet.'}
+              emptyDescription={filtered ? 'Try another search or widen the filters.' : 'Add your first customer to start quoting and taking orders.'}
+              emptyAction={filtered ? <Button variant="outline" size="sm" onClick={clearFilters}>Clear filters</Button> : undefined}
+            />
             {rows.map((c) => (
               <TableRow
                 key={c.id}
@@ -169,31 +169,23 @@ export function CustomersPage() {
                 onClick={() => open(c.id)}
                 onKeyDown={(e) => e.target === e.currentTarget && e.key === 'Enter' && open(c.id)}
               >
-                <TableCell className="tabular-nums">{c.client_id}</TableCell>
+                <TableCell><RecordLink to="/customers/$id" params={{ id: c.id }}>{c.client_id}</RecordLink></TableCell>
                 <TableCell>
-                  <span className="flex items-center gap-2">
+                  <span className="flex items-center gap-2 font-medium">
                     {customerName(c)}
                     {c.status === 'inactive' && <Badge variant="muted">Inactive</Badge>}
                   </span>
                 </TableCell>
-                <TableCell>{typeLabel(c.customer_type)}</TableCell>
-                <TableCell>{c.gstin ?? '—'}</TableCell>
-                <TableCell>{firstPhone(c) ?? '—'}</TableCell>
-                <TableCell>{stateName(c.place_of_supply)}</TableCell>
+                <TableCell className="text-muted-foreground">{typeLabel(c.customer_type)}</TableCell>
+                <TableCell className="tabular-nums">{c.gstin ?? <span className="text-subtle">—</span>}</TableCell>
+                <TableCell className="whitespace-nowrap tabular-nums">{firstPhone(c) ?? <span className="text-subtle">—</span>}</TableCell>
+                <TableCell className="text-muted-foreground">{stateName(c.place_of_supply)}</TableCell>
               </TableRow>
             ))}
           </TableBody>
         </Table>
+        <Pagination offset={offset} shown={rows.length} total={total} page={pageNo} pageSize={PAGE_SIZE} noun="customers" onPage={(p) => go({ page: p })} />
       </Card>
-      {total > 0 && rows.length > 0 && (
-        <div className="flex items-center justify-between gap-3 text-sm text-muted-foreground">
-          <span>Showing {offset + 1}–{shownTo} of {total}</span>
-          <div className="flex gap-2">
-            <Button variant="outline" size="sm" disabled={pageNo <= 1} onClick={() => go({ page: pageNo - 1 })}>Previous</Button>
-            <Button variant="outline" size="sm" disabled={shownTo >= total} onClick={() => go({ page: pageNo + 1 })}>Next</Button>
-          </div>
-        </div>
-      )}
-    </div>
+    </Page>
   )
 }

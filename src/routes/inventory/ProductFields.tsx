@@ -4,7 +4,7 @@ import { type UseFormReturn, useWatch } from 'react-hook-form'
 import { brandsKey, categoriesKey, hsnKey, type HsnRow } from '@/api/masters'
 import type { components } from '@/api/schema'
 import { useAuth } from '@/auth/AuthProvider'
-import { Input } from '@/components/ui/input'
+import { Input, selectClass } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { formatMoney } from '../purchases/money'
 import { hasCost as costKnown, marginFromPrice, priceFromMargin } from './margin'
@@ -50,7 +50,7 @@ function HsnPicker({
       <Input aria-label="Search HSN" placeholder="Search HSN code or description" value={text} onChange={(e) => setText(e.target.value)} disabled={disabled} />
       <select
         id="p-hsn"
-        className="h-8 rounded-md border border-input bg-card px-2 text-sm"
+        className={selectClass}
         value={value}
         onChange={(e) => {
           const id = e.target.value
@@ -170,7 +170,7 @@ export function ProductFields({
       )}
       <div className="flex flex-col gap-1">
         <Label htmlFor="p-brand_id">Brand</Label>
-        <select id="p-brand_id" className="h-8 rounded-md border border-input bg-card px-2 text-sm" {...register('brand_id')}>
+        <select id="p-brand_id" className={selectClass} {...register('brand_id')}>
           <option value="">—</option>
           {withCurrent((brands.data?.items ?? []).map((b) => ({ id: b.id, name: b.name })), current?.brand).map((o) => (
             <option key={o.id} value={o.id}>{o.name}</option>
@@ -181,7 +181,7 @@ export function ProductFields({
         <Label htmlFor="p-category_id">Category</Label>
         <select
           id="p-category_id"
-          className="h-8 rounded-md border border-input bg-card px-2 text-sm"
+          className={selectClass}
           {...register('category_id', {
             onChange: (e: { target: { value: string } }) => {
               const kids = tree.find((n) => n.id === e.target.value)?.children ?? []
@@ -198,7 +198,7 @@ export function ProductFields({
       </div>
       <div className="flex flex-col gap-1">
         <Label htmlFor="p-subcategory_id">Subcategory</Label>
-        <select id="p-subcategory_id" className="h-8 rounded-md border border-input bg-card px-2 text-sm" {...register('subcategory_id')}>
+        <select id="p-subcategory_id" className={selectClass} {...register('subcategory_id')}>
           <option value="">—</option>
           {subcategoryOpts(categoryId).map((o) => (
             <option key={o.id} value={o.id}>{o.name}</option>
@@ -216,7 +216,7 @@ export function ProductFields({
       />
       <div className="flex flex-col gap-1">
         <Label htmlFor="p-tracking_type">Tracking</Label>
-        <select id="p-tracking_type" className="h-8 rounded-md border border-input bg-card px-2 text-sm" {...register('tracking_type')}>
+        <select id="p-tracking_type" className={selectClass} {...register('tracking_type')}>
           <option value="quantity">Quantity</option>
           <option value="serialized">Serial numbers</option>
         </select>

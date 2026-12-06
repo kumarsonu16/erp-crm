@@ -1,11 +1,12 @@
 import { useQueryClient } from '@tanstack/react-query'
-import { Link, useNavigate } from '@tanstack/react-router'
+import { useNavigate } from '@tanstack/react-router'
 import { toast } from 'sonner'
 import type { components } from '@/api/schema'
 import { useAuth } from '@/auth/AuthProvider'
 import { Card } from '@/components/ui/card'
 import { can } from '@/lib/can'
 import { CustomerForm } from './CustomerForm'
+import { BackLink } from '@/components/app/BackLink'
 
 type CustomerCreate = components['schemas']['CustomerCreate']
 
@@ -16,21 +17,20 @@ export function NewCustomerPage() {
 
   const header = (
     <div className="flex items-center gap-2">
-      <Link to="/customers" className="text-sm text-muted-foreground hover:underline">Customers</Link>
-      <span className="text-muted-foreground">/</span>
-      <h1 className="text-xl font-semibold">New customer</h1>
+      <BackLink to="/customers">Customers</BackLink>
+      <h1 className="text-[22px] font-semibold leading-tight tracking-[-0.02em]">New customer</h1>
     </div>
   )
   if (!can(permissions, 'customers.create')) {
     return (
-      <div className="flex flex-col gap-4">
+      <div className="mx-auto flex w-full max-w-[1400px] flex-col gap-5">
         {header}
         <p className="text-sm text-destructive">You don't have permission to create customers</p>
       </div>
     )
   }
   return (
-    <div className="flex flex-col gap-4">
+    <div className="mx-auto flex w-full max-w-[1400px] flex-col gap-5">
       {header}
       <Card className="p-4">
         <CustomerForm

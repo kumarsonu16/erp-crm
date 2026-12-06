@@ -1,0 +1,130 @@
+import {
+  Boxes,
+  Building2,
+  ClipboardList,
+  Contact,
+  FileText,
+  LayoutDashboard,
+  ListTree,
+  Percent,
+  Receipt,
+  ReceiptText,
+  ShieldCheck,
+  Store,
+  Tags,
+  Users,
+  type LucideIcon,
+} from 'lucide-react'
+import { can } from '@/lib/can'
+
+export type NavTo =
+  | '/' | '/users' | '/roles' | '/purchases' | '/vendors' | '/inventory' | '/customers' | '/masters/brands' | '/masters/categories' | '/masters/hsn'
+  | '/sales/quotations' | '/sales/orders' | '/sales/invoices' | '/settings/company'
+
+export type NavItem = {
+  to: NavTo
+  label: string
+  icon: LucideIcon
+  perm?: string
+  /** Any one of these grants access (in addition to perm). */
+  anyPerm?: string[]
+}
+
+export type NavGroup = { label: string; items: NavItem[] }
+
+export const NAV_GROUPS: NavGroup[] = [
+  {
+    label: 'Main',
+    items: [
+      { to: '/', label: 'Dashboard', icon: LayoutDashboard },
+      { to: '/customers', label: 'Customers', icon: Contact, perm: 'customers.view' },
+      { to: '/purchases', label: 'Purchases', icon: Receipt, perm: 'purchases.view' },
+      { to: '/vendors', label: 'Vendors', icon: Store, perm: 'vendors.view' },
+      { to: '/inventory', label: 'Inventory', icon: Boxes, perm: 'inventory.view' },
+    ],
+  },
+  {
+    label: 'Sales',
+    items: [
+      { to: '/sales/quotations', label: 'Quotations', icon: FileText, perm: 'quotations.view' },
+      { to: '/sales/orders', label: 'Orders', icon: ClipboardList, perm: 'sales.view' },
+      { to: '/sales/invoices', label: 'Invoices', icon: ReceiptText, perm: 'invoices.view' },
+    ],
+  },
+  {
+    label: 'Masters',
+    items: [
+      { to: '/masters/brands', label: 'Brands', icon: Tags, perm: 'brands.view' },
+      { to: '/masters/categories', label: 'Categories', icon: ListTree, perm: 'categories.view' },
+      { to: '/masters/hsn', label: 'HSN / SAC', icon: Percent, perm: 'hsn.view' },
+    ],
+  },
+  {
+    label: 'Settings',
+    items: [
+      { to: '/settings/company', label: 'Company profile', icon: Building2, anyPerm: ['settings.view', 'settings.edit'] },
+      { to: '/users', label: 'Users', icon: Users, perm: 'users.view' },
+      { to: '/roles', label: 'Roles', icon: ShieldCheck, perm: 'roles.view' },
+    ],
+  },
+]
+
+export const permitted = (permissions: Set<string>, n: NavItem) =>
+  n.anyPerm ? n.anyPerm.some((p) => can(permissions, p)) : !n.perm || can(permissions, n.perm)
+
+export function visibleGroups(permissions: Set<string>): NavGroup[] {
+  return NAV_GROUPS.map((g) => ({ ...g, items: g.items.filter((n) => permitted(permissions, n)) })).filter((g) => g.items.length > 0)
+}
+
+/** Lists that accept `?q=` in their URL, so global search can hand off a query. */
+export const SEARCHABLE: { label: string; to: string; perm: string; hint: string }[] = [
+  { label: 'Orders', to: '/sales/orders', perm: 'sales.view', hint: 'number, PO or customer' },
+  { label: 'Quotations', to: '/sales/quotations', perm: 'quotations.view', hint: 'number or customer' },
+  { label: 'Invoices', to: '/sales/invoices', perm: 'invoices.view', hint: 'number, order or customer' },
+  { label: 'Customers', to: '/customers', perm: 'customers.view', hint: 'name, Client ID, GSTIN or phone' },
+  { label: 'Purchases', to: '/purchases', perm: 'purchases.view', hint: 'invoice number or vendor' },
+  { label: 'Serial numbers', to: '/inventory/serials', perm: 'inventory.view', hint: 'serial or IMEI' },
+  { label: 'HSN / SAC', to: '/masters/hsn', perm: 'hsn.view', hint: 'code or description' },
+]
+
+/** Breadcrumb trail derived from the URL path. Record ids collapse to "Details". */
+const SEGMENT_LABELS: Record<string, string> = {
+  sales: 'Sales',
+  masters: 'Masters',
+  settings: 'Settings',
+  customers: 'Customers',
+  purchases: 'Purchases',
+  vendors: 'Vendors',
+  inventory: 'Inventory',
+  quotations: 'Quotations',
+  orders: 'Orders',
+  invoices: 'Invoices',
+  brands: 'Brands',
+  categories: 'Categories',
+  hsn: 'HSN / SAC',
+  company: 'Company profile',
+  users: 'Users',
+  roles: 'Roles',
+  'opening-stock': 'Opening stock',
+  serials: 'Serial lookup',
+  upload: 'Upload invoice',
+  new: 'New',
+  edit: 'Edit',
+}
+/** Group segments that have no page of their own. */
+const NON_LINK = new Set(['sales', 'masters', 'settings'])
+
+export type Crumb = { label: string; to?: string }
+
+export function breadcrumbs(pathname: string): Crumb[] {
+  const parts = pathname.split('/').filter(Boolean)
+  if (parts.length === 0) return [{ label: 'Dashboard' }]
+  const out: Crumb[] = []
+  parts.forEach((p, i) => {
+    const to = '/' + parts.slice(0, i + 1).join('/')
+    const label = SEGMENT_LABELS[p] ?? 'Details'
+    const last = i === parts.length - 1
+    out.push({ label, to: last || NON_LINK.has(p) ? undefined : to })
+  })
+  return out
+}

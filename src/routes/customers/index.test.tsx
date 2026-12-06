@@ -98,13 +98,13 @@ describe('CustomersPage', () => {
     expect(screen.getByRole('searchbox', { name: 'Search customers' })).toHaveValue('asha r')
 
     const type = screen.getByRole('combobox', { name: 'Type' })
-    expect(Array.from(type.querySelectorAll('option')).map((o) => o.textContent)).toEqual(['All', 'Individual', 'Company'])
+    expect(Array.from(type.querySelectorAll('option')).map((o) => o.textContent)).toEqual(['All types', 'Individual', 'Company'])
     await user.selectOptions(type, 'Company')
     await waitFor(() => expect(last().type).toBe('company'))
 
     const status = screen.getByRole('combobox', { name: 'Status' })
-    expect(Array.from(status.querySelectorAll('option')).map((o) => o.textContent)).toEqual(['Active', 'Inactive', 'All'])
-    await user.selectOptions(status, 'All')
+    expect(Array.from(status.querySelectorAll('option')).map((o) => o.textContent)).toEqual(['Active', 'Inactive', 'All statuses'])
+    await user.selectOptions(status, 'All statuses')
     await waitFor(() => expect(last().status).toBe('all'))
     expect(router.state.location.search).toEqual({ q: 'asha r', type: 'company', status: 'all' })
 

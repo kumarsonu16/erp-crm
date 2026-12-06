@@ -102,7 +102,16 @@ const vendorDetail = createRoute({
     return <VendorDetailPage key={id} id={id} />
   },
 })
-const inventory = createRoute({ getParentRoute: () => shell, path: '/inventory', component: InventoryPage })
+const inventory = createRoute({
+  getParentRoute: () => shell,
+  path: '/inventory',
+  // Optional ?brand= / ?category= pre-select Inventory's filters (linked from Masters → Brands and Categories).
+  validateSearch: (s: Record<string, unknown>): { brand?: string; category?: string } => ({
+    ...(typeof s.brand === 'string' && s.brand ? { brand: s.brand } : {}),
+    ...(typeof s.category === 'string' && s.category ? { category: s.category } : {}),
+  }),
+  component: InventoryPage,
+})
 const productNew = createRoute({ getParentRoute: () => shell, path: '/inventory/new', component: NewProductPage })
 const openingStock = createRoute({
   getParentRoute: () => shell,

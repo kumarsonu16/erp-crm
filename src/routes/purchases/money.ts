@@ -46,3 +46,11 @@ export function formatMoney(s: string | null | undefined): string {
   const v = parseFixed(s)
   return v === null ? (s ?? '') : formatFixed(v)
 }
+
+/** Rupee amount for lists and totals, e.g. "1234567.891" -> "₹12,34,567.89", "-5" -> "−₹5.00". */
+export function formatInr(s: string | null | undefined): string {
+  const v = parseFixed(s)
+  if (v === null) return s ?? ''
+  const body = formatFixed(v < 0n ? -v : v)
+  return v < 0n && body !== '0.00' ? `−₹${body}` : `₹${body}`
+}

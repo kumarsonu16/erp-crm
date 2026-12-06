@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
 import { Label } from '@/components/ui/label'
 import { SerialsRemovedNote } from './SerialsRemovedNote'
+import { textareaClass } from '@/components/ui/input'
 
 /** Confirmation with an optional reason; `target` is the invoice being corrected, or null when closed. */
 export function CancelAndCorrectDialog({ target, onClose, onConfirm }: {
@@ -34,7 +35,7 @@ export function CancelAndCorrectDialog({ target, onClose, onConfirm }: {
           value={reason}
           onChange={(e) => setReason(e.target.value)}
           placeholder="Optional"
-          className="rounded-md border border-input bg-card px-2.5 py-1.5 text-sm placeholder:text-muted-foreground"
+          className={textareaClass}
         />
       </div>
     </ConfirmDialog>
