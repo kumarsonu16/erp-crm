@@ -12,3 +12,10 @@ export function positiveFixed(s: string): Fixed | null {
   const v = parseFixed(s)
   return v !== null && v > 0n ? v : null
 }
+
+/** The smaller of two money strings (display only; the server decides what is applied). */
+export function minMoney(a: string | null | undefined, b: string | null | undefined): Fixed {
+  const x = parseFixed(a) ?? 0n
+  const y = parseFixed(b) ?? 0n
+  return x < y ? x : y
+}

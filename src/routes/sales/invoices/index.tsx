@@ -23,19 +23,25 @@ import { rangeToDates } from '@/lib/dateRange'
 import { cn } from '@/lib/utils'
 import { formatInr } from '@/routes/purchases/money'
 import { InvoiceStatusBadge } from './StatusBadge'
-import { type InvoicesSearch, type StatusFilter, validateInvoicesSearch } from './search'
+import { InvoicePaymentChip } from '@/routes/sales/payments/DocPayments'
+import { Select } from '@/components/ui/input'
+import { FilterChip } from '@/components/app/Filters'
+import { type InvoicesSearch, PAY_STATUSES, type StatusFilter, validateInvoicesSearch } from './search'
 
 const PAGE_SIZE = 50
 const STATUS_OPTIONS: [StatusFilter, string][] = [
   ['all', 'All'], ['draft', 'Draft'], ['issued', 'Issued'], ['cancelled', 'Cancelled'],
 ]
-const COLS = 7
+const PAY_LABEL: Record<string, string> = { all: 'All payments', unpaid: 'Unpaid', partly_paid: 'Partly paid', paid: 'Paid' }
 
 export function InvoicesPage() {
   const { api, permissions } = useAuth()
   const navigate = useNavigate()
   const search = validateInvoicesSearch(useSearch({ strict: false }) as Record<string, unknown>)
   const status = search.status ?? 'all'
+  const showPay = can(permissions, 'payments.view')
+  const pay = showPay ? search.payment_status : undefined
+  const cols = showPay ? 8 : 7
   const range = search.range ?? 'all'
   const q = search.q ?? ''
   const pageNo = search.page ?? 1
@@ -57,6 +63,7 @@ export function InvoicesPage() {
 
   const params = {
     ...(status !== 'all' ? { status } : {}),
+    ...(pay ? { payment_status: pay } : {}),
     ...(q ? { q } : {}),
     ...(search.customer ? { customer_id: search.customer } : {}),
     ...rangeToDates(range, search.from, search.to),
@@ -95,7 +102,7 @@ export function InvoicesPage() {
       () => toast.error('Could not copy to the clipboard'),
     )
 
-  const filtered = status !== 'all' || !!q || !!search.customer || range !== 'all'
+  const filtered = status !== 'all' || !!pay || !!q || !!search.customer || range !== 'all'
   const clearAll = () => {
     setQInput('')
     setCustomer(null)
@@ -127,6 +134,12 @@ export function InvoicesPage() {
           customer={pickedCustomer}
           onCustomer={(c) => { setCustomer(c); go({ customer: c?.id }) }}
           onClearAll={clearAll}
+          extra={showPay && (
+            <Select aria-label="Payment status" value={pay ?? 'all'} onChange={(e) => go({ payment_status: e.target.value === 'all' ? undefined : (e.target.value as InvoicesSearch['payment_status']) })}>
+              {PAY_STATUSES.map((v) => <option key={v} value={v}>{v === 'all' ? 'All payments' : PAY_LABEL[v]}</option>)}
+            </Select>
+          )}
+          extraChips={pay ? <FilterChip label={PAY_LABEL[pay]} onRemove={() => go({ payment_status: undefined })} /> : undefined}
         />
 
         <Table className={cn(list.isFetching && !list.isLoading && 'opacity-70 transition-opacity')}>
@@ -138,12 +151,13 @@ export function InvoicesPage() {
               <SortableHead label="Order" sortKey="order" sort={sort} onSort={toggle} />
               <SortableHead label="Total" sortKey="total" sort={sort} onSort={toggle} align="right" />
               <TableHead>Status</TableHead>
+              {showPay && <TableHead>Payment</TableHead>}
               <TableHead className="w-12"><span className="sr-only">Actions</span></TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             <TableStateRows
-              cols={COLS}
+              cols={cols}
               loading={list.isLoading}
               error={list.isError}
               empty={!!list.data && rows.length === 0}
@@ -165,6 +179,16 @@ export function InvoicesPage() {
                 <TableCell className="text-muted-foreground">{r.order_number}</TableCell>
                 <TableCell className="whitespace-nowrap text-right font-medium tabular-nums">{formatInr(r.grand_total)}</TableCell>
                 <TableCell><InvoiceStatusBadge status={r.status} /></TableCell>
+                {showPay && (
+                  <TableCell>
+                    {r.payment_status ? (
+                      <div className="flex flex-col gap-0.5">
+                        <InvoicePaymentChip status={r.payment_status} />
+                        {r.payment_status !== 'paid' && <span className="text-xs tabular-nums text-muted-foreground">Due {formatInr(r.due)}</span>}
+                      </div>
+                    ) : <span className="text-subtle">—</span>}
+                  </TableCell>
+                )}
                 <TableCell className="py-0 pr-2">
                   <RowActions label={`Actions for ${r.number ?? 'draft invoice'}`}>
                     <DropdownMenuItem onSelect={() => open(r.id)}><Eye /> Open</DropdownMenuItem>

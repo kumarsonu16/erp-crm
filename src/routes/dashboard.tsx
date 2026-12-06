@@ -57,6 +57,16 @@ export function DashboardPage() {
       return data.items
     },
   })
+  const canPayments = can(permissions, 'payments.view')
+  const pay = useQuery({
+    queryKey: ['dashboard', 'payments-summary'],
+    enabled: canPayments,
+    queryFn: async () => {
+      const { data } = await api.GET('/api/crm/customer-payments/summary')
+      if (!data) throw new Error('Failed to load payment figures')
+      return data
+    },
+  })
   const stock = useQuery({ ...stockQueryOptions(api, false), enabled: canStock })
   const stockSummary = useMemo(() => {
     const rows = stock.data ?? []
@@ -78,7 +88,7 @@ export function DashboardPage() {
     { to: '/inventory/new', label: 'New product', icon: PackagePlus, show: can(permissions, 'products.create') },
   ]
   const shownActions = actions.filter((a) => a.show)
-  const hasTiles = canSales || canQuotes || canPurchases || canStock
+  const hasTiles = canPayments || canSales || canQuotes || canPurchases || canStock
 
   return (
     <Page>
@@ -104,6 +114,15 @@ export function DashboardPage() {
               hint="Uploaded, not yet confirmed"
               tone={(drafts.data ?? 0) > 0 ? 'warning' : 'default'}
               onClick={() => void navigate({ to: '/purchases', search: { status: 'draft' } })}
+            />
+          )}
+          {canPayments && (
+            <StatTile
+              label="Outstanding receivables"
+              value={pay.data ? formatInr(pay.data.outstanding_receivables) : '—'}
+              hint={pay.data ? `Customer credit ${formatInr(pay.data.credit_total)}` : undefined}
+              tone={pay.data && (parseFixed(pay.data.outstanding_receivables) ?? 0n) > 0n ? 'warning' : 'default'}
+              onClick={() => void navigate({ to: '/sales/invoices', search: { payment_status: 'unpaid' } })}
             />
           )}
           {canStock && !canPurchases && <StatTile label="Stock value at avg cost" value={stock.data ? `₹${formatFixed(stockSummary.value)}` : '—'} />}

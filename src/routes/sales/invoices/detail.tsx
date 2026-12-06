@@ -25,7 +25,11 @@ import { formatApiError } from '@/lib/apiError'
 import { can } from '@/lib/can'
 import { formatDate } from '@/lib/date'
 import { ActionError } from '@/lib/recordDetail'
-import { formatMoney } from '@/routes/purchases/money'
+import { formatFixed, formatInr, formatMoney } from '@/routes/purchases/money'
+import { invalidatePayments } from '@/api/payments'
+import { DocPaymentsList, InvoicePaymentChip } from '@/routes/sales/payments/DocPayments'
+import { minMoney } from '@/routes/sales/payments/fixed'
+import { RecordPaymentDialog } from '@/routes/sales/payments/RecordPaymentDialog'
 import { InvoiceStatusBadge } from './StatusBadge'
 
 type Copy = 'original' | 'duplicate' | 'triplicate'
@@ -121,10 +125,16 @@ function InvoiceView({ invoice }: { invoice: Invoice }) {
   const [cancelling, setCancelling] = useState(false)
   const [editingRefs, setEditingRefs] = useState(false)
   const [reason, setReason] = useState('')
+  const [recording, setRecording] = useState(false)
+  const [applying, setApplying] = useState(false)
   const [copy, setCopy] = useState<Copy>('original')
   const canDraft = can(permissions, 'invoices.create')
   const states = useStates()
   const snap = invoice.customer_snapshot ?? {}
+  const showPayments = can(permissions, 'payments.view') && invoice.payments != null
+  const canPay = can(permissions, 'payments.create')
+  const dueNow = (invoice.due ?? '0') !== '0' && Number(invoice.due) > 0
+  const creditUse = minMoney(invoice.customer_credit, invoice.due)
 
   const fail = (e: unknown) => {
     const msg = e instanceof ActionError ? e.message : 'Something went wrong, try again.'
@@ -173,6 +183,19 @@ function InvoiceView({ invoice }: { invoice: Invoice }) {
     },
     onError: fail,
   })
+  const applyCredit = useMutation({
+    mutationFn: async () => {
+      const res = await api.POST('/api/crm/sales-invoices/{invoice_id}/apply-credit', { ...path, body: {} })
+      if (!res.data) throw new ActionError(formatApiError(res.error, res.response.status, 'Could not apply the credit.').message)
+      return res.data
+    },
+    onSuccess: (r) => {
+      setError(null)
+      invalidatePayments(qc)
+      toast.success(`${formatInr(r.applied)} of credit applied`)
+    },
+    onError: fail,
+  })
   const refs = useMutation({
     mutationFn: async (f: RefForm) => {
       const body = Object.fromEntries(Object.entries(f).map(([k, v]) => [k, v.trim() || null]))
@@ -216,7 +239,7 @@ function InvoiceView({ invoice }: { invoice: Invoice }) {
     <div className="mx-auto flex w-full max-w-[1400px] flex-col gap-5">
       <PageHeader
         title={invoice.number ?? 'Draft invoice'}
-        meta={<InvoiceStatusBadge status={status} />}
+        meta={<><InvoiceStatusBadge status={status} />{showPayments && invoice.payment_status && <InvoicePaymentChip status={invoice.payment_status} />}</>}
         description={`${invoice.customer_name} · ${invoice.invoice_date ? formatDate(invoice.invoice_date) : '—'}`}
         back={<div><BackLink to="/sales/invoices">Invoices</BackLink></div>}
         actions={
@@ -310,6 +333,24 @@ function InvoiceView({ invoice }: { invoice: Invoice }) {
         </Table>
       </Card>
       <TotalsPanel totals={invoice} showGst />
+      {showPayments && status === 'issued' && (
+        <Card className="flex flex-col gap-3 p-5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-3 text-sm">
+              <h2 className="text-base font-semibold">Payment</h2>
+              {invoice.payment_status && <InvoicePaymentChip status={invoice.payment_status} />}
+              <span className="text-muted-foreground">Paid {formatInr(invoice.paid)} · Due {formatInr(invoice.due)}</span>
+            </div>
+            {canPay && dueNow && (
+              <div className="flex gap-2">
+                <Button type="button" variant="outline" onClick={() => setRecording(true)}>Record payment</Button>
+                {creditUse > 0n && <Button type="button" variant="outline" disabled={applyCredit.isPending} onClick={() => { setError(null); setApplying(true) }}>Apply credit ₹{formatFixed(creditUse)}</Button>}
+              </div>
+            )}
+          </div>
+          <DocPaymentsList payments={invoice.payments ?? []} />
+        </Card>
+      )}
       {filledRefs.length > 0 && (
         <Card className="p-5">
           <DetailGrid>
@@ -319,6 +360,15 @@ function InvoiceView({ invoice }: { invoice: Invoice }) {
       )}
       {invoice.notes && <p className="text-sm">Notes: {invoice.notes}</p>}
       <WarningsList warnings={invoice.warnings ?? []} />
+      {canPay && <RecordPaymentDialog invoiceId={id} open={recording} onOpenChange={setRecording} />}
+      <ConfirmDialog
+        open={applying}
+        onOpenChange={setApplying}
+        title={`Apply ₹${formatFixed(creditUse)} of credit to ${invoice.number}?`}
+        description="The customer's credit pays this invoice, oldest credit first."
+        confirmLabel="Apply credit"
+        onConfirm={() => applyCredit.mutate()}
+      />
       <ConfirmDialog
         open={issuing}
         onOpenChange={setIssuing}

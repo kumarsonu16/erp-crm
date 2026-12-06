@@ -17,6 +17,7 @@ import { can } from '@/lib/can'
 import { LoadError, loadErrorMessage, useRecordMutations } from '@/lib/recordDetail'
 import { type Customer, customerName, regTypeLabel, typeLabel } from './customer'
 import { CustomerForm } from './CustomerForm'
+import { CustomerPayments } from './CustomerPayments'
 
 type Update = components['schemas']['CustomerUpdate']
 type Address = components['schemas']['Address']
@@ -130,7 +131,10 @@ export function CustomerDetailPage({ id }: { id: string }) {
           </div>
         </Card>
       ) : (
-        <ReadView customer={customer} states={states} company={company} />
+        <>
+          {can(permissions, 'payments.view') && <CustomerPayments customerId={id} />}
+          <ReadView customer={customer} states={states} company={company} />
+        </>
       )}
 
       <ConfirmDialog

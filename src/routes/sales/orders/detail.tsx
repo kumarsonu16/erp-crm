@@ -17,7 +17,11 @@ import { formatApiError } from '@/lib/apiError'
 import { can } from '@/lib/can'
 import { formatDate } from '@/lib/date'
 import { ActionError } from '@/lib/recordDetail'
-import { formatMoney, parseFixed } from '@/routes/purchases/money'
+import { formatFixed, formatInr, formatMoney, parseFixed } from '@/routes/purchases/money'
+import { invalidatePayments } from '@/api/payments'
+import { DocPaymentsList } from '@/routes/sales/payments/DocPayments'
+import { minMoney } from '@/routes/sales/payments/fixed'
+import { RecordPaymentDialog } from '@/routes/sales/payments/RecordPaymentDialog'
 import { InvoiceStatusBadge } from '@/routes/sales/invoices/StatusBadge'
 import { orderToEditorLines } from './toEditorLines'
 import { OrderEditor } from './editor'
@@ -44,6 +48,7 @@ function OrderView({ order, onEdit }: { order: SalesOrder; onEdit: () => void })
   const [cancelling, setCancelling] = useState(false)
   const [closing, setClosing] = useState(false)
   const [reason, setReason] = useState('')
+  const [recording, setRecording] = useState(false)
   const id = order.id
   const viewLines = useMemo(() => orderToEditorLines(order), [order])
   const status = order.status
@@ -57,6 +62,12 @@ function OrderView({ order, onEdit }: { order: SalesOrder; onEdit: () => void })
   const showInvoiceCols = status === 'confirmed' || anyInvoiced
   const nothingToInvoice = order.lines.every((l) => (parseFixed(l.can_invoice_now) ?? 0n) <= 0n)
   const canViewInvoices = can(permissions, 'invoices.view')
+  const showPayments = can(permissions, 'payments.view') && order.payments != null
+  const canPay = can(permissions, 'payments.create')
+  const room = parseFixed(order.room_for_advance) ?? 0n
+  const creditUse = minMoney(order.customer_credit, order.room_for_advance)
+  const appliedToInvoices = (parseFixed(order.received) ?? 0n) - (parseFixed(order.advance) ?? 0n)
+  const openForPay = status === 'confirmed' || status === 'partly_invoiced'
 
   const fail = (e: unknown) => {
     const msg = e instanceof ActionError ? e.message : 'Something went wrong, try again.'
@@ -82,6 +93,20 @@ function OrderView({ order, onEdit }: { order: SalesOrder; onEdit: () => void })
       invalidateSalesOrders(qc)
       if (a === 'reserve' && reservedTotal(o) <= before) toast.info('No stock available to reserve')
       else toast.success(`Order ${o.number} ${DONE[a]}`)
+    },
+    onError: fail,
+  })
+
+  const useCredit = useMutation({
+    mutationFn: async () => {
+      const res = await api.POST('/api/crm/sales-orders/{order_id}/apply-credit', { params: { path: { order_id: id } }, body: {} })
+      if (!res.data) throw new ActionError(formatApiError(res.error, res.response.status, 'Could not use the credit.').message)
+      return res.data
+    },
+    onSuccess: (r) => {
+      setError(null)
+      invalidatePayments(qc)
+      toast.success(`${formatInr(r.applied)} of credit used as advance`)
     },
     onError: fail,
   })
@@ -196,7 +221,27 @@ function OrderView({ order, onEdit }: { order: SalesOrder; onEdit: () => void })
           </ul>
         </Card>
       )}
+      {showPayments && (
+        <Card className="flex flex-col gap-3 p-5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-base font-semibold">Payments</h2>
+            {canPay && openForPay && (
+              <div className="flex gap-2">
+                <Button type="button" variant="outline" onClick={() => setRecording(true)}>Record payment</Button>
+                {creditUse > 0n && room > 0n && (
+                  <Button type="button" variant="outline" disabled={useCredit.isPending} onClick={() => { setError(null); useCredit.mutate() }}>Use credit ₹{formatFixed(creditUse)}</Button>
+                )}
+              </div>
+            )}
+          </div>
+          <p className="text-sm text-muted-foreground">
+            Received {formatInr(order.received)} · Applied to invoices ₹{formatFixed(appliedToInvoices)} · Advance {formatInr(order.advance)}
+          </p>
+          <DocPaymentsList payments={order.payments ?? []} />
+        </Card>
+      )}
       <WarningsList warnings={order.warnings} />
+      {canPay && <RecordPaymentDialog orderId={id} open={recording} onOpenChange={setRecording} />}
       <ConfirmDialog
         open={confirming}
         onOpenChange={setConfirming}
