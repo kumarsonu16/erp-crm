@@ -111,7 +111,7 @@ function RecordForm({ vendorId, billId, onOpenChange }: RecordVendorPaymentDialo
   const over = amountFx !== null && entered > amountFx
   const advance = amountFx !== null && !over ? amountFx - entered : 0n
   const loadError = !!vendId && (open.isError || billQ.isError)
-  const canSave = !!vendId && amountFx !== null && !over && !loadError
+  const canSave = !!vendId && !open.isLoading && amountFx !== null && !over && !loadError
 
   const fillOldest = () => {
     let left = amountFx

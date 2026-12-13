@@ -58,6 +58,25 @@ describe('SettleDialog', () => {
     await waitFor(() => expect(calls[0]?.path).toBe('/api/crm/sales-invoices/d1/settle'))
   })
 
+  it('refreshes the sales invoice list and detail after settling a sales invoice', async () => {
+    const user = userEvent.setup()
+    mockFetch(async () => json({}))
+    const qc = new QueryClient()
+    qc.setQueryData(['sales-invoices', 'list', {}], { items: [] })
+    qc.setQueryData(['sales-invoices', 'detail', 'd1'], { id: 'd1' })
+    render(
+      <QueryClientProvider client={qc}>
+        <AuthContext.Provider value={authValue(['payments.create'])}>
+          <SettleDialog docType="sales_invoice" docId="d1" due="500.00" open onOpenChange={() => {}} />
+        </AuthContext.Provider>
+      </QueryClientProvider>,
+    )
+    await user.type(screen.getByLabelText('Reason'), 'Short pay')
+    await user.click(screen.getByRole('button', { name: 'Settle' }))
+    await waitFor(() => expect(qc.getQueryState(['sales-invoices', 'list', {}])?.isInvalidated).toBe(true))
+    expect(qc.getQueryState(['sales-invoices', 'detail', 'd1'])?.isInvalidated).toBe(true)
+  })
+
   it('shows the server error', async () => {
     const user = userEvent.setup()
     setup('purchase_invoice', () => json({ detail: 'Settle amount exceeds due' }, 409))

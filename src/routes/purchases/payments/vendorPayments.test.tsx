@@ -163,6 +163,19 @@ describe('record vendor payment dialog', () => {
     expect(calls.find((c) => c.method === 'POST')!.body.allocations).toEqual([{ target: 'opening', amount: '800' }])
   })
 
+  it('Save payment stays disabled while the open bills are still loading', async () => {
+    const user = userEvent.setup()
+    let release: () => void = () => {}
+    const gate = new Promise<void>((r) => { release = r })
+    serve({ 'GET /api/crm/vendors/v1/ledger': async () => { await gate; return json(ledger) } })
+    renderAt('/purchases/payments', ['vendor_payments.view', 'vendor_payments.create'], dialog({ vendorId: 'v1' }))
+    await user.type(await screen.findByLabelText('Amount ₹'), '1000')
+    expect(screen.getByRole('button', { name: 'Save payment' })).toBeDisabled()
+    release()
+    await screen.findByLabelText('Apply to PI/26-27/00001')
+    expect(screen.getByRole('button', { name: 'Save payment' })).toBeEnabled()
+  })
+
   it('blocks over-allocation', async () => {
     const user = userEvent.setup()
     serve()

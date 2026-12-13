@@ -16,6 +16,7 @@ import { pdfName, saveBlob } from '@/components/sales/pdf'
 import { TotalsPanel } from '@/components/sales/TotalsPanel'
 import { Button } from '@/components/ui/button'
 import { buttonVariants } from '@/components/ui/button-variants'
+import { Badge } from '@/components/ui/badge'
 import { Card } from '@/components/ui/card'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input, Select, textareaClass } from '@/components/ui/input'
@@ -23,8 +24,10 @@ import { Label } from '@/components/ui/label'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { formatApiError } from '@/lib/apiError'
 import { can } from '@/lib/can'
+import { SettleDialog } from '@/components/app/SettleDialog'
 import { AccountingEntriesPanel } from '@/components/app/AccountingEntriesPanel'
 import { formatDate } from '@/lib/date'
+import { istToday } from '@/lib/dateRange'
 import { ActionError } from '@/lib/recordDetail'
 import { formatFixed, formatInr, formatMoney, parseFixed } from '@/routes/purchases/money'
 import { invalidatePayments } from '@/api/payments'
@@ -128,6 +131,7 @@ function InvoiceView({ invoice }: { invoice: Invoice }) {
   const [reason, setReason] = useState('')
   const [recording, setRecording] = useState(false)
   const [applying, setApplying] = useState(false)
+  const [settling, setSettling] = useState(false)
   const [copy, setCopy] = useState<Copy>('original')
   const canDraft = can(permissions, 'invoices.create')
   const states = useStates()
@@ -136,6 +140,8 @@ function InvoiceView({ invoice }: { invoice: Invoice }) {
   const canPay = can(permissions, 'payments.create')
   const dueNow = (parseFixed(invoice.due) ?? 0n) > 0n
   const creditUse = minMoney(invoice.customer_credit, invoice.due)
+  const settledNow = (parseFixed(invoice.settled) ?? 0n) > 0n
+  const overdue = dueNow && !!invoice.due_date && invoice.due_date < istToday()
 
   const fail = (e: unknown) => {
     const msg = e instanceof ActionError ? e.message : 'Something went wrong, try again.'
@@ -219,6 +225,14 @@ function InvoiceView({ invoice }: { invoice: Invoice }) {
       toast.success('References saved')
     },
     onError: (e) => setRefError(e instanceof ActionError ? e.message : 'Something went wrong, try again.'),
+  })
+  const undoSettle = useMutation({
+    mutationFn: async (settlementId: string) => {
+      const res = await api.POST('/api/crm/settlements/{settlement_id}/undo', { params: { path: { settlement_id: settlementId } }, body: {} })
+      if (!res.response.ok) throw new ActionError(formatApiError(res.error, res.response.status, 'Could not undo the settlement.').message)
+    },
+    onSuccess: () => { setError(null); invalidatePayments(qc); toast.success('Settlement undone') },
+    onError: fail,
   })
   const pdf = useMutation({
     mutationFn: async () => {
@@ -342,16 +356,36 @@ function InvoiceView({ invoice }: { invoice: Invoice }) {
             <div className="flex flex-wrap items-center gap-3 text-sm">
               <h2 className="text-base font-semibold">Payment</h2>
               {invoice.payment_status && <InvoicePaymentChip status={invoice.payment_status} />}
-              <span className="text-muted-foreground">Paid {formatInr(invoice.paid)} · Due {formatInr(invoice.due)}</span>
+              {overdue && <Badge dot variant="destructive">Overdue</Badge>}
+              <span className="text-muted-foreground">Paid {formatInr(invoice.paid)} · Due {formatInr(invoice.due)}{settledNow && <> · Settled for less {formatInr(invoice.settled)}</>}</span>
+              <span className="text-muted-foreground">Due date: {invoice.due_date ? formatDate(invoice.due_date) : '—'}</span>
             </div>
             {canPay && dueNow && (
               <div className="flex gap-2">
                 <Button type="button" variant="outline" onClick={() => setRecording(true)}>Record payment</Button>
+                <Button type="button" variant="outline" onClick={() => setSettling(true)}>Settle for less</Button>
                 {creditUse > 0n && <Button type="button" variant="outline" disabled={applyCredit.isPending} onClick={() => { setError(null); setApplying(true) }}>Apply credit ₹{formatFixed(creditUse)}</Button>}
               </div>
             )}
           </div>
           <DocPaymentsList payments={invoice.payments ?? []} />
+          {(invoice.settlements ?? []).length > 0 && (
+            <div className="flex flex-col gap-1">
+              <h3 className="text-sm font-medium">Settled for less</h3>
+              <ul className="flex flex-col gap-1 text-sm">
+                {(invoice.settlements ?? []).map((st) => (
+                  <li key={st.id} className="flex flex-wrap items-center gap-4">
+                    <span className="w-24 text-muted-foreground">{formatDate(st.created_at)}</span>
+                    <span className="tabular-nums">{formatInr(st.amount)}</span>
+                    <span className="text-muted-foreground">{st.reason ?? ''}</span>
+                    {canPay && !st.reversed_at && (
+                      <Button type="button" variant="ghost" size="sm" disabled={undoSettle.isPending} onClick={() => { setError(null); undoSettle.mutate(st.id) }}>Undo</Button>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
         </Card>
       )}
       {filledRefs.length > 0 && (
@@ -365,6 +399,7 @@ function InvoiceView({ invoice }: { invoice: Invoice }) {
       {status !== 'draft' && <AccountingEntriesPanel invoiceId={id} />}
       <WarningsList warnings={invoice.warnings ?? []} />
       {canPay && <RecordPaymentDialog invoiceId={id} open={recording} onOpenChange={setRecording} />}
+      {canPay && settling && <SettleDialog docType="sales_invoice" docId={id} due={invoice.due ?? '0'} open onOpenChange={setSettling} />}
       <ConfirmDialog
         open={applying}
         onOpenChange={setApplying}

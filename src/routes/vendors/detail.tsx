@@ -20,6 +20,15 @@ import { diffFields, LoadError, loadErrorMessage, useRecordMutations } from '@/l
 import { formatInr } from '../purchases/money'
 import { StatusBadge } from '../purchases/StatusBadge'
 import { BackLink } from '@/components/app/BackLink'
+import { presetPeriod, useLedger } from '@/api/ledger'
+import { useVendorPayments } from '@/api/vendorPayments'
+import { LedgerTab } from '@/components/app/LedgerTab'
+import { OpeningBalanceCard } from '@/components/app/OpeningBalanceCard'
+import { PartyTermsCard } from '@/components/app/PartyTermsCard'
+import { StatGrid, StatTile } from '@/components/app/StatTile'
+import { RecordLink } from '@/components/app/RowActions'
+import { RecordVendorPaymentDialog } from '@/routes/purchases/payments/RecordVendorPaymentDialog'
+import { parseFixed } from '../purchases/money'
 import { PageError, TableStateRows } from '@/components/app/DataStates'
 import { DetailGrid, DetailItem } from '@/components/app/DetailGrid'
 import { Page, PageHeader } from '@/components/app/PageHeader'
@@ -119,6 +128,12 @@ export function VendorDetailPage({ id }: { id: string }) {
   const canDelete = can(permissions, 'vendors.delete')
   const [confirmOpen, setConfirmOpen] = useState(false)
   const [editing, setEditing] = useState(false)
+  const [tab, setTab] = useState<'overview' | 'ledger'>('overview')
+  const [paying, setPaying] = useState(false)
+  const canMoney = can(permissions, 'vendor_payments.view')
+  const canPay = can(permissions, 'vendor_payments.create')
+  const ledger = useLedger('vendor', id, presetPeriod('fy'), canMoney)
+  const history = useVendorPayments({ vendor_id: id, limit: 10 }, canMoney)
 
   const query = useQuery({
     queryKey: ['vendor', id],
@@ -178,6 +193,9 @@ export function VendorDetailPage({ id }: { id: string }) {
         actions={
           !editing && (
             <>
+              {canPay && (
+                <Button onClick={() => setPaying(true)}>Pay vendor</Button>
+              )}
               {canEdit && (
                 <Button variant="outline" onClick={() => setEditing(true)}>
                   <Pencil aria-hidden /> Edit
@@ -230,6 +248,24 @@ export function VendorDetailPage({ id }: { id: string }) {
         </Card>
       ) : (
         <>
+          {canMoney && (
+            <StatGrid>
+              <StatTile label="Due" value={formatInr(ledger.data?.current.due ?? '0')} tone={(parseFixed(ledger.data?.current.due) ?? 0n) > 0n ? 'warning' : 'default'} />
+              <StatTile label="Overdue" value={formatInr(ledger.data?.current.overdue ?? '0')} tone={(parseFixed(ledger.data?.current.overdue) ?? 0n) > 0n ? 'destructive' : 'default'} />
+              <StatTile label="Advance" value={formatInr(ledger.data?.current.advance ?? '0')} />
+            </StatGrid>
+          )}
+          {canMoney && (
+            <div role="tablist" aria-label="Vendor sections" className="flex gap-2">
+              {([['overview', 'Overview'], ['ledger', 'Ledger']] as const).map(([k, label]) => (
+                <Button key={k} type="button" role="tab" aria-selected={tab === k} variant={tab === k ? 'default' : 'outline'} size="sm" onClick={() => setTab(k)}>{label}</Button>
+              ))}
+            </div>
+          )}
+          {tab === 'ledger' && canMoney ? (
+            <LedgerTab partyType="vendor" partyId={id} />
+          ) : (
+          <>
           <Card className="p-5">
             <DetailGrid>
               <DetailItem label="GSTIN">{mono(vendor.gstin)}</DetailItem>
@@ -298,8 +334,36 @@ export function VendorDetailPage({ id }: { id: string }) {
               </Section>
             </div>
           </div>
+          <PartyTermsCard partyType="vendor" partyId={id} party={vendor} />
+          {canMoney && <OpeningBalanceCard partyType="vendor" partyId={id} />}
+          {canMoney && (
+            <Card className="overflow-hidden">
+              <CardHeader><CardTitle>Payments</CardTitle></CardHeader>
+              {(history.data?.items ?? []).length === 0 ? (
+                <p className="p-5 text-sm text-muted-foreground">No payments yet.</p>
+              ) : (
+                <Table>
+                  <TableHeader>
+                    <TableRow><TableHead>Number</TableHead><TableHead>Date</TableHead><TableHead className="text-right">Amount</TableHead></TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {(history.data?.items ?? []).map((p) => (
+                      <TableRow key={p.id}>
+                        <TableCell><RecordLink to="/purchases/payments/$id" params={{ id: p.id }}>{p.number}</RecordLink></TableCell>
+                        <TableCell className="whitespace-nowrap text-muted-foreground">{formatDate(p.payment_date)}</TableCell>
+                        <TableCell className="text-right font-medium tabular-nums">{formatInr(p.amount)}</TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              )}
+            </Card>
+          )}
+          </>
+          )}
         </>
       )}
+      {canPay && paying && <RecordVendorPaymentDialog vendorId={id} open onOpenChange={setPaying} />}
 
       <ConfirmDialog
         open={confirmOpen}

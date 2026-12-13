@@ -45,10 +45,11 @@ export function useVendorPayment(id: string) {
   return useQuery(vendorPaymentQueryOptions(api, id))
 }
 
-export function useVendorPayments(params: VendorPaymentsParams) {
+export function useVendorPayments(params: VendorPaymentsParams, enabled = true) {
   const { api } = useAuth()
   return useQuery({
     queryKey: ['vendor-payments', 'list', params],
+    enabled,
     queryFn: async () => {
       const { data } = await api.GET('/api/crm/vendor-payments', { params: { query: params } })
       if (!data) throw new Error('Failed to load vendor payments')
