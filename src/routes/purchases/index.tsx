@@ -166,6 +166,7 @@ export function PurchasesPage() {
     onSuccess: (_, { kind, row }) => {
       toast.success(kind === 'delete' ? 'Draft deleted' : row.number ? `Invoice ${row.number} cancelled` : 'Invoice cancelled')
       void qc.invalidateQueries({ queryKey: ['purchase-invoice', row.id] })
+      void qc.invalidateQueries({ queryKey: ['journals'] })
     },
     onError: (e) => toast.error(e instanceof ActionError ? e.message : 'Something went wrong, try again.'),
     onSettled: () => qc.invalidateQueries({ queryKey: ['purchase-invoices'] }),

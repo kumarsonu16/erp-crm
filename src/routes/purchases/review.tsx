@@ -521,6 +521,7 @@ function InvoiceForm({
   const [askRetry, setAskRetry] = useState(false)
   const [askDiscard, setAskDiscard] = useState(false)
   const [askCorrect, setAskCorrect] = useState(false)
+  const qc = useQueryClient()
   const correct = useCancelAndCorrect()
   const canCorrect = useCanCorrect()
   const navigate = useNavigate()
@@ -555,6 +556,7 @@ function InvoiceForm({
     const { data, error, response } = await api.POST('/api/crm/purchase-invoices/{invoice_id}/confirm', { params: { path } })
     if (data) {
       toast.success(`Saved as ${data.number}`)
+      void qc.invalidateQueries({ queryKey: ['journals'] })
       onReplaced(data)
       return
     }
