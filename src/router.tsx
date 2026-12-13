@@ -30,6 +30,9 @@ import { UploadPage } from '@/routes/purchases/upload'
 import { InvoiceEditorPage } from '@/routes/sales/invoices/editor'
 import { InvoiceDetailPage } from '@/routes/sales/invoices/detail'
 import { InvoicesPage } from '@/routes/sales/invoices/index'
+import { validateSummarySearch, validateTabSearch } from '@/routes/accounts/summarySearch'
+import { PayablesPage } from '@/routes/purchases/payables'
+import { ReceivablesPage } from '@/routes/sales/receivables'
 import { VendorPaymentDetailPage } from '@/routes/purchases/payments/detail'
 import { VendorPaymentsPage } from '@/routes/purchases/payments/index'
 import { validateVendorPaymentsSearch } from '@/routes/purchases/payments/search'
@@ -96,18 +99,22 @@ const customerNew = createRoute({ getParentRoute: () => shell, path: '/customers
 const customerDetail = createRoute({
   getParentRoute: () => shell,
   path: '/customers/$id',
+  validateSearch: validateTabSearch,
   component: function CustomerDetailRoute() {
     const { id } = customerDetail.useParams()
-    return <CustomerDetailPage key={id} id={id} />
+    const { tab } = customerDetail.useSearch()
+    return <CustomerDetailPage key={id} id={id} initialTab={tab} />
   },
 })
 const vendors = createRoute({ getParentRoute: () => shell, path: '/vendors', component: VendorsPage })
 const vendorDetail = createRoute({
   getParentRoute: () => shell,
   path: '/vendors/$id',
+  validateSearch: validateTabSearch,
   component: function VendorDetailRoute() {
     const { id } = vendorDetail.useParams()
-    return <VendorDetailPage key={id} id={id} />
+    const { tab } = vendorDetail.useSearch()
+    return <VendorDetailPage key={id} id={id} initialTab={tab} />
   },
 })
 const inventory = createRoute({
@@ -244,6 +251,8 @@ const paymentDetail = createRoute({
   },
 })
 const vendorPayments = createRoute({ getParentRoute: () => shell, path: '/purchases/payments', component: VendorPaymentsPage, validateSearch: validateVendorPaymentsSearch })
+const payables = createRoute({ getParentRoute: () => shell, path: '/purchases/payables', component: PayablesPage, validateSearch: validateSummarySearch })
+const receivables = createRoute({ getParentRoute: () => shell, path: '/sales/receivables', component: ReceivablesPage, validateSearch: validateSummarySearch })
 const vendorPaymentDetail = createRoute({
   getParentRoute: () => shell,
   path: '/purchases/payments/$id',
@@ -261,7 +270,7 @@ const fallback = createRoute({
   },
 })
 
-const routeTree = root.addChildren([login, shell.addChildren([index, users, roles, roleDetail, customers, customerNew, customerDetail, purchases, vendors, vendorDetail, inventory, productNew, openingStock, openingStockNew, openingStockDetail, serialLookup, productDetail, purchaseUpload, purchaseReview, brands, categories, hsn, hsnDetail, quotations, quotationNew, quotationDetail, orders, orderNew, orderDetail, invoices, invoiceNew, invoiceEdit, invoiceDetail, payments, paymentDetail, vendorPayments, vendorPaymentDetail, journals, companyProfile]), stockRedirect, fallback])
+const routeTree = root.addChildren([login, shell.addChildren([index, users, roles, roleDetail, customers, customerNew, customerDetail, purchases, vendors, vendorDetail, inventory, productNew, openingStock, openingStockNew, openingStockDetail, serialLookup, productDetail, purchaseUpload, purchaseReview, brands, categories, hsn, hsnDetail, quotations, quotationNew, quotationDetail, orders, orderNew, orderDetail, invoices, invoiceNew, invoiceEdit, invoiceDetail, payments, paymentDetail, vendorPayments, vendorPaymentDetail, payables, receivables, journals, companyProfile]), stockRedirect, fallback])
 export const router = createRouter({ routeTree })
 
 declare module '@tanstack/react-router' {

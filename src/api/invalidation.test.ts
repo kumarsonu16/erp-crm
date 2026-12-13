@@ -19,6 +19,9 @@ describe('journals are refreshed after document actions', () => {
   it('payment changes (record, cancel, refund, apply credit) refresh journals', () => {
     expect(keysInvalidated(invalidatePayments)).toContain('journals')
   })
+  it('customer payment and settlement changes refresh receivables', () => {
+    expect(keysInvalidated(invalidatePayments)).toContain('receivables')
+  })
   it('opening stock changes refresh journals', () => {
     expect(keysInvalidated(invalidateOpeningStock)).toContain('journals')
   })

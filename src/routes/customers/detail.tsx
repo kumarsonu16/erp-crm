@@ -39,7 +39,7 @@ const mono = (x: string | null | undefined): ReactNode => (x ? <span className="
 const mail = (x: string | null | undefined): ReactNode =>
   x ? <a href={`mailto:${x}`} className="text-primary hover:underline">{x}</a> : <Empty />
 
-export function CustomerDetailPage({ id }: { id: string }) {
+export function CustomerDetailPage({ id, initialTab = 'overview' }: { id: string; initialTab?: 'overview' | 'ledger' }) {
   const { api, permissions } = useAuth()
   const qc = useQueryClient()
   const states = useStates()
@@ -47,7 +47,7 @@ export function CustomerDetailPage({ id }: { id: string }) {
   const canDelete = can(permissions, 'customers.delete')
   const [editing, setEditing] = useState(false)
   const [confirmOpen, setConfirmOpen] = useState(false)
-  const [tab, setTab] = useState<'overview' | 'ledger'>('overview')
+  const [tab, setTab] = useState<'overview' | 'ledger'>(initialTab)
   const canMoney = can(permissions, 'payments.view')
 
   const query = useQuery({

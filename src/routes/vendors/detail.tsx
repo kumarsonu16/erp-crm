@@ -121,14 +121,14 @@ function Section({ icon, title, children }: { icon: LucideIcon; title: string; c
   )
 }
 
-export function VendorDetailPage({ id }: { id: string }) {
+export function VendorDetailPage({ id, initialTab = 'overview' }: { id: string; initialTab?: 'overview' | 'ledger' }) {
   const { api, permissions } = useAuth()
   const navigate = useNavigate()
   const canEdit = can(permissions, 'vendors.edit')
   const canDelete = can(permissions, 'vendors.delete')
   const [confirmOpen, setConfirmOpen] = useState(false)
   const [editing, setEditing] = useState(false)
-  const [tab, setTab] = useState<'overview' | 'ledger'>('overview')
+  const [tab, setTab] = useState<'overview' | 'ledger'>(initialTab)
   const [paying, setPaying] = useState(false)
   const canMoney = can(permissions, 'vendor_payments.view')
   const canPay = can(permissions, 'vendor_payments.create')

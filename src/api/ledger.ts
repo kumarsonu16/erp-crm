@@ -54,3 +54,22 @@ export function closingLine(type: PartyType, name: string, closing: string): str
   if (type === 'vendor') return v > 0n ? `You owe ${name} ${abs}` : `${name} owes you ${abs}`
   return v > 0n ? `${name} owes you ${abs}` : `You hold ${abs} for ${name}`
 }
+
+export type PartySummary = components['schemas']['SummaryPage']
+export type PartySummaryRow = components['schemas']['SummaryRow']
+export interface PartySummaryParams { only?: 'due' | 'overdue'; q?: string; limit: number; offset: number }
+
+/** Payables (vendors) or receivables (customers); the keys start with the list name so money actions refresh them. */
+export function usePartySummary(type: PartyType, params: PartySummaryParams) {
+  const { api } = useAuth()
+  return useQuery({
+    queryKey: [type === 'vendor' ? 'payables' : 'receivables', params] as const,
+    placeholderData: (prev) => prev,
+    queryFn: async () => {
+      const query = { ...(params.only ? { only: params.only } : {}), ...(params.q ? { q: params.q } : {}), limit: params.limit, offset: params.offset }
+      const res = type === 'vendor' ? await api.GET('/api/crm/payables', { params: { query } }) : await api.GET('/api/crm/receivables', { params: { query } })
+      if (!res.data) throw new Error('Failed to load the summary')
+      return res.data
+    },
+  })
+}
