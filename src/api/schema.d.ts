@@ -3592,6 +3592,8 @@ export interface components {
             source_label?: string | null;
             /** Source Type */
             source_type: string | null;
+            /** Total */
+            total: string;
         };
         /** JournalLineOut */
         JournalLineOut: {

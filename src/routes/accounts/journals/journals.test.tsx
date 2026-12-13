@@ -15,7 +15,7 @@ const row = (over: Record<string, unknown> = {}) => ({
   source_type: 'sales_invoice', source_id: 'inv1', source_label: 'INV/26-27/00004', total: '11800.00', reverses_id: null, reversed_by_id: null, ...over,
 })
 const entry = (over: Record<string, unknown> = {}) => ({
-  ...row(), posted_at: '2026-12-13T10:00:00', posted_by_id: 'u1',
+  ...row(), posted_at: '2026-12-13T10:00:00', posted_by_id: 'u1', total: '11800.00',
   lines: [
     { account_code: '1100', account_name: 'Accounts Receivable', party_type: 'customer', party_id: 'c1', party_name: 'Ravi Kumar', debit: '11800.00', credit: '0.00' },
     { account_code: '4000', account_name: 'Sales', party_type: null, party_id: null, party_name: null, debit: '0.00', credit: '11800.00' },
@@ -101,7 +101,11 @@ describe('journals list', () => {
 describe('journal sheet carried fixes', () => {
   it('shows the server total instead of summing lines', async () => {
     const user = userEvent.setup()
-    serve([row({ total: '12345.67' })])
+    mockFetch((req) => {
+      const url = new URL(req.url)
+      if (url.pathname === '/api/crm/journals') return json({ items: [row()], total: 1 })
+      return json(entry({ total: '12345.67' }))
+    })
     renderAt('/accounts/journals', ['journals.view'])
     await user.click(await screen.findByText('JV/26-27/00012'))
     const dialog = await screen.findByRole('dialog')

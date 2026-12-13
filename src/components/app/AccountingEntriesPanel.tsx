@@ -15,7 +15,7 @@ export function AccountingEntriesPanel(props: JournalsFor) {
   const { permissions } = useAuth()
   const allowed = can(permissions, 'journals.view')
   const [open, setOpen] = useState(false)
-  const [openId, setOpenId] = useState<{ id: string; total: string } | null>(null)
+  const [openId, setOpenId] = useState<string | null>(null)
   const q = useJournalsFor(props, allowed && open)
   if (!allowed) return null
   const rows = q.data?.items ?? []
@@ -44,7 +44,7 @@ export function AccountingEntriesPanel(props: JournalsFor) {
                 <li key={r.id}>
                   <button
                     type="button"
-                    onClick={() => setOpenId({ id: r.id, total: r.total })}
+                    onClick={() => setOpenId(r.id)}
                     className="flex w-full cursor-pointer flex-wrap items-center gap-x-4 gap-y-1 py-2 text-left hover:bg-muted/40"
                   >
                     <span className="whitespace-nowrap font-medium">{r.number}</span>
@@ -60,7 +60,7 @@ export function AccountingEntriesPanel(props: JournalsFor) {
           )}
         </div>
       )}
-      {openId && <JournalSheet key={openId.id} id={openId.id} total={openId.total} onClose={() => setOpenId(null)} />}
+      {openId && <JournalSheet key={openId} id={openId} onClose={() => setOpenId(null)} />}
     </Card>
   )
 }

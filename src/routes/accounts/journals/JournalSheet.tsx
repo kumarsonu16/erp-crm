@@ -10,8 +10,7 @@ import { formatInr, parseFixed } from '@/routes/purchases/money'
 const blank = (v: string) => (parseFixed(v) ?? 0n) === 0n
 
 /** Side sheet with one journal entry's lines; follows reversal links in place. */
-/** `total` is the server's figure from the list row; a reversal carries the same total as its original. */
-export function JournalSheet({ id, total, onClose }: { id: string; total?: string; onClose: () => void }) {
+export function JournalSheet({ id, onClose }: { id: string; onClose: () => void }) {
   const [current, setCurrent] = useState(id)
   const q = useJournal(current)
   const e = q.data
@@ -62,13 +61,11 @@ export function JournalSheet({ id, total, onClose }: { id: string; total?: strin
                       <TableCell className="text-right tabular-nums">{blank(l.credit) ? '' : formatInr(l.credit)}</TableCell>
                     </TableRow>
                   ))}
-                  {total != null && (
-                    <TableRow>
-                      <TableCell className="font-semibold" colSpan={2}>Total</TableCell>
-                      <TableCell className="text-right font-semibold tabular-nums">{formatInr(total)}</TableCell>
-                      <TableCell className="text-right font-semibold tabular-nums">{formatInr(total)}</TableCell>
-                    </TableRow>
-                  )}
+                  <TableRow>
+                    <TableCell className="font-semibold" colSpan={2}>Total</TableCell>
+                    <TableCell className="text-right font-semibold tabular-nums">{formatInr(e.total)}</TableCell>
+                    <TableCell className="text-right font-semibold tabular-nums">{formatInr(e.total)}</TableCell>
+                  </TableRow>
                 </TableBody>
               </Table>
             </>
