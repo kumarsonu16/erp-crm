@@ -146,6 +146,29 @@ export interface paths {
         patch: operations["patch_brand_api_crm_brands__brand_id__patch"];
         trace?: never;
     };
+    "/api/crm/business-summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Business Summary
+         * @description Needs reports.view. Receivables and payables totals, GST for this month
+         *     and every month of the financial year (April onward, with any credit
+         *     carried forward), cash and bank balances, and the 20 latest cash and bank
+         *     movements. All figures come from the journals; amounts are rupees.
+         */
+        get: operations["get_business_summary_api_crm_business_summary_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/crm/categories": {
         parameters: {
             query?: never;
@@ -2473,10 +2496,56 @@ export interface components {
             /** Status */
             status?: string | null;
         };
+        /** BusinessSummary */
+        BusinessSummary: {
+            /**
+             * As Of
+             * Format: date
+             */
+            as_of: string;
+            cash: components["schemas"]["CashBank"];
+            gst: components["schemas"]["GstMonth"];
+            /** Gst Months */
+            gst_months: components["schemas"]["GstMonth"][];
+            payables: components["schemas"]["DueOverdue"];
+            receivables: components["schemas"]["DueOverdue"];
+            /** Recent Cash */
+            recent_cash: components["schemas"]["CashRow"][];
+        };
         /** CancelRequest */
         CancelRequest: {
             /** Reason */
             reason?: string | null;
+        };
+        /** CashBank */
+        CashBank: {
+            /** Bank */
+            bank: string;
+            /** Cash */
+            cash: string;
+        };
+        /** CashRow */
+        CashRow: {
+            /**
+             * Account
+             * @enum {string}
+             */
+            account: "cash" | "bank";
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /** Label */
+            label: string;
+            /** Money In */
+            money_in: string;
+            /** Money Out */
+            money_out: string;
+            /** Source Id */
+            source_id: string | null;
+            /** Source Type */
+            source_type: string | null;
         };
         /** CatalogAction */
         CatalogAction: {
@@ -3075,6 +3144,13 @@ export interface components {
             /** Due Date */
             due_date: string | null;
         };
+        /** DueOverdue */
+        DueOverdue: {
+            /** Due */
+            due: string;
+            /** Overdue */
+            overdue: string;
+        };
         /**
          * EntryIn
          * @description POST body and PUT body (the PUT replaces all lines).
@@ -3288,6 +3364,19 @@ export interface components {
             sha256: string;
             /** Size Bytes */
             size_bytes: number;
+        };
+        /** GstMonth */
+        GstMonth: {
+            /** Collected */
+            collected: string;
+            /** Credit Carried */
+            credit_carried: string;
+            /** Month */
+            month: string;
+            /** Paid */
+            paid: string;
+            /** To Pay */
+            to_pay: string;
         };
         /** GstinLookupResult */
         GstinLookupResult: {
@@ -7060,6 +7149,51 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    get_business_summary_api_crm_business_summary_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BusinessSummary"];
+                };
+            };
+            /** @description Not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Missing permission */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
             };
         };
     };

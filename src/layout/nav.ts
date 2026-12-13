@@ -8,6 +8,7 @@ import {
   FileText,
   HandCoins,
   LayoutDashboard,
+  LineChart,
   ListTree,
   Percent,
   Receipt,
@@ -23,7 +24,7 @@ import { can } from '@/lib/can'
 
 export type NavTo =
   | '/' | '/users' | '/roles' | '/purchases' | '/purchases/payments' | '/purchases/payables' | '/sales/receivables' | '/vendors' | '/inventory' | '/customers' | '/masters/brands' | '/masters/categories' | '/masters/hsn'
-  | '/sales/quotations' | '/sales/orders' | '/sales/invoices' | '/sales/payments' | '/accounts/journals' | '/settings/company'
+  | '/sales/quotations' | '/sales/orders' | '/sales/invoices' | '/sales/payments' | '/accounts/summary' | '/accounts/journals' | '/settings/company'
 
 export type NavItem = {
   to: NavTo
@@ -61,7 +62,10 @@ export const NAV_GROUPS: NavGroup[] = [
   },
   {
     label: 'Accounts',
-    items: [{ to: '/accounts/journals', label: 'Journals', icon: BookOpen, perm: 'journals.view' }],
+    items: [
+      { to: '/accounts/summary', label: 'Business summary', icon: LineChart, perm: 'reports.view' },
+      { to: '/accounts/journals', label: 'Journals', icon: BookOpen, perm: 'journals.view' },
+    ],
   },
   {
     label: 'Masters',
@@ -94,6 +98,7 @@ export const SEARCHABLE: { label: string; to: string; perm: string; hint: string
   { label: 'Quotations', to: '/sales/quotations', perm: 'quotations.view', hint: 'number or customer' },
   { label: 'Invoices', to: '/sales/invoices', perm: 'invoices.view', hint: 'number, order or customer' },
   { label: 'Payments', to: '/sales/payments', perm: 'payments.view', hint: 'number, reference or customer' },
+  { label: 'Business summary', to: '/accounts/summary', perm: 'reports.view', hint: 'receivables, payables, GST, cash' },
   { label: 'Journals', to: '/accounts/journals', perm: 'journals.view', hint: 'number or narration' },
   { label: 'Customers', to: '/customers', perm: 'customers.view', hint: 'name, Client ID, GSTIN or phone' },
   { label: 'Vendor payments', to: '/purchases/payments', perm: 'vendor_payments.view', hint: 'number, reference or vendor' },
@@ -108,6 +113,7 @@ export const SEARCHABLE: { label: string; to: string; perm: string; hint: string
 const SEGMENT_LABELS: Record<string, string> = {
   sales: 'Sales',
   accounts: 'Accounts',
+  summary: 'Business summary',
   journals: 'Journals',
   masters: 'Masters',
   settings: 'Settings',
