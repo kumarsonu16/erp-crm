@@ -1441,7 +1441,8 @@ export interface paths {
          * Get Invoices
          * @description `q` matches invoice number, customer name and order number. Newest
          *     first; undated drafts sort on top and are left out once `date_from` or
-         *     `date_to` is set. `payment_status` keeps issued invoices only. Without
+         *     `date_to` is set. `payment_status` keeps issued invoices only; "overdue" = due > 0
+         *     past the due date, the other three exclude overdue invoices. Without
          *     payments.view: `due` / `payment_status` are null and filtering by
          *     `payment_status` is 403.
          */
@@ -4060,7 +4061,7 @@ export interface components {
             /** Order Number */
             order_number: string;
             /** Payment Status */
-            payment_status: ("unpaid" | "partly_paid" | "paid") | null;
+            payment_status: ("unpaid" | "partly_paid" | "paid" | "overdue") | null;
             /**
              * Sales Order Id
              * Format: uuid
@@ -11239,7 +11240,7 @@ export interface operations {
         parameters: {
             query?: {
                 status?: ("draft" | "issued" | "cancelled") | null;
-                payment_status?: ("unpaid" | "partly_paid" | "paid") | null;
+                payment_status?: ("unpaid" | "partly_paid" | "paid" | "overdue") | null;
                 customer_id?: string | null;
                 q?: string | null;
                 date_from?: string | null;

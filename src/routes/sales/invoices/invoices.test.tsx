@@ -441,6 +441,18 @@ describe('invoice list', () => {
     await waitFor(() => expect(calls.some((c) => c.search.has('date_from') && c.search.has('date_to'))).toBe(true))
   })
 
+  it('overdue_filter_hits_api_and_row_shows_overdue_chip', async () => {
+    const calls = serve({
+      'GET /api/crm/sales-invoices': () => json({ items: [row('i2', 'INV/26-27/00001', '2026-12-05', 'issued', { payment_status: 'overdue', due: '500.00', due_date: '2026-12-01' })], total: 1 }),
+    })
+    const user = userEvent.setup()
+    renderPage(['invoices.view', 'payments.view'], '/sales/invoices', <InvoicesPage />)
+    expect(await screen.findByText('INV/26-27/00001')).toBeVisible()
+    expect(within(screen.getAllByRole('row')[1]).getByText('Overdue')).toBeVisible()
+    await user.selectOptions(screen.getByLabelText('Payment status'), 'overdue')
+    await waitFor(() => expect(calls.some((c) => c.path === '/api/crm/sales-invoices' && c.search.get('payment_status') === 'overdue')).toBe(true))
+  })
+
   it('row_click_opens_detail', async () => {
     serve({ 'GET /api/crm/sales-invoices': () => json({ items: [row('i1', null, null, 'draft')], total: 1 }) })
     const user = userEvent.setup()
