@@ -654,6 +654,27 @@ export interface paths {
         patch: operations["patch_rate_api_crm_hsn__hsn_id__rates__rate_id__patch"];
         trace?: never;
     };
+    "/api/crm/journals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Journals
+         * @description Newest first. `invoice_id` / `payment_id` return that document's entries
+         *     (reversals included) and the entries of the allocation moves touching it.
+         */
+        get: operations["list_journals_api_crm_journals_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/crm/journals/{entry_id}": {
         parameters: {
             query?: never;
@@ -3567,6 +3588,8 @@ export interface components {
             reverses_id: string | null;
             /** Source Id */
             source_id: string | null;
+            /** Source Label */
+            source_label?: string | null;
             /** Source Type */
             source_type: string | null;
         };
@@ -3582,8 +3605,46 @@ export interface components {
             debit: string;
             /** Party Id */
             party_id: string | null;
+            /** Party Name */
+            party_name?: string | null;
             /** Party Type */
             party_type: string | null;
+        };
+        /** JournalPage */
+        JournalPage: {
+            /** Items */
+            items: components["schemas"]["JournalSummary"][];
+            /** Total */
+            total: number;
+        };
+        /** JournalSummary */
+        JournalSummary: {
+            /**
+             * Entry Date
+             * Format: date
+             */
+            entry_date: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Narration */
+            narration: string;
+            /** Number */
+            number: string;
+            /** Reversed By Id */
+            reversed_by_id: string | null;
+            /** Reverses Id */
+            reverses_id: string | null;
+            /** Source Id */
+            source_id: string | null;
+            /** Source Label */
+            source_label: string | null;
+            /** Source Type */
+            source_type: string | null;
+            /** Total */
+            total: string;
         };
         /** LineIn */
         LineIn: {
@@ -7573,6 +7634,48 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    list_journals_api_crm_journals_get: {
+        parameters: {
+            query?: {
+                date_from?: string | null;
+                date_to?: string | null;
+                account_code?: string | null;
+                source_type?: string | null;
+                source_id?: string | null;
+                invoice_id?: string | null;
+                payment_id?: string | null;
+                q?: string | null;
+                limit?: number;
+                offset?: number;
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JournalPage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
             };
         };
     };

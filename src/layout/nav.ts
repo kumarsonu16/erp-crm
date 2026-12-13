@@ -1,4 +1,5 @@
 import {
+  BookOpen,
   Boxes,
   Building2,
   ClipboardList,
@@ -20,7 +21,7 @@ import { can } from '@/lib/can'
 
 export type NavTo =
   | '/' | '/users' | '/roles' | '/purchases' | '/vendors' | '/inventory' | '/customers' | '/masters/brands' | '/masters/categories' | '/masters/hsn'
-  | '/sales/quotations' | '/sales/orders' | '/sales/invoices' | '/sales/payments' | '/settings/company'
+  | '/sales/quotations' | '/sales/orders' | '/sales/invoices' | '/sales/payments' | '/accounts/journals' | '/settings/company'
 
 export type NavItem = {
   to: NavTo
@@ -54,6 +55,10 @@ export const NAV_GROUPS: NavGroup[] = [
     ],
   },
   {
+    label: 'Accounts',
+    items: [{ to: '/accounts/journals', label: 'Journals', icon: BookOpen, perm: 'journals.view' }],
+  },
+  {
     label: 'Masters',
     items: [
       { to: '/masters/brands', label: 'Brands', icon: Tags, perm: 'brands.view' },
@@ -84,6 +89,7 @@ export const SEARCHABLE: { label: string; to: string; perm: string; hint: string
   { label: 'Quotations', to: '/sales/quotations', perm: 'quotations.view', hint: 'number or customer' },
   { label: 'Invoices', to: '/sales/invoices', perm: 'invoices.view', hint: 'number, order or customer' },
   { label: 'Payments', to: '/sales/payments', perm: 'payments.view', hint: 'number, reference or customer' },
+  { label: 'Journals', to: '/accounts/journals', perm: 'journals.view', hint: 'number or narration' },
   { label: 'Customers', to: '/customers', perm: 'customers.view', hint: 'name, Client ID, GSTIN or phone' },
   { label: 'Purchases', to: '/purchases', perm: 'purchases.view', hint: 'invoice number or vendor' },
   { label: 'Serial numbers', to: '/inventory/serials', perm: 'inventory.view', hint: 'serial or IMEI' },
@@ -93,6 +99,8 @@ export const SEARCHABLE: { label: string; to: string; perm: string; hint: string
 /** Breadcrumb trail derived from the URL path. Record ids collapse to "Details". */
 const SEGMENT_LABELS: Record<string, string> = {
   sales: 'Sales',
+  accounts: 'Accounts',
+  journals: 'Journals',
   masters: 'Masters',
   settings: 'Settings',
   customers: 'Customers',
@@ -116,7 +124,7 @@ const SEGMENT_LABELS: Record<string, string> = {
   edit: 'Edit',
 }
 /** Group segments that have no page of their own. */
-const NON_LINK = new Set(['sales', 'masters', 'settings'])
+const NON_LINK = new Set(['sales', 'accounts', 'masters', 'settings'])
 
 export type Crumb = { label: string; to?: string }
 
