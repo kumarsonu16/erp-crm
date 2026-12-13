@@ -10,6 +10,8 @@ import { SortableHead, useClientSort } from '@/components/app/SortableHead'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import { useAuth } from '@/auth/AuthProvider'
+import { can } from '@/lib/can'
 import { formatDate } from '@/lib/date'
 import { cn } from '@/lib/utils'
 import { formatInr, parseFixed } from '@/routes/purchases/money'
@@ -41,6 +43,8 @@ const COPY = {
 export function PartySummaryList({ type }: { type: PartyType }) {
   const c = COPY[type]
   const navigate = useNavigate()
+  const { permissions } = useAuth()
+  const canOpen = can(permissions, type === 'vendor' ? 'vendors.view' : 'customers.view')
   const search = validateSummarySearch(useSearch({ strict: false }) as Record<string, unknown>)
   const q = search.q ?? ''
   const pageNo = search.page ?? 1
@@ -112,8 +116,11 @@ export function PartySummaryList({ type }: { type: PartyType }) {
               emptyAction={filtered ? <Button variant="outline" size="sm" onClick={clearAll}>Clear filters</Button> : undefined}
             />
             {sorted.map((r) => (
-              <TableRow key={r.party_id} tabIndex={0} className="cursor-pointer" onClick={() => open(r.party_id)} onKeyDown={(e) => e.key === 'Enter' && open(r.party_id)}>
-                <TableCell className="max-w-72 truncate font-medium text-primary">{r.name}</TableCell>
+              <TableRow
+                key={r.party_id}
+                {...(canOpen ? { tabIndex: 0, className: 'cursor-pointer', onClick: () => open(r.party_id), onKeyDown: (e: React.KeyboardEvent) => e.key === 'Enter' && open(r.party_id) } : {})}
+              >
+                <TableCell className={cn('max-w-72 truncate font-medium', canOpen && 'text-primary')}>{r.name}</TableCell>
                 <TableCell className="whitespace-nowrap text-right font-medium tabular-nums">{formatInr(r.due)}</TableCell>
                 <TableCell className={cn('whitespace-nowrap text-right tabular-nums', (parseFixed(r.overdue) ?? 0n) > 0n && 'font-medium text-destructive')}>{formatInr(r.overdue)}</TableCell>
                 <TableCell className="whitespace-nowrap text-right tabular-nums">{formatInr(r.advance)}</TableCell>

@@ -20,30 +20,13 @@ import { formatInr, parseFixed } from './money'
 
 type Bill = components['schemas']['DraftOut']
 
-/** Payment card on a confirmed bill: Paid / Due, status, due date, payments, settlements and the money actions. */
-export function BillPaymentCard({ bill, onChanged }: { bill: Bill; onChanged: (b: Bill) => void }) {
+/** The bill's due date: editable with purchases.edit, plain text otherwise. Shown inside the payment card, or on its own when that card is hidden. */
+export function BillDueDate({ bill, onChanged }: { bill: Bill; onChanged: (b: Bill) => void }) {
   const { api, permissions } = useAuth()
   const qc = useQueryClient()
-  const [recording, setRecording] = useState(false)
-  const [settling, setSettling] = useState(false)
   const [dueEdit, setDueEdit] = useState<string | null>(null)
-  const canCreate = can(permissions, 'vendor_payments.create')
   const canEditDue = can(permissions, 'purchases.edit')
-  const due = parseFixed(bill.due) ?? 0n
-  const advance = parseFixed(bill.vendor_advance) ?? 0n
-  const settled = parseFixed(bill.settled) ?? 0n
-  const owing = due > 0n
   const dueDate = dueEdit ?? bill.due_date ?? ''
-
-  const useAdvance = useMutation({
-    mutationFn: async () => {
-      const { data, error, response } = await api.POST('/api/crm/purchase-invoices/{bill_id}/apply-advance', { params: { path: { bill_id: bill.id } } })
-      if (!data) throw new Error(formatApiError(error, response.status, 'Could not use the advance.').message)
-      return data
-    },
-    onSuccess: (r) => { invalidateVendorPayments(qc); toast.success(`Used advance ${formatInr(r.applied)}`) },
-    onError: (e) => toast.error(e instanceof Error ? e.message : 'Something went wrong, try again.'),
-  })
   const saveDue = useMutation({
     mutationFn: async () => {
       const { data, error, response } = await api.PATCH('/api/crm/purchase-invoices/{invoice_id}/due-date', {
@@ -54,6 +37,46 @@ export function BillPaymentCard({ bill, onChanged }: { bill: Bill; onChanged: (b
       return data
     },
     onSuccess: (b) => { setDueEdit(null); onChanged(b); invalidateVendorPayments(qc); toast.success('Due date saved') },
+    onError: (e) => toast.error(e instanceof Error ? e.message : 'Something went wrong, try again.'),
+  })
+  return (
+    <div className="flex flex-wrap items-end gap-2 text-sm">
+      {canEditDue ? (
+        <>
+          <div className="flex flex-col gap-1">
+            <label htmlFor="bill-due-date" className="text-muted-foreground">Due date</label>
+            <Input id="bill-due-date" type="date" className="w-auto" value={dueDate} onChange={(e) => setDueEdit(e.target.value)} />
+          </div>
+          {dueEdit !== null && dueEdit !== (bill.due_date ?? '') && (
+            <Button type="button" size="sm" variant="outline" disabled={saveDue.isPending} onClick={() => saveDue.mutate()}>Save due date</Button>
+          )}
+        </>
+      ) : (
+        <p><span className="text-muted-foreground">Due date: </span>{bill.due_date ? formatDate(bill.due_date) : '—'}</p>
+      )}
+    </div>
+  )
+}
+
+/** Payment card on a confirmed bill: Paid / Due, status, due date, payments, settlements and the money actions. */
+export function BillPaymentCard({ bill, onChanged }: { bill: Bill; onChanged: (b: Bill) => void }) {
+  const { api, permissions } = useAuth()
+  const qc = useQueryClient()
+  const [recording, setRecording] = useState(false)
+  const [settling, setSettling] = useState(false)
+  const canCreate = can(permissions, 'vendor_payments.create')
+  const due = parseFixed(bill.due) ?? 0n
+  const advance = parseFixed(bill.vendor_advance) ?? 0n
+  const settled = parseFixed(bill.settled) ?? 0n
+  const owing = due > 0n
+
+  const useAdvance = useMutation({
+    mutationFn: async () => {
+      const { data, error, response } = await api.POST('/api/crm/purchase-invoices/{bill_id}/apply-advance', { params: { path: { bill_id: bill.id } } })
+      if (!data) throw new Error(formatApiError(error, response.status, 'Could not use the advance.').message)
+      return data
+    },
+    onSuccess: (r) => { invalidateVendorPayments(qc); toast.success(`Used advance ${formatInr(r.applied)}`) },
     onError: (e) => toast.error(e instanceof Error ? e.message : 'Something went wrong, try again.'),
   })
   const undo = useMutation({
@@ -79,21 +102,7 @@ export function BillPaymentCard({ bill, onChanged }: { bill: Bill; onChanged: (b
           {settled > 0n && <div><dt className="text-muted-foreground">Settled for less</dt><dd className="font-semibold tabular-nums">{formatInr(bill.settled ?? '0')}</dd></div>}
           {advance > 0n && <div><dt className="text-muted-foreground">Advance with vendor</dt><dd className="font-semibold tabular-nums">{formatInr(bill.vendor_advance ?? '0')}</dd></div>}
         </dl>
-        <div className="flex flex-wrap items-end gap-2 text-sm">
-          {canEditDue ? (
-            <>
-              <div className="flex flex-col gap-1">
-                <label htmlFor="bill-due-date" className="text-muted-foreground">Due date</label>
-                <Input id="bill-due-date" type="date" className="w-auto" value={dueDate} onChange={(e) => setDueEdit(e.target.value)} />
-              </div>
-              {dueEdit !== null && dueEdit !== (bill.due_date ?? '') && (
-                <Button type="button" size="sm" variant="outline" disabled={saveDue.isPending} onClick={() => saveDue.mutate()}>Save due date</Button>
-              )}
-            </>
-          ) : (
-            <p><span className="text-muted-foreground">Due date: </span>{bill.due_date ? formatDate(bill.due_date) : '—'}</p>
-          )}
-        </div>
+        <BillDueDate bill={bill} onChanged={onChanged} />
         {canCreate && (
           <div className="flex flex-wrap gap-2">
             {owing && <Button type="button" onClick={() => setRecording(true)}>Record payment</Button>}

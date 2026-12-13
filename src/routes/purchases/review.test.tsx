@@ -1100,4 +1100,24 @@ describe('bill payment card', () => {
     await waitFor(() => expect(calls.find((c) => c.method === 'PATCH')).toBeDefined())
     expect(calls.find((c) => c.method === 'PATCH')).toMatchObject({ path: '/api/crm/purchase-invoices/d1/due-date', body: { due_date: '2026-12-31' } })
   })
+
+  it('without vendor_payments.view the due date is still editable with purchases.edit', async () => {
+    const user = userEvent.setup()
+    const calls = mk(bill({ payments: null, settlements: null, paid: null, due: null, payment_status: null, vendor_advance: null } as Partial<DraftOut>))
+    renderReview([...PERMS, 'purchases.edit'])
+    const input = await screen.findByLabelText('Due date')
+    expect(screen.queryByRole('region', { name: 'Payments' })).toBeNull()
+    await user.clear(input)
+    await user.type(input, '2026-12-31')
+    await user.click(screen.getByRole('button', { name: 'Save due date' }))
+    await waitFor(() => expect(calls.find((c) => c.method === 'PATCH')).toBeDefined())
+    expect(calls.find((c) => c.method === 'PATCH')).toMatchObject({ path: '/api/crm/purchase-invoices/d1/due-date', body: { due_date: '2026-12-31' } })
+  })
+
+  it('without vendor_payments.view or purchases.edit the due date is read-only text', async () => {
+    mk(bill({ payments: null } as Partial<DraftOut>))
+    renderReview(PERMS.filter((p) => p !== 'purchases.edit'))
+    expect(await screen.findByText(/Due date:/)).toBeInTheDocument()
+    expect(screen.queryByLabelText('Due date')).toBeNull()
+  })
 })

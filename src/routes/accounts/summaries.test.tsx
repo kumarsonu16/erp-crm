@@ -80,17 +80,28 @@ describe('payables', () => {
 
   it('opens the vendor Ledger tab on row click', async () => {
     serve()
-    const router = renderAt('/purchases/payables', ['vendor_payments.view'])
+    const router = renderAt('/purchases/payables', ['vendor_payments.view', 'vendors.view'])
     await userEvent.setup().click(await screen.findByText('Shri Infotech'))
     await waitFor(() => expect(router.state.location.pathname).toBe('/vendors/v1'))
     expect(router.state.location.search).toMatchObject({ tab: 'ledger' })
+  })
+
+  it('shows plain, non-clickable names without vendors.view', async () => {
+    serve()
+    const router = renderAt('/purchases/payables', ['vendor_payments.view'])
+    const name = await screen.findByText('Shri Infotech')
+    const row = name.closest('tr')!
+    expect(row).not.toHaveAttribute('tabindex')
+    expect(row.className).not.toContain('cursor-pointer')
+    await userEvent.setup().click(name)
+    expect(router.state.location.pathname).toBe('/purchases/payables')
   })
 })
 
 describe('receivables', () => {
   it('uses Customer wording, the receivables endpoint and the customer ledger link', async () => {
     const calls = serve()
-    const router = renderAt('/sales/receivables?only=overdue', ['payments.view'])
+    const router = renderAt('/sales/receivables?only=overdue', ['payments.view', 'customers.view'])
     expect(await screen.findByText('Shri Infotech')).toBeInTheDocument()
     expect(screen.getByRole('columnheader', { name: /Customer/ })).toBeInTheDocument()
     expect(calls[0].pathname).toBe('/api/crm/receivables')
@@ -98,6 +109,17 @@ describe('receivables', () => {
     await userEvent.setup().click(screen.getByText('Shri Infotech'))
     await waitFor(() => expect(router.state.location.pathname).toBe('/customers/v1'))
     expect(router.state.location.search).toMatchObject({ tab: 'ledger' })
+  })
+})
+
+describe('receivables without customers.view', () => {
+  it('does not link the customer name', async () => {
+    serve()
+    const router = renderAt('/sales/receivables', ['payments.view'])
+    const name = await screen.findByText('Shri Infotech')
+    expect(name.closest('tr')).not.toHaveAttribute('tabindex')
+    await userEvent.setup().click(name)
+    expect(router.state.location.pathname).toBe('/sales/receivables')
   })
 })
 
