@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { createMemoryHistory, createRootRoute, createRoute, createRouter, Outlet, RouterProvider } from '@tanstack/react-router'
-import { render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, vi } from 'vitest'
 import { AuthContext } from '@/auth/AuthProvider'
@@ -95,6 +95,47 @@ describe('journals list', () => {
     expect(within(dialog).getAllByText('₹11,800.00').length).toBeGreaterThanOrEqual(4)
     await user.click(within(dialog).getByRole('button', { name: 'Open the reversing entry' }))
     expect(await within(dialog).findByText(/Reverses/)).toBeInTheDocument()
+  })
+})
+
+describe('journal sheet carried fixes', () => {
+  it('shows the server total instead of summing lines', async () => {
+    const user = userEvent.setup()
+    serve([row({ total: '12345.67' })])
+    renderAt('/accounts/journals', ['journals.view'])
+    await user.click(await screen.findByText('JV/26-27/00012'))
+    const dialog = await screen.findByRole('dialog')
+    const totalRow = (await within(dialog).findByText('Total')).closest('tr')!
+    expect(within(totalRow).getAllByText('₹12,345.67')).toHaveLength(2)
+  })
+
+  it('formats posted_at in local time, not by slicing the UTC string', async () => {
+    vi.stubEnv('TZ', 'Asia/Kolkata')
+    try {
+      const user = userEvent.setup()
+      mockFetch((req) => {
+        const url = new URL(req.url)
+        if (url.pathname === '/api/crm/journals') return json({ items: [row()], total: 1 })
+        return json(entry({ posted_at: '2026-12-13T20:00:00Z' }))
+      })
+      renderAt('/accounts/journals', ['journals.view'])
+      await user.click(await screen.findByText('JV/26-27/00012'))
+      const dialog = await screen.findByRole('dialog')
+      const posted = (await within(dialog).findByText('Posted')).closest('div')!
+      expect(within(posted).getByText('14-12-2026')).toBeVisible()
+    } finally {
+      vi.unstubAllEnvs()
+    }
+  })
+
+  it('Enter on the nested source link does not also open the sheet; Enter on the row does', async () => {
+    serve([row()])
+    renderAt('/accounts/journals', ['journals.view'])
+    const link = await screen.findByRole('link', { name: 'INV/26-27/00004' })
+    fireEvent.keyDown(link, { key: 'Enter' })
+    expect(screen.queryByRole('dialog')).toBeNull()
+    fireEvent.keyDown(link.closest('tr')!, { key: 'Enter' })
+    expect(await screen.findByRole('dialog')).toBeVisible()
   })
 })
 

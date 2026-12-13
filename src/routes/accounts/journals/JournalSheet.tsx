@@ -5,17 +5,17 @@ import { DetailGrid, DetailItem } from '@/components/app/DetailGrid'
 import { Sheet, SheetBody, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { formatDate } from '@/lib/date'
-import { formatFixed, formatInr, parseFixed, sumFixed } from '@/routes/purchases/money'
+import { formatInr, parseFixed } from '@/routes/purchases/money'
 
 const blank = (v: string) => (parseFixed(v) ?? 0n) === 0n
 
 /** Side sheet with one journal entry's lines; follows reversal links in place. */
-export function JournalSheet({ id, onClose }: { id: string; onClose: () => void }) {
+/** `total` is the server's figure from the list row; a reversal carries the same total as its original. */
+export function JournalSheet({ id, total, onClose }: { id: string; total?: string; onClose: () => void }) {
   const [current, setCurrent] = useState(id)
   const q = useJournal(current)
   const e = q.data
   const href = e ? sourceHref(e.source_type, e.source_id) : null
-  const sum = (k: 'debit' | 'credit') => `₹${formatFixed(sumFixed((e?.lines ?? []).map((l) => parseFixed(l[k]))))}`
   return (
     <Sheet open onOpenChange={(o) => !o && onClose()}>
       <SheetContent className="sm:max-w-2xl">
@@ -32,7 +32,7 @@ export function JournalSheet({ id, onClose }: { id: string; onClose: () => void 
                   {e.source_type ? (SOURCE_LABELS[e.source_type] ?? e.source_type) : '—'}
                   {e.source_label && (href ? <> · <Link to={href as '/'} className="font-medium text-primary hover:underline">{e.source_label}</Link></> : <> · {e.source_label}</>)}
                 </DetailItem>
-                <DetailItem label="Posted">{formatDate(e.posted_at.slice(0, 10))}</DetailItem>
+                <DetailItem label="Posted">{formatDate(e.posted_at)}</DetailItem>
                 {e.reverses_id && (
                   <DetailItem label="Reverses" wide>
                     <button type="button" className="cursor-pointer font-medium text-primary hover:underline" onClick={() => setCurrent(e.reverses_id as string)}>Open the entry this reverses</button>
@@ -62,11 +62,13 @@ export function JournalSheet({ id, onClose }: { id: string; onClose: () => void 
                       <TableCell className="text-right tabular-nums">{blank(l.credit) ? '' : formatInr(l.credit)}</TableCell>
                     </TableRow>
                   ))}
-                  <TableRow>
-                    <TableCell className="font-semibold" colSpan={2}>Total</TableCell>
-                    <TableCell className="text-right font-semibold tabular-nums">{sum('debit')}</TableCell>
-                    <TableCell className="text-right font-semibold tabular-nums">{sum('credit')}</TableCell>
-                  </TableRow>
+                  {total != null && (
+                    <TableRow>
+                      <TableCell className="font-semibold" colSpan={2}>Total</TableCell>
+                      <TableCell className="text-right font-semibold tabular-nums">{formatInr(total)}</TableCell>
+                      <TableCell className="text-right font-semibold tabular-nums">{formatInr(total)}</TableCell>
+                    </TableRow>
+                  )}
                 </TableBody>
               </Table>
             </>

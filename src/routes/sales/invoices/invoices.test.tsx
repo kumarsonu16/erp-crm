@@ -598,3 +598,23 @@ describe('invoice detail', () => {
     await waitFor(() => expect(calls.find((c) => c.path.endsWith('/pdf'))?.search.get('copy')).toBe('duplicate'))
   })
 })
+
+const jlist = { items: [{ id: 'j1', number: 'JV/26-27/00001', entry_date: '2026-12-13', narration: 'n', source_type: 'x', source_id: 'y', source_label: null, total: '10.00', reverses_id: null, reversed_by_id: null }], total: 1 }
+
+describe('invoice accounting entries panel', () => {
+  afterEach(() => vi.unstubAllGlobals())
+  it('shows on an issued invoice with invoice_id; not on a draft', async () => {
+    const user = userEvent.setup()
+    const calls = serve({ 'GET /api/crm/sales-invoices/i2': () => json(issued), 'GET /api/crm/journals': () => json(jlist) })
+    renderPage(['invoices.view', 'journals.view'], '/sales/invoices/i2', <InvoiceDetailPage id="i2" />)
+    await user.click(await screen.findByRole('button', { name: 'Accounting entries' }))
+    await screen.findByText('JV/26-27/00001')
+    expect(calls.find((c) => c.path === '/api/crm/journals')!.search.get('invoice_id')).toBe('i2')
+  })
+  it('absent on a draft', async () => {
+    serve()
+    renderPage(['invoices.view', 'journals.view'], '/sales/invoices/i1', <InvoiceDetailPage id="i1" />)
+    await screen.findByRole('heading', { name: 'Draft invoice' })
+    expect(screen.queryByRole('button', { name: 'Accounting entries' })).toBeNull()
+  })
+})

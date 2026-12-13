@@ -980,3 +980,33 @@ describe('ReviewInvoice', () => {
     })
   })
 })
+
+const jlist = { items: [{ id: 'j1', number: 'JV/26-27/00001', entry_date: '2026-12-13', narration: 'n', source_type: 'x', source_id: 'y', source_label: null, total: '10.00', reverses_id: null, reversed_by_id: null }], total: 1 }
+
+describe('purchase accounting entries panel', () => {
+  const mk = (d: DraftOut, searches: URLSearchParams[] = []) => {
+    mockFetch((req) => {
+      const url = new URL(req.url)
+      if (url.pathname === '/api/crm/journals') { searches.push(url.searchParams); return json(jlist) }
+      if (url.pathname === '/api/crm/stock') return json([])
+      if (url.pathname.endsWith('/file')) return new Response('x', { headers: { 'content-type': 'image/png' } })
+      return json(d)
+    })
+    return searches
+  }
+  it('shows on a confirmed purchase with the purchase_invoice source', async () => {
+    const user = userEvent.setup()
+    const searches = mk(draft({ status: 'confirmed', number: 'PI/26-27/00001' }))
+    renderReview([...PERMS, 'journals.view'])
+    await user.click(await screen.findByRole('button', { name: 'Accounting entries' }))
+    await screen.findByText('JV/26-27/00001')
+    expect(searches[0].get('source_type')).toBe('purchase_invoice')
+    expect(searches[0].get('source_id')).toBe('d1')
+  })
+  it('is absent on a draft', async () => {
+    mk(draft())
+    renderReview([...PERMS, 'journals.view'])
+    await screen.findByRole('heading', { name: /Review invoice/ })
+    expect(screen.queryByRole('button', { name: 'Accounting entries' })).toBeNull()
+  })
+})

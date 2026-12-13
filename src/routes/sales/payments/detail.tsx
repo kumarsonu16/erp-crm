@@ -20,6 +20,7 @@ import { Label } from '@/components/ui/label'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { formatApiError } from '@/lib/apiError'
 import { can } from '@/lib/can'
+import { AccountingEntriesPanel } from '@/components/app/AccountingEntriesPanel'
 import { formatDate } from '@/lib/date'
 import { ActionError } from '@/lib/recordDetail'
 import { formatInr, parseFixed } from '@/routes/purchases/money'
@@ -351,6 +352,7 @@ function PaymentView({ payment }: { payment: Payment }) {
         </p>
       )}
 
+      <AccountingEntriesPanel paymentId={payment.id} />
       <ConfirmDialog
         open={removingProof}
         onOpenChange={setRemovingProof}

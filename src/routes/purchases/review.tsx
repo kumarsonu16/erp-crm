@@ -20,6 +20,7 @@ import {
 } from '@/components/ui/alert-dialog'
 import { Badge } from '@/components/ui/badge'
 import { Button, buttonVariants } from '@/components/ui/button'
+import { AccountingEntriesPanel } from '@/components/app/AccountingEntriesPanel'
 import { Card } from '@/components/ui/card'
 import { Input, selectClass } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -850,6 +851,7 @@ export function ReviewInvoice({ id }: { id: string }) {
             setVersion((v) => v + 1)
           }}
         />
+        {draft.status !== 'draft' && <div className="mt-4"><AccountingEntriesPanel sourceType="purchase_invoice" sourceId={draft.id} /></div>}
       </Card>
     </div>
   )

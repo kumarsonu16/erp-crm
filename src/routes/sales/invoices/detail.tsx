@@ -23,6 +23,7 @@ import { Label } from '@/components/ui/label'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { formatApiError } from '@/lib/apiError'
 import { can } from '@/lib/can'
+import { AccountingEntriesPanel } from '@/components/app/AccountingEntriesPanel'
 import { formatDate } from '@/lib/date'
 import { ActionError } from '@/lib/recordDetail'
 import { formatFixed, formatInr, formatMoney, parseFixed } from '@/routes/purchases/money'
@@ -361,6 +362,7 @@ function InvoiceView({ invoice }: { invoice: Invoice }) {
         </Card>
       )}
       {invoice.notes && <p className="text-sm">Notes: {invoice.notes}</p>}
+      {status !== 'draft' && <AccountingEntriesPanel invoiceId={id} />}
       <WarningsList warnings={invoice.warnings ?? []} />
       {canPay && <RecordPaymentDialog invoiceId={id} open={recording} onOpenChange={setRecording} />}
       <ConfirmDialog

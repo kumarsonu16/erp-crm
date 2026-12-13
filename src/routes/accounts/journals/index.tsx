@@ -45,7 +45,7 @@ export function JournalsPage() {
 
   const canAccounts = can(permissions, 'accounts.view')
   const accounts = useAccounts(canAccounts)
-  const [openId, setOpenId] = useState<string | null>(null)
+  const [openRow, setOpenRow] = useState<{ id: string; total: string } | null>(null)
 
   const list = useJournals({
     ...(search.source ? { source_type: search.source } : {}),
@@ -127,7 +127,7 @@ export function JournalsPage() {
             {rows.map((r) => {
               const href = sourceHref(r.source_type, r.source_id)
               return (
-                <TableRow key={r.id} tabIndex={0} className="cursor-pointer" onClick={() => setOpenId(r.id)} onKeyDown={(e) => e.key === 'Enter' && setOpenId(r.id)}>
+                <TableRow key={r.id} tabIndex={0} className="cursor-pointer" onClick={() => setOpenRow({ id: r.id, total: r.total })} onKeyDown={(e) => e.target === e.currentTarget && e.key === 'Enter' && setOpenRow({ id: r.id, total: r.total })}>
                   <TableCell className="whitespace-nowrap font-medium">
                     {r.number}
                     {r.reversed_by_id && <Badge variant="muted" className="ml-2">Reversed</Badge>}
@@ -152,7 +152,7 @@ export function JournalsPage() {
         </Table>
         <Pagination offset={offset} shown={rows.length} total={total} page={pageNo} pageSize={PAGE_SIZE} noun="entries" onPage={(p) => go({ page: p })} />
       </Card>
-      {openId && <JournalSheet key={openId} id={openId} onClose={() => setOpenId(null)} />}
+      {openRow && <JournalSheet key={openRow.id} id={openRow.id} total={openRow.total} onClose={() => setOpenRow(null)} />}
     </Page>
   )
 }
