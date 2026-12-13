@@ -30,6 +30,9 @@ import { UploadPage } from '@/routes/purchases/upload'
 import { InvoiceEditorPage } from '@/routes/sales/invoices/editor'
 import { InvoiceDetailPage } from '@/routes/sales/invoices/detail'
 import { InvoicesPage } from '@/routes/sales/invoices/index'
+import { VendorPaymentDetailPage } from '@/routes/purchases/payments/detail'
+import { VendorPaymentsPage } from '@/routes/purchases/payments/index'
+import { validateVendorPaymentsSearch } from '@/routes/purchases/payments/search'
 import { PaymentDetailPage } from '@/routes/sales/payments/detail'
 import { PaymentsPage } from '@/routes/sales/payments/index'
 import { validatePaymentsSearch } from '@/routes/sales/payments/search'
@@ -240,6 +243,15 @@ const paymentDetail = createRoute({
     return <PaymentDetailPage key={id} id={id} />
   },
 })
+const vendorPayments = createRoute({ getParentRoute: () => shell, path: '/purchases/payments', component: VendorPaymentsPage, validateSearch: validateVendorPaymentsSearch })
+const vendorPaymentDetail = createRoute({
+  getParentRoute: () => shell,
+  path: '/purchases/payments/$id',
+  component: function VendorPaymentDetailRoute() {
+    const { id } = vendorPaymentDetail.useParams()
+    return <VendorPaymentDetailPage key={id} id={id} />
+  },
+})
 const companyProfile = createRoute({ getParentRoute: () => shell, path: '/settings/company', component: CompanyPage })
 const fallback = createRoute({
   getParentRoute: () => root,
@@ -249,7 +261,7 @@ const fallback = createRoute({
   },
 })
 
-const routeTree = root.addChildren([login, shell.addChildren([index, users, roles, roleDetail, customers, customerNew, customerDetail, purchases, vendors, vendorDetail, inventory, productNew, openingStock, openingStockNew, openingStockDetail, serialLookup, productDetail, purchaseUpload, purchaseReview, brands, categories, hsn, hsnDetail, quotations, quotationNew, quotationDetail, orders, orderNew, orderDetail, invoices, invoiceNew, invoiceEdit, invoiceDetail, payments, paymentDetail, journals, companyProfile]), stockRedirect, fallback])
+const routeTree = root.addChildren([login, shell.addChildren([index, users, roles, roleDetail, customers, customerNew, customerDetail, purchases, vendors, vendorDetail, inventory, productNew, openingStock, openingStockNew, openingStockDetail, serialLookup, productDetail, purchaseUpload, purchaseReview, brands, categories, hsn, hsnDetail, quotations, quotationNew, quotationDetail, orders, orderNew, orderDetail, invoices, invoiceNew, invoiceEdit, invoiceDetail, payments, paymentDetail, vendorPayments, vendorPaymentDetail, journals, companyProfile]), stockRedirect, fallback])
 export const router = createRouter({ routeTree })
 
 declare module '@tanstack/react-router' {

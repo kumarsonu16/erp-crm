@@ -73,6 +73,7 @@ function draft(over: Partial<DraftOut> = {}): DraftOut {
     corrected_by_number: null,
     corrects_id: null,
     corrected_by_id: null,
+    overdue: false,
     ...over,
   }
 }
@@ -1000,13 +1001,103 @@ describe('purchase accounting entries panel', () => {
     renderReview([...PERMS, 'journals.view'])
     await user.click(await screen.findByRole('button', { name: 'Accounting entries' }))
     await screen.findByText('JV/26-27/00001')
-    expect(searches[0].get('source_type')).toBe('purchase_invoice')
-    expect(searches[0].get('source_id')).toBe('d1')
+    expect(searches[0].get('bill_id')).toBe('d1')
+    expect(searches[0].get('source_type')).toBeNull()
   })
   it('is absent on a draft', async () => {
     mk(draft())
     renderReview([...PERMS, 'journals.view'])
     await screen.findByRole('heading', { name: /Review invoice/ })
     expect(screen.queryByRole('button', { name: 'Accounting entries' })).toBeNull()
+  })
+})
+
+describe('bill payment card', () => {
+  const bill = (over: Partial<DraftOut> = {}) =>
+    draft({
+      status: 'confirmed', number: 'PI/26-27/00001', due_date: '2026-11-30', paid: '4000.00', settled: '100.00', due: '11004.00', overdue: true, payment_status: 'partly_paid',
+      vendor_advance: '2500.00',
+      vendor: { vendor_id: 'v1', name: 'Digit Computers Pvt Ltd', matched_by: 'name', gstin_differs: false, inactive: false, name_matches: [] },
+      payments: [{ id: 'p1', number: 'VPAY/26-27/00001', payment_date: '2026-12-01', mode: 'upi', amount: '4000.00' }],
+      settlements: [{ id: 's1', doc_type: 'purchase_invoice', doc_id: 'd1', amount: '100.00', reason: 'Rounding', created_at: '2026-12-02T10:00:00', created_by: null }],
+      ...over,
+    } as Partial<DraftOut>)
+  const mk = (d: DraftOut) => {
+    const calls: { method: string; path: string; body: unknown }[] = []
+    mockFetch(async (req) => {
+      const url = new URL(req.url)
+      if (req.method !== 'GET') { const txt = await req.text(); calls.push({ method: req.method, path: url.pathname, body: txt ? JSON.parse(txt) : null }) }
+      if (url.pathname === '/api/crm/stock') return json([])
+      if (url.pathname.endsWith('/file')) return new Response('x', { headers: { 'content-type': 'image/png' } })
+      if (url.pathname === '/api/crm/vendors/v1/ledger') return json({ open_documents: [], current: { due: '0', overdue: '0', advance: '0' } })
+      return json(d)
+    })
+    return calls
+  }
+  const FULL = [...PERMS, 'vendor_payments.view', 'vendor_payments.create']
+
+  it('shows paid, due, status, due date, payments and settlements in owner wording', async () => {
+    mk(bill())
+    renderReview(FULL)
+    const card = (await screen.findByRole('region', { name: 'Payments' }))
+    expect(within(card).getByText('Paid')).toBeInTheDocument()
+    expect(within(card).getAllByText('₹4,000.00').length).toBeGreaterThan(0)
+    expect(within(card).getByText('Due')).toBeInTheDocument()
+    expect(within(card).getByText('₹11,004.00')).toBeInTheDocument()
+    expect(within(card).getByText('Overdue')).toBeInTheDocument()
+    expect(within(card).getByText('VPAY/26-27/00001')).toBeInTheDocument()
+    expect(within(card).getAllByText(/Settled for less/).length).toBeGreaterThan(0)
+    expect(within(card).queryByText(/Debit|Credit/)).toBeNull()
+  })
+
+  it('offers record payment, use advance and settle with create permission', async () => {
+    mk(bill())
+    renderReview(FULL)
+    const card = await screen.findByRole('region', { name: 'Payments' })
+    expect(within(card).getByRole('button', { name: 'Record payment' })).toBeInTheDocument()
+    expect(within(card).getByRole('button', { name: 'Use advance ₹2,500.00' })).toBeInTheDocument()
+    expect(within(card).getByRole('button', { name: 'Settle for less' })).toBeInTheDocument()
+  })
+
+  it('use advance posts apply-advance', async () => {
+    const user = userEvent.setup()
+    const calls = mk(bill())
+    renderReview(FULL)
+    await user.click(await screen.findByRole('button', { name: 'Use advance ₹2,500.00' }))
+    await waitFor(() => expect(calls.some((c) => c.path === '/api/crm/purchase-invoices/d1/apply-advance')).toBe(true))
+  })
+
+  it('hides the card without vendor_payments.view and the buttons without create', async () => {
+    mk(bill({ payments: null }))
+    const { unmount } = renderReview(PERMS)
+    await screen.findByText('PI/26-27/00001')
+    expect(screen.queryByRole('region', { name: 'Payments' })).toBeNull()
+    unmount()
+    mk(bill())
+    renderReview([...PERMS, 'vendor_payments.view'])
+    const card = await screen.findByRole('region', { name: 'Payments' })
+    expect(within(card).queryByRole('button', { name: 'Record payment' })).toBeNull()
+    expect(within(card).queryByRole('button', { name: /Use advance/ })).toBeNull()
+    expect(within(card).queryByRole('button', { name: 'Settle for less' })).toBeNull()
+  })
+
+  it('no buttons when nothing is due; no advance button without advance', async () => {
+    mk(bill({ due: '0.00', paid: '15104.00', payment_status: 'paid', overdue: false, vendor_advance: '0.00' }))
+    renderReview(FULL)
+    const card = await screen.findByRole('region', { name: 'Payments' })
+    expect(within(card).queryByRole('button', { name: 'Record payment' })).toBeNull()
+    expect(within(card).queryByRole('button', { name: /Use advance/ })).toBeNull()
+  })
+
+  it('edits the due date with PATCH', async () => {
+    const user = userEvent.setup()
+    const calls = mk(bill())
+    renderReview([...FULL, 'purchases.edit'])
+    const input = await screen.findByLabelText('Due date')
+    await user.clear(input)
+    await user.type(input, '2026-12-31')
+    await user.click(screen.getByRole('button', { name: 'Save due date' }))
+    await waitFor(() => expect(calls.find((c) => c.method === 'PATCH')).toBeDefined())
+    expect(calls.find((c) => c.method === 'PATCH')).toMatchObject({ path: '/api/crm/purchase-invoices/d1/due-date', body: { due_date: '2026-12-31' } })
   })
 })

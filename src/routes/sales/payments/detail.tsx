@@ -3,7 +3,7 @@ import { Link } from '@tanstack/react-router'
 import { Download, Paperclip, Repeat } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { toast } from 'sonner'
-import { invalidatePayments, MODE_LABEL, parsePaymentError, paymentKey, PaymentError, paymentQueryOptions, SOURCE_LABEL, summaryQueryOptions, type Payment } from '@/api/payments'
+import { invalidatePayments, modeLabel, parsePaymentError, paymentKey, PaymentError, paymentQueryOptions, SOURCE_LABEL, summaryQueryOptions, type Payment } from '@/api/payments'
 import { useAuth } from '@/auth/AuthProvider'
 import { BackLink } from '@/components/app/BackLink'
 import { PageError } from '@/components/app/DataStates'
@@ -32,7 +32,7 @@ type Move = Payment['moves'][number]
 type Alloc = Payment['allocations'][number]
 
 const side = (target: string | null, order: string | null, invoice: string | null, fallback: string) =>
-  target === 'invoice' ? (invoice ?? 'Invoice') : target === 'order' ? `Advance ${order ?? ''}`.trim() : target === 'credit' ? 'Credit' : fallback
+  target === 'invoice' ? (invoice ?? 'Invoice') : target === 'order' ? `Advance ${order ?? ''}`.trim() : target === 'credit' ? 'Credit' : target === 'opening' ? 'Opening balance' : fallback
 
 const time = (iso: string) => {
   const d = new Date(iso)
@@ -57,6 +57,7 @@ function AllocLabel({ a, can: canOpen }: { a: Alloc; can: { invoices: boolean; o
     return canOpen.invoices ? <Link to="/sales/invoices/$id" params={{ id: a.sales_invoice_id }} className="font-medium text-primary hover:underline">{a.invoice_number}</Link> : <span>{a.invoice_number}</span>
   if (a.target === 'order' && a.sales_order_id)
     return <span>Advance on {canOpen.orders ? <Link to="/sales/orders/$id" params={{ id: a.sales_order_id }} className="font-medium text-primary hover:underline">{a.order_number}</Link> : a.order_number}</span>
+  if (a.target === 'opening') return <span>Opening balance</span>
   return <span>Customer credit</span>
 }
 
@@ -224,7 +225,7 @@ function PaymentView({ payment }: { payment: Payment }) {
       <PageHeader
         title={payment.number}
         meta={<><PaymentStatusBadge status={payment.status} />{proofMissing && <ProofMissingChip />}</>}
-        description={`${payment.customer_name} · ${formatDate(payment.payment_date)} · ${MODE_LABEL[payment.mode] ?? payment.mode}${isRefund ? ' · Refund of credit' : ''}`}
+        description={`${payment.customer_name} · ${formatDate(payment.payment_date)} · ${payment.kind === 'opening' ? 'Opening balance' : modeLabel(payment.mode)}${isRefund ? ' · Refund of credit' : ''}`}
         back={<div><BackLink to="/sales/payments">Payments</BackLink></div>}
         actions={
           <>
@@ -256,7 +257,7 @@ function PaymentView({ payment }: { payment: Payment }) {
       <Card className="p-5">
         <DetailGrid>
           <DetailItem label="Amount"><span className="font-semibold tabular-nums">{formatInr(isRefund ? `-${payment.amount}` : payment.amount)}</span></DetailItem>
-          <DetailItem label="Mode">{MODE_LABEL[payment.mode] ?? payment.mode}</DetailItem>
+          <DetailItem label="Mode">{modeLabel(payment.mode)}</DetailItem>
           <DetailItem label="Reference">{payment.reference ?? '—'}</DetailItem>
           <DetailItem label="Recorded">{payment.created_by_name ? `by ${payment.created_by_name} · ` : ''}{formatDate(payment.created_at)}{time(payment.created_at)}</DetailItem>
           <DetailItem label="Customer">

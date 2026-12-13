@@ -5,10 +5,12 @@ import type { ApiClient } from './client'
 export type Payment = components['schemas']['PaymentOut']
 export type PaymentRow = components['schemas']['PaymentRow']
 export type PaymentSummary = components['schemas']['CustomerPaymentSummary']
-export type PaymentMode = Payment['mode']
+export type PaymentMode = NonNullable<Payment['mode']>
 
 export const MODES: [PaymentMode, string][] = [['cash', 'Cash'], ['upi', 'UPI'], ['bank_transfer', 'Bank transfer'], ['cheque', 'Cheque']]
 export const MODE_LABEL: Record<string, string> = Object.fromEntries(MODES)
+/** Mode text; opening-balance holder records have no mode. */
+export const modeLabel = (mode: string | null | undefined) => (mode ? (MODE_LABEL[mode] ?? mode) : '—')
 
 export const SOURCE_LABEL: Record<string, string> = {
   manual: 'Recorded',

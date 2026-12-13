@@ -24,8 +24,9 @@ import { CancelAndCorrectDialog } from './CancelAndCorrectDialog'
 import { SerialsRemovedNote } from './SerialsRemovedNote'
 import { useCancelAndCorrect, useCanCorrect } from './useCancelAndCorrect'
 import { formatInr } from './money'
-import { type PurchasesSearch, type StatusFilter, validatePurchasesSearch } from './search'
+import { type PayStatusFilter, type PurchasesSearch, type StatusFilter, validatePurchasesSearch } from './search'
 import { StatusBadge } from './StatusBadge'
+import { InvoicePaymentChip } from '@/routes/sales/payments/DocPayments'
 
 type Row = components['schemas']['PurchaseInvoiceRow']
 type Pending = { kind: 'delete' | 'cancel'; row: Row } | null
@@ -48,7 +49,8 @@ const RANGE_OPTIONS: [DateRange, string][] = [
   ['30d', 'Last 30 days'],
   ['custom', 'Custom range…'],
 ]
-const COLS = 7
+const COLS = 8
+const PAY_OPTIONS: [PayStatusFilter | '', string][] = [['', 'All payments'], ['unpaid', 'Unpaid'], ['partly_paid', 'Partly paid'], ['paid', 'Paid'], ['overdue', 'Overdue']]
 
 /** Names the invoice in action labels: its number, or a description of the draft. */
 function rowLabel(r: Row): string {
@@ -106,6 +108,7 @@ export function PurchasesPage() {
   const params = {
     status,
     ...(q ? { q } : {}),
+    ...(search.pay ? { payment_status: search.pay } : {}),
     ...rangeToDates(range, search.from, search.to),
     limit: PAGE_SIZE,
     offset,
@@ -210,6 +213,11 @@ export function PurchasesPage() {
               <option key={v} value={v}>{label}</option>
             ))}
           </Select>
+          <Select aria-label="Payment status" value={search.pay ?? ''} onChange={(e) => go({ pay: (e.target.value || undefined) as PayStatusFilter | undefined })}>
+            {PAY_OPTIONS.map(([v, label]) => (
+              <option key={v} value={v}>{label}</option>
+            ))}
+          </Select>
           <Select aria-label="Date" value={range} onChange={(e) => go({ range: e.target.value as DateRange })}>
             {RANGE_OPTIONS.map(([v, label]) => (
               <option key={v} value={v}>{label}</option>
@@ -236,6 +244,7 @@ export function PurchasesPage() {
               <TableHead>Vendor invoice no.</TableHead>
               <TableHead>Invoice date</TableHead>
               <TableHead className="text-right">Total</TableHead>
+              <TableHead>Payment</TableHead>
               <TableHead className="text-right"><span className="sr-only">Actions</span></TableHead>
             </TableRow>
           </TableHeader>
@@ -271,6 +280,7 @@ export function PurchasesPage() {
                 <TableCell className="whitespace-nowrap tabular-nums text-muted-foreground">{r.vendor_invoice_no ?? '—'}</TableCell>
                 <TableCell className="whitespace-nowrap text-muted-foreground">{r.invoice_date ? formatDate(r.invoice_date) : '—'}</TableCell>
                 <TableCell className="whitespace-nowrap text-right font-medium tabular-nums">{r.grand_total == null ? <span className="font-normal text-subtle">—</span> : formatInr(r.grand_total)}</TableCell>
+                <TableCell>{r.status === 'confirmed' && r.payment_status ? <InvoicePaymentChip status={r.payment_status} /> : <span className="text-subtle">—</span>}</TableCell>
                 {/* Buttons handle their own clicks; the row must not also open. */}
                 <TableCell className="py-0 pr-2 text-right" onClick={(e) => e.stopPropagation()}>
                   <RowActions

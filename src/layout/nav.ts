@@ -1,4 +1,5 @@
 import {
+  Banknote,
   BookOpen,
   Boxes,
   Building2,
@@ -20,7 +21,7 @@ import {
 import { can } from '@/lib/can'
 
 export type NavTo =
-  | '/' | '/users' | '/roles' | '/purchases' | '/vendors' | '/inventory' | '/customers' | '/masters/brands' | '/masters/categories' | '/masters/hsn'
+  | '/' | '/users' | '/roles' | '/purchases' | '/purchases/payments' | '/vendors' | '/inventory' | '/customers' | '/masters/brands' | '/masters/categories' | '/masters/hsn'
   | '/sales/quotations' | '/sales/orders' | '/sales/invoices' | '/sales/payments' | '/accounts/journals' | '/settings/company'
 
 export type NavItem = {
@@ -42,6 +43,7 @@ export const NAV_GROUPS: NavGroup[] = [
       { to: '/customers', label: 'Customers', icon: Contact, perm: 'customers.view' },
       { to: '/purchases', label: 'Purchases', icon: Receipt, perm: 'purchases.view' },
       { to: '/vendors', label: 'Vendors', icon: Store, perm: 'vendors.view' },
+      { to: '/purchases/payments', label: 'Vendor payments', icon: Banknote, perm: 'vendor_payments.view' },
       { to: '/inventory', label: 'Inventory', icon: Boxes, perm: 'inventory.view' },
     ],
   },
@@ -91,6 +93,7 @@ export const SEARCHABLE: { label: string; to: string; perm: string; hint: string
   { label: 'Payments', to: '/sales/payments', perm: 'payments.view', hint: 'number, reference or customer' },
   { label: 'Journals', to: '/accounts/journals', perm: 'journals.view', hint: 'number or narration' },
   { label: 'Customers', to: '/customers', perm: 'customers.view', hint: 'name, Client ID, GSTIN or phone' },
+  { label: 'Vendor payments', to: '/purchases/payments', perm: 'vendor_payments.view', hint: 'number, reference or vendor' },
   { label: 'Purchases', to: '/purchases', perm: 'purchases.view', hint: 'invoice number or vendor' },
   { label: 'Serial numbers', to: '/inventory/serials', perm: 'inventory.view', hint: 'serial or IMEI' },
   { label: 'HSN / SAC', to: '/masters/hsn', perm: 'hsn.view', hint: 'code or description' },
@@ -134,7 +137,7 @@ export function breadcrumbs(pathname: string): Crumb[] {
   const out: Crumb[] = []
   parts.forEach((p, i) => {
     const to = '/' + parts.slice(0, i + 1).join('/')
-    const label = SEGMENT_LABELS[p] ?? 'Details'
+    const label = p === 'payments' && parts[0] === 'purchases' ? 'Vendor payments' : (SEGMENT_LABELS[p] ?? 'Details')
     const last = i === parts.length - 1
     out.push({ label, to: last || NON_LINK.has(p) ? undefined : to })
   })

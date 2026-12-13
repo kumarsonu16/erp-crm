@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { invalidateInvoices } from './invoices'
 import { invalidateOpeningStock } from './openingStock'
 import { invalidatePayments } from './payments'
+import { invalidateVendorPayments } from './vendorPayments'
 
 function keysInvalidated(fn: (qc: QueryClient) => void) {
   const qc = new QueryClient()
@@ -20,5 +21,9 @@ describe('journals are refreshed after document actions', () => {
   })
   it('opening stock changes refresh journals', () => {
     expect(keysInvalidated(invalidateOpeningStock)).toContain('journals')
+  })
+  it('vendor payment changes refresh bills, vendors, payables and journals', () => {
+    const keys = keysInvalidated(invalidateVendorPayments)
+    for (const k of ['vendor-payments', 'purchase-invoices', 'purchase-invoice', 'vendors', 'payables', 'journals']) expect(keys).toContain(k)
   })
 })

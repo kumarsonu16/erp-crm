@@ -15,12 +15,26 @@ export const SOURCE_LABELS: Record<string, string> = {
   customer_payment: 'Receipt',
   customer_refund: 'Refund',
   payment_move: 'Advance move',
+  vendor_payment: 'Vendor payment',
+  vendor_payment_move: 'Vendor advance move',
+  party_opening: 'Opening balance',
+  settlement: 'Settlement',
 }
 
 /** Document route for a journal's source; null when the source has no page of its own. */
-export function sourceHref(sourceType: string | null | undefined, sourceId: string | null | undefined): string | null {
+export function sourceHref(
+  sourceType: string | null | undefined,
+  sourceId: string | null | undefined,
+  /** The entry's party, for sources whose own id is not a page (opening balances). */
+  party?: { type: string | null | undefined; id: string | null | undefined },
+): string | null {
   if (!sourceType || !sourceId) return null
   switch (sourceType) {
+    case 'vendor_payment': return `/purchases/payments/${sourceId}`
+    // A move's, settlement's or opening record's id is not a page; only the opening's party is.
+    case 'party_opening':
+      if (!party?.id) return null
+      return party.type === 'vendor' ? `/vendors/${party.id}` : party.type === 'customer' ? `/customers/${party.id}` : null
     case 'purchase_invoice': return `/purchases/${sourceId}`
     case 'opening_stock': return `/inventory/opening-stock/${sourceId}`
     case 'sales_invoice':
@@ -39,6 +53,8 @@ export interface JournalParams {
   source_id?: string
   invoice_id?: string
   payment_id?: string
+  vendor_payment_id?: string
+  bill_id?: string
   q?: string
   limit?: number
   offset?: number
@@ -71,13 +87,15 @@ export function useJournal(id: string | null) {
   })
 }
 
-export type JournalsFor = { sourceType: string; sourceId: string } | { invoiceId: string } | { paymentId: string }
+export type JournalsFor = { sourceType: string; sourceId: string } | { invoiceId: string } | { paymentId: string } | { billId: string } | { vendorPaymentId: string }
 
 /** Entries tied to one document, for the "Accounting entries" panels. */
 export function useJournalsFor(target: JournalsFor, enabled = true) {
   const params: JournalParams =
     'sourceType' in target ? { source_type: target.sourceType, source_id: target.sourceId }
     : 'invoiceId' in target ? { invoice_id: target.invoiceId }
+    : 'billId' in target ? { bill_id: target.billId }
+    : 'vendorPaymentId' in target ? { vendor_payment_id: target.vendorPaymentId }
     : { payment_id: target.paymentId }
   return useJournals({ ...params, limit: 200 }, enabled)
 }

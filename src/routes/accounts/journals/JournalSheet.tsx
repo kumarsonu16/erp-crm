@@ -14,7 +14,8 @@ export function JournalSheet({ id, onClose }: { id: string; onClose: () => void 
   const [current, setCurrent] = useState(id)
   const q = useJournal(current)
   const e = q.data
-  const href = e ? sourceHref(e.source_type, e.source_id) : null
+  const party = e?.lines.find((l) => l.party_id)
+  const href = e ? sourceHref(e.source_type, e.source_id, party ? { type: party.party_type, id: party.party_id } : undefined) : null
   return (
     <Sheet open onOpenChange={(o) => !o && onClose()}>
       <SheetContent className="sm:max-w-2xl">

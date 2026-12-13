@@ -487,6 +487,73 @@ export interface paths {
         patch: operations["patch_customer_api_crm_customers__customer_id__patch"];
         trace?: never;
     };
+    "/api/crm/customers/{customer_id}/ledger": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Customer Ledger
+         * @description Needs payments.view. Same shape as the vendor ledger; positive
+         *     balance = the customer owes you.
+         */
+        get: operations["get_customer_ledger_api_crm_customers__customer_id__ledger_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/crm/customers/{customer_id}/ledger/pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Customer Ledger Pdf
+         * @description Needs payments.view and payments.download.
+         */
+        get: operations["get_customer_ledger_pdf_api_crm_customers__customer_id__ledger_pdf_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/crm/customers/{customer_id}/opening-balance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Put Customer Opening
+         * @description Set the customer's opening balance (`they_owe` | `credit`), or replace
+         *     it while nothing is applied to it (409 otherwise).
+         */
+        put: operations["put_customer_opening_api_crm_customers__customer_id__opening_balance_put"];
+        post?: never;
+        /**
+         * Delete Customer Opening
+         * @description Remove the customer's opening balance (reverses its entry); 409 once
+         *     money is applied to it or drawn from it.
+         */
+        delete: operations["delete_customer_opening_api_crm_customers__customer_id__opening_balance_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/crm/customers/{customer_id}/payment-summary": {
         parameters: {
             query?: never;
@@ -664,7 +731,10 @@ export interface paths {
         /**
          * List Journals
          * @description Newest first. `invoice_id` / `payment_id` return that document's entries
-         *     (reversals included) and the entries of the allocation moves touching it.
+         *     (reversals included) and the entries of the allocation moves touching it;
+         *     `invoice_id` / `bill_id` also its settlements. `vendor_payment_id` is a
+         *     vendor payment's entry and its move entries; `bill_id` a bill's entry,
+         *     the vendor moves touching it and its settlements.
          */
         get: operations["list_journals_api_crm_journals_get"];
         put?: never;
@@ -792,6 +862,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/crm/payables": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Payables
+         * @description Needs vendor_payments.view. Vendors with a due or an advance: due,
+         *     overdue, advance, oldest unpaid bill date; totals cover every match.
+         */
+        get: operations["get_payables_api_crm_payables_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/crm/permissions/catalog": {
         parameters: {
             query?: never;
@@ -856,6 +947,8 @@ export interface paths {
         /**
          * List Purchase Invoices
          * @description Purchase invoices, newest first. `active` = draft + confirmed.
+         *     `payment_status` keeps confirmed bills only; "overdue" = due > 0 past the
+         *     due date, the other three exclude overdue bills.
          */
         get: operations["list_purchase_invoices_api_crm_purchase_invoices_get"];
         put?: never;
@@ -887,6 +980,48 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/crm/purchase-invoices/{bill_id}/apply-advance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Post Apply Advance
+         * @description The vendor's advance pays the confirmed bill, oldest payment first, up
+         *     to its due. 422 when the bill is paid or the vendor has no advance.
+         */
+        post: operations["post_apply_advance_api_crm_purchase_invoices__bill_id__apply_advance_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/crm/purchase-invoices/{bill_id}/settle": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Post Settle Bill
+         * @description Close part of a confirmed bill's due that won't be paid, as a discount
+         *     received (Dr 2000 / Cr 4200). 422 when above the due or nothing is due.
+         */
+        post: operations["post_settle_bill_api_crm_purchase_invoices__bill_id__settle_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/crm/purchase-invoices/{invoice_id}": {
         parameters: {
             query?: never;
@@ -894,7 +1029,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Get Invoice */
+        /**
+         * Get Invoice
+         * @description `payments` (vendor payments with money on the bill) is null without
+         *     vendor_payments.view.
+         */
         get: operations["get_invoice_api_crm_purchase_invoices__invoice_id__get"];
         /** Put Invoice */
         put: operations["put_invoice_api_crm_purchase_invoices__invoice_id__put"];
@@ -968,6 +1107,26 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/api/crm/purchase-invoices/{invoice_id}/due-date": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Patch Due Date
+         * @description Change a confirmed bill's due date (null clears it).
+         */
+        patch: operations["patch_due_date_api_crm_purchase_invoices__invoice_id__due_date_patch"];
         trace?: never;
     };
     "/api/crm/purchase-invoices/{invoice_id}/extract": {
@@ -1196,6 +1355,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/crm/receivables": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Receivables
+         * @description Needs payments.view. Customers with a due or an advance / credit
+         *     (advance = advance on orders + credit).
+         */
+        get: operations["get_receivables_api_crm_receivables_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/crm/roles": {
         parameters: {
             query?: never;
@@ -1418,6 +1598,28 @@ export interface paths {
          */
         put: operations["put_references_api_crm_sales_invoices__invoice_id__references_put"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/crm/sales-invoices/{invoice_id}/settle": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Post Settle Invoice
+         * @description Close part of an issued invoice's due that won't be collected, as a
+         *     discount allowed (Dr 5300 / Cr 1100). 422 when above the due or nothing
+         *     is due.
+         */
+        post: operations["post_settle_invoice_api_crm_sales_invoices__invoice_id__settle_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1716,6 +1918,28 @@ export interface paths {
         patch: operations["patch_serial_api_crm_serials__unit_id__patch"];
         trace?: never;
     };
+    "/api/crm/settlements/{settlement_id}/undo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Post Undo
+         * @description Undo an active settlement while its bill / invoice is still active:
+         *     the entry is reversed and the due returns. Needs `vendor_payments.create`
+         *     for a bill's, `payments.create` for an invoice's.
+         */
+        post: operations["post_undo_api_crm_settlements__settlement_id__undo_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/crm/stock": {
         parameters: {
             query?: never;
@@ -1768,6 +1992,146 @@ export interface paths {
         patch: operations["update_user_api_crm_users__user_id__patch"];
         trace?: never;
     };
+    "/api/crm/vendor-payments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Payments
+         * @description Newest first. `q` matches number, reference and vendor name.
+         */
+        get: operations["get_payments_api_crm_vendor_payments_get"];
+        put?: never;
+        /**
+         * Post Payment
+         * @description Record money paid to a vendor. `allocations` put it on the vendor's
+         *     confirmed bills (up to the due) or the opening balance (up to what is
+         *     due; no `id`); the rest becomes vendor advance. Takes the next `VPAY`
+         *     number.
+         */
+        post: operations["post_payment_api_crm_vendor_payments_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/crm/vendor-payments/{payment_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get One */
+        get: operations["get_one_api_crm_vendor_payments__payment_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/crm/vendor-payments/{payment_id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Post Cancel
+         * @description Cancel a payment (reason required): all its money leaves its bills,
+         *     opening balance and advance; bills become unpaid / partly paid again;
+         *     history is kept and the number stays used.
+         */
+        post: operations["post_cancel_api_crm_vendor_payments__payment_id__cancel_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/crm/vendor-payments/{payment_id}/pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Voucher Pdf
+         * @description Needs vendor_payments.view and vendor_payments.download. Payment
+         *     Voucher PDF; a cancelled payment carries a CANCELLED banner and where
+         *     its money sat before.
+         */
+        get: operations["get_voucher_pdf_api_crm_vendor_payments__payment_id__pdf_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/crm/vendor-payments/{payment_id}/proof": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Proof
+         * @description Stream the proof file inline; gated by `vendor_payments.view`, not
+         *     `files.download`.
+         */
+        get: operations["get_proof_api_crm_vendor_payments__payment_id__proof_get"];
+        /**
+         * Put Proof
+         * @description Attach or replace the proof (PDF, PNG or JPEG, purchase upload size
+         *     limit). Active payments only. A bad file -> 422 at `body.file`.
+         */
+        put: operations["put_proof_api_crm_vendor_payments__payment_id__proof_put"];
+        post?: never;
+        /**
+         * Delete Proof
+         * @description Remove the proof (the stored file is kept). Active payments only.
+         */
+        delete: operations["delete_proof_api_crm_vendor_payments__payment_id__proof_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/crm/vendor-payments/{payment_id}/reallocate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Post Reallocate
+         * @description Move part of the payment's advance onto a confirmed bill of the same
+         *     vendor (within its due) or the opening balance. Money on a bill or the
+         *     opening balance can't be moved (422); cancel the payment instead.
+         */
+        post: operations["post_reallocate_api_crm_vendor_payments__payment_id__reallocate_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/crm/vendors": {
         parameters: {
             query?: never;
@@ -1802,6 +2166,76 @@ export interface paths {
         head?: never;
         /** Patch Vendor */
         patch: operations["patch_vendor_api_crm_vendors__vendor_id__patch"];
+        trace?: never;
+    };
+    "/api/crm/vendors/{vendor_id}/ledger": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Vendor Ledger
+         * @description Needs vendor_payments.view. Statement from journal lines: opening
+         *     balance at `from`, one row per document (moves between advance and bills
+         *     are hidden), closing balance, current due / overdue / advance and the
+         *     open bills. Positive balance = you owe the vendor.
+         */
+        get: operations["get_vendor_ledger_api_crm_vendors__vendor_id__ledger_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/crm/vendors/{vendor_id}/ledger/pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Vendor Ledger Pdf
+         * @description Needs vendor_payments.view and vendor_payments.download.
+         */
+        get: operations["get_vendor_ledger_pdf_api_crm_vendors__vendor_id__ledger_pdf_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/crm/vendors/{vendor_id}/opening-balance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Put Vendor Opening
+         * @description Set the vendor's opening balance (`we_owe` | `advance`), or replace it
+         *     while nothing is applied to it (409 otherwise): the old entry is reversed
+         *     and the new one posted, dated `as_of`.
+         */
+        put: operations["put_vendor_opening_api_crm_vendors__vendor_id__opening_balance_put"];
+        post?: never;
+        /**
+         * Delete Vendor Opening
+         * @description Remove the vendor's opening balance (reverses its entry); 409 once
+         *     money is applied to it or drawn from it.
+         */
+        delete: operations["delete_vendor_opening_api_crm_vendors__vendor_id__opening_balance_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/health": {
@@ -1864,71 +2298,14 @@ export interface components {
             /** State Code */
             state_code?: string | null;
         };
-        /**
-         * AllocIn
-         * @description Part of a receipt applied to one of the customer's open orders
-         *     (advance) or issued invoices.
-         */
-        AllocIn: {
-            /** Amount */
-            amount: number | string;
-            /**
-             * Id
-             * Format: uuid
-             */
-            id: string;
-            /**
-             * Target
-             * @enum {string}
-             */
-            target: "order" | "invoice";
-        };
-        /** AllocationOut */
-        AllocationOut: {
-            /** Amount */
-            amount: string;
-            /**
-             * Created At
-             * Format: date-time
-             */
-            created_at: string;
-            /**
-             * Id
-             * Format: uuid
-             */
-            id: string;
-            /** Invoice Number */
-            invoice_number: string | null;
-            /** Order Number */
-            order_number: string | null;
-            /** Sales Invoice Id */
-            sales_invoice_id: string | null;
-            /** Sales Order Id */
-            sales_order_id: string | null;
-            /**
-             * Source
-             * @enum {string}
-             */
-            source: "manual" | "auto_issue" | "invoice_cancel" | "order_close" | "order_cancel" | "apply_credit" | "reallocate" | "order_edit" | "refund" | "refund_cancel" | "payment_cancel";
-            /**
-             * Target
-             * @enum {string}
-             */
-            target: "order" | "invoice" | "credit";
-        };
-        /**
-         * AppliedOut
-         * @description A receipt's allocation (order / invoice / credit, with the document
-         *     number), or on a refund a receipt it drew from (`receipt`, receipt
-         *     number).
-         */
-        AppliedOut: {
-            /** Amount */
-            amount: string;
-            /** Number */
-            number: string | null;
-            /** Target */
-            target: ("order" | "invoice" | "credit") | "receipt";
+        /** ApplyAdvanceOut */
+        ApplyAdvanceOut: {
+            /** Advance Left */
+            advance_left: string;
+            /** Applied */
+            applied: string;
+            /** Due */
+            due: string;
         };
         /**
          * ApplyCreditIn
@@ -1996,6 +2373,28 @@ export interface components {
             /** Ip */
             ip: string | null;
         };
+        /**
+         * BillPaymentOut
+         * @description Money from one vendor payment on the bill.
+         */
+        BillPaymentOut: {
+            /** Amount */
+            amount: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Mode */
+            mode: ("cash" | "upi" | "bank_transfer" | "cheque") | null;
+            /** Number */
+            number: string;
+            /**
+             * Payment Date
+             * Format: date
+             */
+            payment_date: string;
+        };
         /** Body_attach_invoice_file_api_crm_purchase_invoices__invoice_id__file_post */
         Body_attach_invoice_file_api_crm_purchase_invoices__invoice_id__file_post: {
             /** File */
@@ -2008,6 +2407,11 @@ export interface components {
         };
         /** Body_put_proof_api_crm_customer_payments__payment_id__proof_put */
         Body_put_proof_api_crm_customer_payments__payment_id__proof_put: {
+            /** File */
+            file: string;
+        };
+        /** Body_put_proof_api_crm_vendor_payments__payment_id__proof_put */
+        Body_put_proof_api_crm_vendor_payments__payment_id__proof_put: {
             /** File */
             file: string;
         };
@@ -2295,6 +2699,8 @@ export interface components {
             other_details?: string | null;
             /** Pan */
             pan?: string | null;
+            /** Payment Terms Days */
+            payment_terms_days?: number | null;
             /** Place Of Supply */
             place_of_supply?: string | null;
             /** Registered State Code */
@@ -2307,6 +2713,80 @@ export interface components {
             shipping_same_as_billing: boolean;
             /** Trade Name */
             trade_name?: string | null;
+        };
+        /**
+         * CustomerDetail
+         * @description `opening_balance`: the optional opening balance (null when none);
+         *     `opening_warning`: the customer has invoices dated before its `as_of`.
+         */
+        CustomerDetail: {
+            billing_address: components["schemas"]["Address"] | null;
+            /** Client Id */
+            client_id: string;
+            /** Company Email */
+            company_email: string | null;
+            /** Company Name */
+            company_name: string | null;
+            /** Company Numbers */
+            company_numbers: string[];
+            /** Contact Email */
+            contact_email: string | null;
+            /** Contact Name */
+            contact_name: string | null;
+            /** Contact Numbers */
+            contact_numbers: string[];
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Customer Type */
+            customer_type: string;
+            /** Gst Registration Type */
+            gst_registration_type: string;
+            /** Gst Status */
+            gst_status: string | null;
+            /** Gstin */
+            gstin: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Legal Name */
+            legal_name: string | null;
+            opening_balance?: components["schemas"]["OpeningOut"] | null;
+            /**
+             * Opening Warning
+             * @default false
+             */
+            opening_warning: boolean;
+            /** Other Details */
+            other_details: string | null;
+            /** Pan */
+            pan: string | null;
+            /** Payment Terms Days */
+            payment_terms_days: number | null;
+            /** Place Of Supply */
+            place_of_supply: string | null;
+            /** Place Of Supply Manual */
+            place_of_supply_manual: boolean;
+            /** Registered State Code */
+            registered_state_code: string | null;
+            /** Registration Type Manual */
+            registration_type_manual: boolean;
+            shipping_address: components["schemas"]["Address"] | null;
+            /** Shipping Same As Billing */
+            shipping_same_as_billing: boolean;
+            /** Status */
+            status: string;
+            /** Trade Name */
+            trade_name: string | null;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
         };
         /** CustomerOut */
         CustomerOut: {
@@ -2349,6 +2829,8 @@ export interface components {
             other_details: string | null;
             /** Pan */
             pan: string | null;
+            /** Payment Terms Days */
+            payment_terms_days: number | null;
             /** Place Of Supply */
             place_of_supply: string | null;
             /** Place Of Supply Manual */
@@ -2379,7 +2861,8 @@ export interface components {
         };
         /**
          * CustomerPaymentSummary
-         * @description `outstanding`: Σ due over issued invoices; `advance_on_orders`: money
+         * @description `outstanding`: Σ due over issued invoices plus `opening_due` (what is
+         *     still owed on the opening balance); `advance_on_orders`: money
          *     on the customer's orders; `credit`: unapplied money. `open_invoices`:
          *     issued with due > 0, oldest first; `open_orders`: oldest first;
          *     `history`: the 50 newest receipts and refunds (`history_total`: all of
@@ -2398,6 +2881,8 @@ export interface components {
             open_invoices: components["schemas"]["OpenInvoiceOut"][];
             /** Open Orders */
             open_orders: components["schemas"]["OpenOrderOut"][];
+            /** Opening Due */
+            opening_due: string;
             /** Outstanding */
             outstanding: string;
         };
@@ -2436,6 +2921,8 @@ export interface components {
             other_details?: string | null;
             /** Pan */
             pan?: string | null;
+            /** Payment Terms Days */
+            payment_terms_days?: number | null;
             /** Place Of Supply */
             place_of_supply?: string | null;
             /** Registered State Code */
@@ -2467,11 +2954,8 @@ export interface components {
              * Format: uuid
              */
             id: string;
-            /**
-             * Mode
-             * @enum {string}
-             */
-            mode: "cash" | "upi" | "bank_transfer" | "cheque";
+            /** Mode */
+            mode: ("cash" | "upi" | "bank_transfer" | "cheque") | null;
             /** Number */
             number: string;
             /**
@@ -2506,6 +2990,10 @@ export interface components {
             /** Corrects Number */
             corrects_number: string | null;
             data: components["schemas"]["InvoiceData-Output"];
+            /** Due */
+            due?: string | null;
+            /** Due Date */
+            due_date?: string | null;
             /** Duplicate Of */
             duplicate_of: string | null;
             /** Errors */
@@ -2535,11 +3023,28 @@ export interface components {
             /** Number */
             number: string | null;
             /**
+             * Overdue
+             * @default false
+             */
+            overdue: boolean;
+            /** Paid */
+            paid?: string | null;
+            /** Payment Status */
+            payment_status?: ("unpaid" | "partly_paid" | "paid") | null;
+            /** Payments */
+            payments?: components["schemas"]["BillPaymentOut"][] | null;
+            /** Settled */
+            settled?: string | null;
+            /** Settlements */
+            settlements?: components["schemas"]["SettlementOut"][] | null;
+            /**
              * Status
              * @enum {string}
              */
             status: "draft" | "confirmed" | "cancelled";
             vendor: components["schemas"]["VendorSuggestion"];
+            /** Vendor Advance */
+            vendor_advance?: string | null;
             /** Warnings */
             warnings: components["schemas"]["Issue"][];
         };
@@ -2560,6 +3065,14 @@ export interface components {
             new_vendor: boolean;
             /** Vendor Id */
             vendor_id?: string | null;
+        };
+        /**
+         * DueDateIn
+         * @description `due_date` null clears it.
+         */
+        DueDateIn: {
+            /** Due Date */
+            due_date: string | null;
         };
         /**
          * EntryIn
@@ -2821,12 +3334,9 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "receipt" | "refund";
-            /**
-             * Mode
-             * @enum {string}
-             */
-            mode: "cash" | "upi" | "bank_transfer" | "cheque";
+            kind: "receipt" | "refund" | "opening";
+            /** Mode */
+            mode: ("cash" | "upi" | "bank_transfer" | "cheque") | null;
             /** Number */
             number: string;
             /**
@@ -3321,9 +3831,14 @@ export interface components {
             } | null;
             /**
              * Due
-             * @description grand total - paid; 0 unless issued
+             * @description grand total - paid - settled; 0 unless issued
              */
             due: string | null;
+            /**
+             * Due Date
+             * @description Invoice date + customer payment terms, set at issue
+             */
+            due_date: string | null;
             /** Eway Bill Date */
             eway_bill_date: string | null;
             /** Eway Bill Number */
@@ -3377,6 +3892,16 @@ export interface components {
             sales_order: components["schemas"]["OrderRef"];
             /** Seller State Code */
             seller_state_code: string | null;
+            /**
+             * Settled
+             * @description Σ active settlements (settled for less)
+             */
+            settled: string | null;
+            /**
+             * Settlements
+             * @description Active settlements, oldest first
+             */
+            settlements: components["schemas"]["SettlementOut"][] | null;
             /** Sgst Total */
             sgst_total: string;
             /** Ship To */
@@ -3519,6 +4044,8 @@ export interface components {
             customer_name: string;
             /** Due */
             due: string | null;
+            /** Due Date */
+            due_date: string | null;
             /** Grand Total */
             grand_total: string;
             /**
@@ -3648,6 +4175,85 @@ export interface components {
             /** Total */
             total: string;
         };
+        /** Ledger */
+        Ledger: {
+            /** Closing Balance */
+            closing_balance: string;
+            current: components["schemas"]["LedgerCurrent"];
+            /** Open Documents */
+            open_documents: components["schemas"]["OpenDocument"][];
+            /** Opening Balance */
+            opening_balance: string;
+            party: components["schemas"]["LedgerParty"];
+            period: components["schemas"]["LedgerPeriod"];
+            /** Rows */
+            rows: components["schemas"]["LedgerRow"][];
+        };
+        /** LedgerCurrent */
+        LedgerCurrent: {
+            /** Advance */
+            advance: string;
+            /** Due */
+            due: string;
+            /** Overdue */
+            overdue: string;
+        };
+        /** LedgerParty */
+        LedgerParty: {
+            /** Address */
+            address: string[];
+            /** Gstin */
+            gstin: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "vendor" | "customer";
+            /** Name */
+            name: string;
+        };
+        /** LedgerPeriod */
+        LedgerPeriod: {
+            /**
+             * From
+             * Format: date
+             */
+            from: string;
+            /**
+             * To
+             * Format: date
+             */
+            to: string;
+        };
+        /** LedgerRow */
+        LedgerRow: {
+            /** Balance */
+            balance: string;
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /** Decrease */
+            decrease: string;
+            /** Doc Id */
+            doc_id: string | null;
+            /** Doc Kind */
+            doc_kind: ("purchase_invoice" | "sales_invoice" | "vendor_payment" | "customer_payment") | null;
+            /** Doc Number */
+            doc_number: string | null;
+            /** Doc Type */
+            doc_type: string;
+            /** Increase */
+            increase: string;
+            /** Narration */
+            narration: string;
+        };
         /** LineIn */
         LineIn: {
             /** Notes */
@@ -3742,55 +4348,6 @@ export interface components {
             /** Permissions */
             permissions: string[];
         };
-        /**
-         * MoveOut
-         * @description `from_target` null = money arriving (recorded with the payment, or
-         *     credit given back by a cancelled refund); `to_target` null = money
-         *     leaving (payment cancelled, or paid out by a refund).
-         */
-        MoveOut: {
-            /** Amount */
-            amount: string;
-            /**
-             * Created At
-             * Format: date-time
-             */
-            created_at: string;
-            /** Created By */
-            created_by: string | null;
-            /** Created By Name */
-            created_by_name: string | null;
-            /** From Invoice Id */
-            from_invoice_id: string | null;
-            /** From Invoice Number */
-            from_invoice_number: string | null;
-            /** From Order Id */
-            from_order_id: string | null;
-            /** From Order Number */
-            from_order_number: string | null;
-            /** From Target */
-            from_target: ("order" | "invoice" | "credit") | null;
-            /**
-             * Id
-             * Format: uuid
-             */
-            id: string;
-            /**
-             * Source
-             * @enum {string}
-             */
-            source: "manual" | "auto_issue" | "invoice_cancel" | "order_close" | "order_cancel" | "apply_credit" | "reallocate" | "order_edit" | "refund" | "refund_cancel" | "payment_cancel";
-            /** To Invoice Id */
-            to_invoice_id: string | null;
-            /** To Invoice Number */
-            to_invoice_number: string | null;
-            /** To Order Id */
-            to_order_id: string | null;
-            /** To Order Number */
-            to_order_number: string | null;
-            /** To Target */
-            to_target: ("order" | "invoice" | "credit") | null;
-        };
         /** NameMatch */
         NameMatch: {
             /**
@@ -3800,6 +4357,23 @@ export interface components {
             id: string;
             /** Name */
             name: string;
+        };
+        /** OpenDocument */
+        OpenDocument: {
+            /** Date */
+            date: string | null;
+            /** Due */
+            due: string;
+            /** Due Date */
+            due_date: string | null;
+            /** Id */
+            id: string | null;
+            /** Kind */
+            kind: ("purchase_invoice" | "sales_invoice" | "vendor_payment" | "customer_payment") | null;
+            /** Number */
+            number: string;
+            /** Overdue */
+            overdue: boolean;
         };
         /** OpenInvoiceOut */
         OpenInvoiceOut: {
@@ -3819,6 +4393,8 @@ export interface components {
             number: string;
             /** Paid */
             paid: string;
+            /** Settled */
+            settled: string;
             /** Total */
             total: string;
         };
@@ -3871,6 +4447,63 @@ export interface components {
             /** Reserved Qty */
             reserved_qty: string;
         };
+        /**
+         * OpeningIn
+         * @description PUT body. Vendor: `we_owe` | `advance`; customer: `they_owe` |
+         *     `credit` (422 otherwise). `as_of` dates the journal entry.
+         */
+        OpeningIn: {
+            /** Amount */
+            amount: number | string;
+            /**
+             * As Of
+             * Format: date
+             */
+            as_of: string;
+            /**
+             * Direction
+             * @enum {string}
+             */
+            direction: "we_owe" | "advance" | "they_owe" | "credit";
+        };
+        /**
+         * OpeningOut
+         * @description `due`: still owed on a `we_owe` / `they_owe` balance (0 for advance /
+         *     credit); `used`: money already applied to the due or drawn from the
+         *     advance / credit; `editable`: nothing used, so it may be replaced or
+         *     deleted; `holder_payment_id`: the 'opening' payment holding an advance /
+         *     credit; `warning`: the party has bills / invoices dated before `as_of`
+         *     (the same debt may be counted twice).
+         */
+        OpeningOut: {
+            /** Amount */
+            amount: string;
+            /**
+             * As Of
+             * Format: date
+             */
+            as_of: string;
+            /**
+             * Direction
+             * @enum {string}
+             */
+            direction: "we_owe" | "advance" | "they_owe" | "credit";
+            /** Due */
+            due: string;
+            /** Editable */
+            editable: boolean;
+            /** Holder Payment Id */
+            holder_payment_id: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Used */
+            used: string;
+            /** Warning */
+            warning: boolean;
+        };
         /** OrderInvoiceRef */
         OrderInvoiceRef: {
             /** Grand Total */
@@ -3903,7 +4536,7 @@ export interface components {
         /** PaymentOut */
         PaymentOut: {
             /** Allocations */
-            allocations: components["schemas"]["AllocationOut"][];
+            allocations: components["schemas"]["app__payments__schemas__AllocationOut"][];
             /** Amount */
             amount: string;
             /** Bank Name */
@@ -3943,14 +4576,11 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "receipt" | "refund";
-            /**
-             * Mode
-             * @enum {string}
-             */
-            mode: "cash" | "upi" | "bank_transfer" | "cheque";
+            kind: "receipt" | "refund" | "opening";
+            /** Mode */
+            mode: ("cash" | "upi" | "bank_transfer" | "cheque") | null;
             /** Moves */
-            moves: components["schemas"]["MoveOut"][];
+            moves: components["schemas"]["app__payments__schemas__MoveOut"][];
             /** Notes */
             notes: string | null;
             /** Number */
@@ -3985,7 +4615,7 @@ export interface components {
             /** Amount */
             amount: string;
             /** Applied To */
-            applied_to: components["schemas"]["AppliedOut"][];
+            applied_to: components["schemas"]["app__payments__schemas__AppliedOut"][];
             /**
              * Customer Id
              * Format: uuid
@@ -4002,12 +4632,9 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "receipt" | "refund";
-            /**
-             * Mode
-             * @enum {string}
-             */
-            mode: "cash" | "upi" | "bank_transfer" | "cheque";
+            kind: "receipt" | "refund" | "opening";
+            /** Mode */
+            mode: ("cash" | "upi" | "bank_transfer" | "cheque") | null;
             /** Number */
             number: string;
             /**
@@ -4233,6 +4860,10 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+            /** Due */
+            due?: string | null;
+            /** Due Date */
+            due_date?: string | null;
             /** File Url */
             file_url: string | null;
             /** Grand Total */
@@ -4248,6 +4879,8 @@ export interface components {
             invoice_date: string | null;
             /** Number */
             number: string | null;
+            /** Payment Status */
+            payment_status?: ("unpaid" | "partly_paid" | "paid" | "overdue") | null;
             /**
              * Status
              * @enum {string}
@@ -4564,28 +5197,6 @@ export interface components {
             valid_until: string;
         };
         /**
-         * ReallocateIn
-         * @description Move `amount` of one of the payment's credit / order allocations to
-         *     an open order (advance), an issued invoice or credit. `id`: the order /
-         *     invoice; none for credit.
-         */
-        ReallocateIn: {
-            /** Amount */
-            amount: number | string;
-            /**
-             * From Allocation Id
-             * Format: uuid
-             */
-            from_allocation_id: string;
-            /** Id */
-            id?: string | null;
-            /**
-             * Target
-             * @enum {string}
-             */
-            target: "order" | "invoice" | "credit";
-        };
-        /**
          * ReceiptIn
          * @description POST body. Whatever `allocations` leave of `amount` becomes customer
          *     credit. `payment_date`: not in the future, this or the previous financial
@@ -4596,7 +5207,7 @@ export interface components {
              * Allocations
              * @default []
              */
-            allocations: components["schemas"]["AllocIn"][];
+            allocations: components["schemas"]["app__payments__schemas__AllocIn"][];
             /** Amount */
             amount: number | string;
             /** Bank Name */
@@ -5168,6 +5779,48 @@ export interface components {
             /** Vendor Warranty Until */
             vendor_warranty_until?: string | null;
         };
+        /** SettleIn */
+        SettleIn: {
+            /** Amount */
+            amount: number | string;
+            /** Reason */
+            reason: string;
+        };
+        /**
+         * SettlementOut
+         * @description A bill / invoice closed for less than it was worth.
+         */
+        SettlementOut: {
+            /** Amount */
+            amount: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Created By */
+            created_by: string | null;
+            /**
+             * Doc Id
+             * Format: uuid
+             */
+            doc_id: string;
+            /** Doc Type */
+            doc_type: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Reason */
+            reason: string | null;
+            /** Reversed At */
+            reversed_at?: string | null;
+            /** Reversed By */
+            reversed_by?: string | null;
+            /** Status */
+            status: string;
+        };
         /** SourceLineOut */
         SourceLineOut: {
             /** Date */
@@ -5261,6 +5914,45 @@ export interface components {
             /** Tracking Type */
             tracking_type: string;
         };
+        /** SummaryPage */
+        SummaryPage: {
+            /** Items */
+            items: components["schemas"]["SummaryRow"][];
+            /** Limit */
+            limit: number;
+            /** Offset */
+            offset: number;
+            /** Total */
+            total: number;
+            totals: components["schemas"]["SummaryTotals"];
+        };
+        /** SummaryRow */
+        SummaryRow: {
+            /** Advance */
+            advance: string;
+            /** Due */
+            due: string;
+            /** Name */
+            name: string;
+            /** Oldest Unpaid Date */
+            oldest_unpaid_date: string | null;
+            /** Overdue */
+            overdue: string;
+            /**
+             * Party Id
+             * Format: uuid
+             */
+            party_id: string;
+        };
+        /** SummaryTotals */
+        SummaryTotals: {
+            /** Advance */
+            advance: string;
+            /** Due */
+            due: string;
+            /** Overdue */
+            overdue: string;
+        };
         /** TokenResponse */
         TokenResponse: {
             /** Access Token */
@@ -5270,6 +5962,11 @@ export interface components {
              * @default bearer
              */
             token_type: string;
+        };
+        /** UndoIn */
+        UndoIn: {
+            /** Reason */
+            reason?: string | null;
         };
         /** UnitIn */
         UnitIn: {
@@ -5349,10 +6046,24 @@ export interface components {
             /** Error Type */
             type: string;
         };
-        /** VendorDetail */
+        /**
+         * VendorDetail
+         * @description `opening_balance`: the optional opening balance (null when none);
+         *     `opening_warning`: the vendor has bills dated before its `as_of`.
+         */
         VendorDetail: {
             /** Address */
             address: string | null;
+            /** Bank Account Name */
+            bank_account_name: string | null;
+            /** Bank Account Number */
+            bank_account_number: string | null;
+            /** Bank Ifsc */
+            bank_ifsc: string | null;
+            /** Bank Name */
+            bank_name: string | null;
+            /** Bank Upi */
+            bank_upi: string | null;
             /** Can Delete */
             can_delete: boolean;
             /** City */
@@ -5372,8 +6083,16 @@ export interface components {
             name: string;
             /** Notes */
             notes: string | null;
+            opening_balance?: components["schemas"]["OpeningOut"] | null;
+            /**
+             * Opening Warning
+             * @default false
+             */
+            opening_warning: boolean;
             /** Pan */
             pan: string | null;
+            /** Payment Terms Days */
+            payment_terms_days: number | null;
             /** Phone */
             phone: string | null;
             /** Pin */
@@ -5409,6 +6128,16 @@ export interface components {
         VendorOut: {
             /** Address */
             address: string | null;
+            /** Bank Account Name */
+            bank_account_name: string | null;
+            /** Bank Account Number */
+            bank_account_number: string | null;
+            /** Bank Ifsc */
+            bank_ifsc: string | null;
+            /** Bank Name */
+            bank_name: string | null;
+            /** Bank Upi */
+            bank_upi: string | null;
             /** City */
             city: string | null;
             /** Email */
@@ -5426,6 +6155,8 @@ export interface components {
             notes: string | null;
             /** Pan */
             pan: string | null;
+            /** Payment Terms Days */
+            payment_terms_days: number | null;
             /** Phone */
             phone: string | null;
             /** Pin */
@@ -5436,6 +6167,161 @@ export interface components {
             state_code: string | null;
             /** Status */
             status: string;
+        };
+        /**
+         * VendorPaymentIn
+         * @description POST body. Whatever `allocations` leave of `amount` becomes vendor
+         *     advance. `payment_date`: not in the future, this or the previous
+         *     financial year. `cheque_date` / `bank_name` are kept for cheques only.
+         */
+        VendorPaymentIn: {
+            /**
+             * Allocations
+             * @default []
+             */
+            allocations: components["schemas"]["app__vendor_payments__schemas__AllocIn"][];
+            /** Amount */
+            amount: number | string;
+            /** Bank Name */
+            bank_name?: string | null;
+            /** Cheque Date */
+            cheque_date?: string | null;
+            /**
+             * Mode
+             * @enum {string}
+             */
+            mode: "cash" | "upi" | "bank_transfer" | "cheque";
+            /** Notes */
+            notes?: string | null;
+            /**
+             * Payment Date
+             * Format: date
+             */
+            payment_date: string;
+            /** Reference */
+            reference?: string | null;
+            /**
+             * Vendor Id
+             * Format: uuid
+             */
+            vendor_id: string;
+        };
+        /** VendorPaymentOut */
+        VendorPaymentOut: {
+            /** Allocations */
+            allocations: components["schemas"]["app__vendor_payments__schemas__AllocationOut"][];
+            /** Amount */
+            amount: string;
+            /** Bank Name */
+            bank_name: string | null;
+            /** Cancel Reason */
+            cancel_reason: string | null;
+            /** Cancelled At */
+            cancelled_at: string | null;
+            /** Cancelled By */
+            cancelled_by: string | null;
+            /** Cancelled By Name */
+            cancelled_by_name: string | null;
+            /** Cheque Date */
+            cheque_date: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Created By */
+            created_by: string | null;
+            /** Created By Name */
+            created_by_name: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "payment" | "opening";
+            /** Mode */
+            mode: ("cash" | "upi" | "bank_transfer" | "cheque") | null;
+            /** Moves */
+            moves: components["schemas"]["app__vendor_payments__schemas__MoveOut"][];
+            /** Notes */
+            notes: string | null;
+            /** Number */
+            number: string;
+            /**
+             * Payment Date
+             * Format: date
+             */
+            payment_date: string;
+            proof: components["schemas"]["ProofOut"] | null;
+            /** Proof Missing */
+            proof_missing: boolean;
+            /** Reference */
+            reference: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "active" | "cancelled";
+            /**
+             * Vendor Id
+             * Format: uuid
+             */
+            vendor_id: string;
+            /** Vendor Name */
+            vendor_name: string;
+        };
+        /** VendorPaymentPage */
+        VendorPaymentPage: {
+            /** Items */
+            items: components["schemas"]["VendorPaymentRow"][];
+            /** Total */
+            total: number;
+        };
+        /** VendorPaymentRow */
+        VendorPaymentRow: {
+            /** Amount */
+            amount: string;
+            /** Applied To */
+            applied_to: components["schemas"]["app__vendor_payments__schemas__AppliedOut"][];
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "payment" | "opening";
+            /** Mode */
+            mode: ("cash" | "upi" | "bank_transfer" | "cheque") | null;
+            /** Number */
+            number: string;
+            /**
+             * Payment Date
+             * Format: date
+             */
+            payment_date: string;
+            /** Proof Missing */
+            proof_missing: boolean;
+            /** Reference */
+            reference: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "active" | "cancelled";
+            /**
+             * Vendor Id
+             * Format: uuid
+             */
+            vendor_id: string;
+            /** Vendor Name */
+            vendor_name: string;
         };
         /** VendorRef */
         VendorRef: {
@@ -5475,6 +6361,16 @@ export interface components {
         VendorUpdate: {
             /** Address */
             address?: string | null;
+            /** Bank Account Name */
+            bank_account_name?: string | null;
+            /** Bank Account Number */
+            bank_account_number?: string | null;
+            /** Bank Ifsc */
+            bank_ifsc?: string | null;
+            /** Bank Name */
+            bank_name?: string | null;
+            /** Bank Upi */
+            bank_upi?: string | null;
             /** City */
             city?: string | null;
             /** Email */
@@ -5487,6 +6383,8 @@ export interface components {
             notes?: string | null;
             /** Pan */
             pan?: string | null;
+            /** Payment Terms Days */
+            payment_terms_days?: number | null;
             /** Phone */
             phone?: string | null;
             /** Pin */
@@ -5513,12 +6411,269 @@ export interface components {
             reason?: string | null;
         };
         /**
+         * AllocIn
+         * @description Part of a receipt applied to one of the customer's open orders
+         *     (advance) or issued invoices (`id` required), or to the customer's
+         *     opening balance (no `id`).
+         */
+        app__payments__schemas__AllocIn: {
+            /** Amount */
+            amount: number | string;
+            /** Id */
+            id?: string | null;
+            /**
+             * Target
+             * @enum {string}
+             */
+            target: "order" | "invoice" | "opening";
+        };
+        /** AllocationOut */
+        app__payments__schemas__AllocationOut: {
+            /** Amount */
+            amount: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Invoice Number */
+            invoice_number: string | null;
+            /** Order Number */
+            order_number: string | null;
+            /** Sales Invoice Id */
+            sales_invoice_id: string | null;
+            /** Sales Order Id */
+            sales_order_id: string | null;
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "manual" | "auto_issue" | "invoice_cancel" | "order_close" | "order_cancel" | "apply_credit" | "reallocate" | "order_edit" | "refund" | "refund_cancel" | "payment_cancel";
+            /**
+             * Target
+             * @enum {string}
+             */
+            target: "order" | "invoice" | "credit" | "opening";
+        };
+        /**
+         * AppliedOut
+         * @description A receipt's allocation (order / invoice / credit, with the document
+         *     number), or on a refund a receipt it drew from (`receipt`, receipt
+         *     number).
+         */
+        app__payments__schemas__AppliedOut: {
+            /** Amount */
+            amount: string;
+            /** Number */
+            number: string | null;
+            /** Target */
+            target: ("order" | "invoice" | "credit" | "opening") | "receipt";
+        };
+        /**
          * CancelIn
          * @description `reason` is required (422 when missing or blank).
          */
         app__payments__schemas__CancelIn: {
             /** Reason */
             reason?: string | null;
+        };
+        /**
+         * MoveOut
+         * @description `from_target` null = money arriving (recorded with the payment, or
+         *     credit given back by a cancelled refund); `to_target` null = money
+         *     leaving (payment cancelled, or paid out by a refund).
+         */
+        app__payments__schemas__MoveOut: {
+            /** Amount */
+            amount: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Created By */
+            created_by: string | null;
+            /** Created By Name */
+            created_by_name: string | null;
+            /** From Invoice Id */
+            from_invoice_id: string | null;
+            /** From Invoice Number */
+            from_invoice_number: string | null;
+            /** From Order Id */
+            from_order_id: string | null;
+            /** From Order Number */
+            from_order_number: string | null;
+            /** From Target */
+            from_target: ("order" | "invoice" | "credit" | "opening") | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "manual" | "auto_issue" | "invoice_cancel" | "order_close" | "order_cancel" | "apply_credit" | "reallocate" | "order_edit" | "refund" | "refund_cancel" | "payment_cancel";
+            /** To Invoice Id */
+            to_invoice_id: string | null;
+            /** To Invoice Number */
+            to_invoice_number: string | null;
+            /** To Order Id */
+            to_order_id: string | null;
+            /** To Order Number */
+            to_order_number: string | null;
+            /** To Target */
+            to_target: ("order" | "invoice" | "credit" | "opening") | null;
+        };
+        /**
+         * ReallocateIn
+         * @description Move `amount` of one of the payment's credit / order allocations to
+         *     an open order (advance), an issued invoice, the opening balance or
+         *     credit. `id`: the order / invoice; none for credit / opening.
+         */
+        app__payments__schemas__ReallocateIn: {
+            /** Amount */
+            amount: number | string;
+            /**
+             * From Allocation Id
+             * Format: uuid
+             */
+            from_allocation_id: string;
+            /** Id */
+            id?: string | null;
+            /**
+             * Target
+             * @enum {string}
+             */
+            target: "order" | "invoice" | "credit" | "opening";
+        };
+        /**
+         * AllocIn
+         * @description Part of a payment applied to one of the vendor's confirmed bills, or
+         *     to the vendor's opening balance (`id` is then ignored / omitted).
+         */
+        app__vendor_payments__schemas__AllocIn: {
+            /** Amount */
+            amount: number | string;
+            /** Id */
+            id?: string | null;
+            /**
+             * Target
+             * @enum {string}
+             */
+            target: "bill" | "opening";
+        };
+        /** AllocationOut */
+        app__vendor_payments__schemas__AllocationOut: {
+            /** Amount */
+            amount: string;
+            /** Bill Number */
+            bill_number: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Purchase Invoice Id */
+            purchase_invoice_id: string | null;
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "manual" | "auto_confirm" | "bill_cancel" | "apply_advance" | "reallocate" | "payment_cancel";
+            /**
+             * Target
+             * @enum {string}
+             */
+            target: "bill" | "opening" | "advance";
+        };
+        /**
+         * AppliedOut
+         * @description A payment's allocation: bill (with its number), opening balance or
+         *     advance.
+         */
+        app__vendor_payments__schemas__AppliedOut: {
+            /** Amount */
+            amount: string;
+            /** Number */
+            number: string | null;
+            /**
+             * Target
+             * @enum {string}
+             */
+            target: "bill" | "opening" | "advance";
+        };
+        /**
+         * MoveOut
+         * @description `from_target` null = money arriving (recorded with the payment);
+         *     `to_target` null = money leaving (payment cancelled).
+         */
+        app__vendor_payments__schemas__MoveOut: {
+            /** Amount */
+            amount: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Created By */
+            created_by: string | null;
+            /** Created By Name */
+            created_by_name: string | null;
+            /** From Bill Id */
+            from_bill_id: string | null;
+            /** From Bill Number */
+            from_bill_number: string | null;
+            /** From Target */
+            from_target: ("bill" | "opening" | "advance") | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "manual" | "auto_confirm" | "bill_cancel" | "apply_advance" | "reallocate" | "payment_cancel";
+            /** To Bill Id */
+            to_bill_id: string | null;
+            /** To Bill Number */
+            to_bill_number: string | null;
+            /** To Target */
+            to_target: ("bill" | "opening" | "advance") | null;
+        };
+        /**
+         * ReallocateIn
+         * @description Move `amount` of the payment's advance allocation onto a confirmed bill
+         *     (`id` = the bill) or the opening balance (no `id`).
+         */
+        app__vendor_payments__schemas__ReallocateIn: {
+            /** Amount */
+            amount: number | string;
+            /**
+             * From Allocation Id
+             * Format: uuid
+             */
+            from_allocation_id: string;
+            /** Id */
+            id?: string | null;
+            /**
+             * Target
+             * @enum {string}
+             */
+            target: "bill" | "opening" | "advance";
         };
     };
     responses: never;
@@ -6262,7 +7417,7 @@ export interface operations {
     get_payments_api_crm_customer_payments_get: {
         parameters: {
             query?: {
-                kind?: ("receipt" | "refund") | null;
+                kind?: ("receipt" | "refund" | "opening") | null;
                 mode?: ("cash" | "upi" | "bank_transfer" | "cheque") | null;
                 customer_id?: string | null;
                 date_from?: string | null;
@@ -6740,7 +7895,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["ReallocateIn"];
+                "application/json": components["schemas"]["app__payments__schemas__ReallocateIn"];
             };
         };
         responses: {
@@ -7050,7 +8205,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["CustomerOut"];
+                    "application/json": components["schemas"]["CustomerDetail"];
                 };
             };
             /** @description Validation Error */
@@ -7133,6 +8288,233 @@ export interface operations {
                 content?: never;
             };
             /** @description Invalid input; field errors carry loc ['body', field] */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_customer_ledger_api_crm_customers__customer_id__ledger_get: {
+        parameters: {
+            query?: {
+                /** @description Start date (default: start of this FY) */
+                from?: string | null;
+                /** @description End date (default: today, IST) */
+                to?: string | null;
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                customer_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Ledger"];
+                };
+            };
+            /** @description Not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Missing permission */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Party not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 'from' is after 'to' */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_customer_ledger_pdf_api_crm_customers__customer_id__ledger_pdf_get: {
+        parameters: {
+            query?: {
+                /** @description Start date (default: start of this FY) */
+                from?: string | null;
+                /** @description End date (default: today, IST) */
+                to?: string | null;
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                customer_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": unknown;
+                };
+            };
+            /** @description Not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Missing permission */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Party not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 'from' is after 'to' */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description PDF engine is not available on this server */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    put_customer_opening_api_crm_customers__customer_id__opening_balance_put: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                customer_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OpeningIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OpeningOut"];
+                };
+            };
+            /** @description Missing permission */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Party (or, on delete, its opening balance) not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Money is already applied to it or drawn from it */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Direction doesn't fit the party, or invalid amount */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    delete_customer_opening_api_crm_customers__customer_id__opening_balance_delete: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                customer_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Missing permission */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Party (or, on delete, its opening balance) not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Money is already applied to it or drawn from it */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Direction doesn't fit the party, or invalid amount */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -7649,6 +9031,8 @@ export interface operations {
                 source_id?: string | null;
                 invoice_id?: string | null;
                 payment_id?: string | null;
+                vendor_payment_id?: string | null;
+                bill_id?: string | null;
                 q?: string | null;
                 limit?: number;
                 offset?: number;
@@ -8056,6 +9440,63 @@ export interface operations {
             };
         };
     };
+    get_payables_api_crm_payables_get: {
+        parameters: {
+            query?: {
+                /** @description Only parties with a due / an overdue amount */
+                only?: ("due" | "overdue") | null;
+                /** @description Party name contains */
+                q?: string | null;
+                limit?: number;
+                offset?: number;
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SummaryPage"];
+                };
+            };
+            /** @description Not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Missing permission */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Party not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 'from' is after 'to' */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     permission_catalog_api_crm_permissions_catalog_get: {
         parameters: {
             query?: never;
@@ -8269,6 +9710,7 @@ export interface operations {
                 q?: string | null;
                 date_from?: string | null;
                 date_to?: string | null;
+                payment_status?: ("unpaid" | "partly_paid" | "paid" | "overdue") | null;
                 limit?: number;
                 offset?: number;
             };
@@ -8377,6 +9819,114 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
+            };
+        };
+    };
+    post_apply_advance_api_crm_purchase_invoices__bill_id__apply_advance_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                bill_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApplyAdvanceOut"];
+                };
+            };
+            /** @description Missing permission */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Bill not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Payment status doesn't allow this */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid date, amounts or allocation targets */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    post_settle_bill_api_crm_purchase_invoices__bill_id__settle_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                bill_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SettleIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SettlementOut"];
+                };
+            };
+            /** @description Missing permission */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Document or settlement not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The document's status doesn't allow this */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Amount above the due, or no reason */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -8641,6 +10191,48 @@ export interface operations {
                 content?: never;
             };
             /** @description Blocking errors: {detail: {errors: [Issue]}} */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    patch_due_date_api_crm_purchase_invoices__invoice_id__due_date_patch: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                invoice_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DueDateIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DraftOut"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not a confirmed bill */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -9374,6 +10966,63 @@ export interface operations {
                 content?: never;
             };
             /** @description Invalid lines, expired quotation or company not set up */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_receivables_api_crm_receivables_get: {
+        parameters: {
+            query?: {
+                /** @description Only parties with a due / an overdue amount */
+                only?: ("due" | "overdue") | null;
+                /** @description Party name contains */
+                q?: string | null;
+                limit?: number;
+                offset?: number;
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SummaryPage"];
+                };
+            };
+            /** @description Not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Missing permission */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Party not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 'from' is after 'to' */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -10124,6 +11773,62 @@ export interface operations {
                 content?: never;
             };
             /** @description Invalid lines, quantities or serials */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    post_settle_invoice_api_crm_sales_invoices__invoice_id__settle_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                invoice_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SettleIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SettlementOut"];
+                };
+            };
+            /** @description Missing permission */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Document or settlement not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The document's status doesn't allow this */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Amount above the due, or no reason */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -11029,6 +12734,62 @@ export interface operations {
             };
         };
     };
+    post_undo_api_crm_settlements__settlement_id__undo_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                settlement_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["UndoIn"] | null;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SettlementOut"];
+                };
+            };
+            /** @description Missing permission */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Document or settlement not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The document's status doesn't allow this */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Amount above the due, or no reason */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     list_stock_api_crm_stock_get: {
         parameters: {
             query?: {
@@ -11169,6 +12930,499 @@ export interface operations {
             };
         };
     };
+    get_payments_api_crm_vendor_payments_get: {
+        parameters: {
+            query?: {
+                kind?: ("payment" | "opening") | null;
+                mode?: ("cash" | "upi" | "bank_transfer" | "cheque") | null;
+                vendor_id?: string | null;
+                date_from?: string | null;
+                date_to?: string | null;
+                proof_missing?: boolean | null;
+                status?: ("active" | "cancelled") | null;
+                q?: string | null;
+                limit?: number;
+                offset?: number;
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VendorPaymentPage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    post_payment_api_crm_vendor_payments_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VendorPaymentIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VendorPaymentOut"];
+                };
+            };
+            /** @description Missing permission */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Payment not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Payment status doesn't allow this */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid date, amounts or allocation targets */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_one_api_crm_vendor_payments__payment_id__get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                payment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VendorPaymentOut"];
+                };
+            };
+            /** @description Missing permission */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Payment not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Payment status doesn't allow this */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid date, amounts or allocation targets */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    post_cancel_api_crm_vendor_payments__payment_id__cancel_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                payment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["app__payments__schemas__CancelIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VendorPaymentOut"];
+                };
+            };
+            /** @description Missing permission */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Payment not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Payment status doesn't allow this */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid date, amounts or allocation targets */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_voucher_pdf_api_crm_vendor_payments__payment_id__pdf_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                payment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": unknown;
+                };
+            };
+            /** @description Not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Missing permission */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Payment not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description PDF engine is not available on this server */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_proof_api_crm_vendor_payments__payment_id__proof_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                payment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Missing permission */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Payment or its proof not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Payment status doesn't allow this */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid date, amounts or allocation targets */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    put_proof_api_crm_vendor_payments__payment_id__proof_put: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                payment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_put_proof_api_crm_vendor_payments__payment_id__proof_put"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VendorPaymentOut"];
+                };
+            };
+            /** @description Missing permission */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Payment not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Payment status doesn't allow this */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid date, amounts or allocation targets */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Couldn't save the bill to Google Drive, please try again */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Google Drive is disconnected — ask an admin to run scripts/gdrive_connect.py */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    delete_proof_api_crm_vendor_payments__payment_id__proof_delete: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                payment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VendorPaymentOut"];
+                };
+            };
+            /** @description Missing permission */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Payment not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Payment status doesn't allow this */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid date, amounts or allocation targets */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    post_reallocate_api_crm_vendor_payments__payment_id__reallocate_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                payment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["app__vendor_payments__schemas__ReallocateIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VendorPaymentOut"];
+                };
+            };
+            /** @description Missing permission */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Payment not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Payment status doesn't allow this */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid date, amounts or allocation targets */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     list_vendors_api_crm_vendors_get: {
         parameters: {
             query?: never;
@@ -11302,6 +13556,233 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
+            };
+        };
+    };
+    get_vendor_ledger_api_crm_vendors__vendor_id__ledger_get: {
+        parameters: {
+            query?: {
+                /** @description Start date (default: start of this FY) */
+                from?: string | null;
+                /** @description End date (default: today, IST) */
+                to?: string | null;
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                vendor_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Ledger"];
+                };
+            };
+            /** @description Not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Missing permission */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Party not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 'from' is after 'to' */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_vendor_ledger_pdf_api_crm_vendors__vendor_id__ledger_pdf_get: {
+        parameters: {
+            query?: {
+                /** @description Start date (default: start of this FY) */
+                from?: string | null;
+                /** @description End date (default: today, IST) */
+                to?: string | null;
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                vendor_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": unknown;
+                };
+            };
+            /** @description Not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Missing permission */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Party not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 'from' is after 'to' */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description PDF engine is not available on this server */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    put_vendor_opening_api_crm_vendors__vendor_id__opening_balance_put: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                vendor_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OpeningIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OpeningOut"];
+                };
+            };
+            /** @description Missing permission */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Party (or, on delete, its opening balance) not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Money is already applied to it or drawn from it */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Direction doesn't fit the party, or invalid amount */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    delete_vendor_opening_api_crm_vendors__vendor_id__opening_balance_delete: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                vendor_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Missing permission */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Party (or, on delete, its opening balance) not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Money is already applied to it or drawn from it */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Direction doesn't fit the party, or invalid amount */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

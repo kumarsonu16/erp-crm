@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import { Wallet } from 'lucide-react'
 import { useState } from 'react'
-import { MODE_LABEL, summaryQueryOptions } from '@/api/payments'
+import { modeLabel, summaryQueryOptions } from '@/api/payments'
 import { useAuth } from '@/auth/AuthProvider'
 import { StatGrid, StatTile } from '@/components/app/StatTile'
 import { RecordLink } from '@/components/app/RowActions'
@@ -83,7 +83,7 @@ export function CustomerPayments({ customerId }: { customerId: string }) {
                     <TableCell><RecordLink to="/sales/payments/$id" params={{ id: h.id }}>{h.number}</RecordLink></TableCell>
                     <TableCell className="text-muted-foreground">{formatDate(h.payment_date)}</TableCell>
                     <TableCell>{h.kind === 'refund' ? 'Refund' : 'Receipt'}</TableCell>
-                    <TableCell>{MODE_LABEL[h.mode] ?? h.mode}</TableCell>
+                    <TableCell>{modeLabel(h.mode)}</TableCell>
                     <TableCell className="text-right tabular-nums">{formatInr(h.kind === 'refund' ? `-${h.amount}` : h.amount)}</TableCell>
                     <TableCell><PaymentStatusBadge status={h.status} /></TableCell>
                   </TableRow>

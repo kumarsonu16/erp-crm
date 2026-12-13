@@ -3,7 +3,7 @@ import { useNavigate, useSearch } from '@tanstack/react-router'
 import { Copy, Download, Eye, Plus, Wallet } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
-import { MODE_LABEL, MODES, type PaymentRow } from '@/api/payments'
+import { MODE_LABEL, MODES, modeLabel, type PaymentRow } from '@/api/payments'
 import { useAuth } from '@/auth/AuthProvider'
 import { FilterChip, FilterToggle } from '@/components/app/Filters'
 import { TableStateRows } from '@/components/app/DataStates'
@@ -37,9 +37,10 @@ const COLS = 9
 /** First target + "+N more"; refunds read "Refund of credit". */
 function appliedSummary(r: Pick<PaymentRow, 'kind' | 'applied_to'>): string {
   if (r.kind === 'refund') return 'Refund of credit'
+  if (r.kind === 'opening') return 'Opening balance'
   const [first, ...rest] = r.applied_to
   if (!first) return '—'
-  const label = first.target === 'receipt' ? `Drawn from ${first.number ?? 'receipt'}` : first.target === 'invoice' ? (first.number ?? 'Invoice') : first.target === 'order' ? `Advance ${first.number ?? ''}`.trim() : 'Credit'
+  const label = first.target === 'receipt' ? `Drawn from ${first.number ?? 'receipt'}` : first.target === 'invoice' ? (first.number ?? 'Invoice') : first.target === 'order' ? `Advance ${first.number ?? ''}`.trim() : first.target === 'opening' ? 'Opening balance' : 'Credit'
   return rest.length > 0 ? `${label} +${rest.length} more` : label
 }
 
@@ -211,7 +212,7 @@ export function PaymentsPage() {
                 <TableCell><RecordLink to="/sales/payments/$id" params={{ id: r.id }}>{r.number}</RecordLink></TableCell>
                 <TableCell className="whitespace-nowrap text-muted-foreground">{formatDate(r.payment_date)}</TableCell>
                 <TableCell className="max-w-64 truncate font-medium">{r.customer_name}</TableCell>
-                <TableCell>{MODE_LABEL[r.mode] ?? r.mode}</TableCell>
+                <TableCell>{r.kind === 'opening' ? 'Opening balance' : modeLabel(r.mode)}</TableCell>
                 <TableCell className="max-w-40 truncate text-muted-foreground">{r.reference ?? '—'}</TableCell>
                 <TableCell className="whitespace-nowrap text-right font-medium tabular-nums">{formatInr(r.kind === 'refund' ? `-${r.amount}` : r.amount)}</TableCell>
                 <TableCell className="text-muted-foreground">{appliedSummary(r)}</TableCell>
