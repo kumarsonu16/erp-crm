@@ -245,6 +245,96 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/crm/credit-notes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Notes
+         * @description Newest first. `q` matches the note number, invoice number or customer
+         *     name.
+         */
+        get: operations["get_notes_api_crm_credit_notes_get"];
+        put?: never;
+        /**
+         * Post Note
+         * @description Draft credit note against an issued invoice, priced from its lines.
+         */
+        post: operations["post_note_api_crm_credit_notes_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/crm/credit-notes/{note_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get One */
+        get: operations["get_one_api_crm_credit_notes__note_id__get"];
+        /**
+         * Put Note
+         * @description Replace the date, reason, notes and all lines of a draft.
+         */
+        put: operations["put_note_api_crm_credit_notes__note_id__put"];
+        post?: never;
+        /** Delete One */
+        delete: operations["delete_one_api_crm_credit_notes__note_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/crm/credit-notes/{note_id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancel
+         * @description Reverse the credit (refused while it is used elsewhere or refunded),
+         *     the stock, the serials and the journal (dated today).
+         */
+        post: operations["cancel_api_crm_credit_notes__note_id__cancel_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/crm/credit-notes/{note_id}/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Confirm
+         * @description Take the next CN number, bring back-in-stock goods in at the cost
+         *     they left at, take back the picked serials, post the journal and apply
+         *     the credit to the invoice up to its due (the rest is customer credit).
+         */
+        post: operations["confirm_api_crm_credit_notes__note_id__confirm_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/crm/customer-payments": {
         parameters: {
             query?: never;
@@ -757,7 +847,9 @@ export interface paths {
          *     (reversals included) and the entries of the allocation moves touching it;
          *     `invoice_id` / `bill_id` also its settlements. `vendor_payment_id` is a
          *     vendor payment's entry and its move entries; `bill_id` a bill's entry,
-         *     the vendor moves touching it and its settlements.
+         *     the vendor moves touching it and its settlements. `invoice_id` also
+         *     returns its credit notes' entries; `credit_note_id` is a credit note's
+         *     entry (and reversal) and the moves of the payment holding its credit.
          */
         get: operations["list_journals_api_crm_journals_get"];
         put?: never;
@@ -1625,6 +1717,26 @@ export interface paths {
          *     -> 409).
          */
         put: operations["put_references_api_crm_sales_invoices__invoice_id__references_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/crm/sales-invoices/{invoice_id}/returnable": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Returnable
+         * @description What each invoice line can still take back on a credit note.
+         */
+        get: operations["get_returnable_api_crm_sales_invoices__invoice_id__returnable_get"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -3009,6 +3121,327 @@ export interface components {
             /** Reason */
             reason?: string | null;
         };
+        /** CreditNoteCancelIn */
+        CreditNoteCancelIn: {
+            /** Reason */
+            reason: string;
+        };
+        /**
+         * CreditNoteIn
+         * @description POST body: a draft against an issued invoice.
+         */
+        CreditNoteIn: {
+            /**
+             * Invoice Id
+             * Format: uuid
+             */
+            invoice_id: string;
+            /** Lines */
+            lines: components["schemas"]["CreditNoteLineIn"][];
+            /** Note Date */
+            note_date?: string | null;
+            /** Notes */
+            notes?: string | null;
+            /**
+             * Reason
+             * @enum {string}
+             */
+            reason: "returned" | "damaged" | "wrong_item" | "other";
+        };
+        /** CreditNoteInvoice */
+        CreditNoteInvoice: {
+            /** Grand Total */
+            grand_total: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Invoice Date */
+            invoice_date: string | null;
+            /** Number */
+            number: string | null;
+            /** Status */
+            status: string;
+        };
+        /** CreditNoteLineIn */
+        CreditNoteLineIn: {
+            /**
+             * Back In Stock
+             * @default true
+             */
+            back_in_stock: boolean;
+            /**
+             * Invoice Line Id
+             * Format: uuid
+             */
+            invoice_line_id: string;
+            /** Qty */
+            qty: number | string;
+            /**
+             * Serial Ids
+             * @default []
+             */
+            serial_ids: string[];
+        };
+        /** CreditNoteLineOut */
+        CreditNoteLineOut: {
+            /** Back In Stock */
+            back_in_stock: boolean;
+            /** Cess */
+            cess: string;
+            /** Cgst */
+            cgst: string;
+            /** Description */
+            description: string;
+            /** Gst Rate */
+            gst_rate: string;
+            /** Hsn Code */
+            hsn_code: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Igst */
+            igst: string;
+            /**
+             * Invoice Line Id
+             * Format: uuid
+             */
+            invoice_line_id: string;
+            /** Invoice Line No */
+            invoice_line_no: number;
+            /** Line No */
+            line_no: number;
+            product: components["schemas"]["CreditNoteProduct"];
+            /** Qty */
+            qty: string;
+            /** Serials */
+            serials: components["schemas"]["CreditNoteSerial"][];
+            /** Sgst */
+            sgst: string;
+            /** Stock Value */
+            stock_value: string | null;
+            /** Taxable */
+            taxable: string;
+            /** Total */
+            total: string;
+            /** Unit */
+            unit: string;
+            /** Unit Taxable */
+            unit_taxable: string;
+        };
+        /** CreditNoteOut */
+        CreditNoteOut: {
+            /** Applied */
+            applied: string | null;
+            /** Cancel Reason */
+            cancel_reason: string | null;
+            /** Cancelled At */
+            cancelled_at: string | null;
+            /** Cancelled By */
+            cancelled_by: string | null;
+            /** Cess */
+            cess: string;
+            /** Cgst */
+            cgst: string;
+            /** Confirmed At */
+            confirmed_at: string | null;
+            /** Confirmed By */
+            confirmed_by: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Created By */
+            created_by: string | null;
+            /** Credit Left */
+            credit_left: string | null;
+            /**
+             * Customer Id
+             * Format: uuid
+             */
+            customer_id: string;
+            /** Customer Name */
+            customer_name: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Igst */
+            igst: string;
+            invoice: components["schemas"]["CreditNoteInvoice"];
+            /** Journal Entry Id */
+            journal_entry_id: string | null;
+            /** Lines */
+            lines: components["schemas"]["CreditNoteLineOut"][];
+            /**
+             * Note Date
+             * Format: date
+             */
+            note_date: string;
+            /** Notes */
+            notes: string | null;
+            /** Number */
+            number: string | null;
+            /** Payment Id */
+            payment_id: string | null;
+            /**
+             * Reason
+             * @enum {string}
+             */
+            reason: "returned" | "damaged" | "wrong_item" | "other";
+            /** Reason Label */
+            reason_label: string;
+            /** Reversal Entry Id */
+            reversal_entry_id: string | null;
+            /** Round Off */
+            round_off: string;
+            /** Sgst */
+            sgst: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "draft" | "confirmed" | "cancelled";
+            /** Taxable Total */
+            taxable_total: string;
+            /** Total */
+            total: string;
+            /** Warnings */
+            warnings: components["schemas"]["CreditNoteWarning"][];
+        };
+        /** CreditNotePage */
+        CreditNotePage: {
+            /** Items */
+            items: components["schemas"]["CreditNoteRow"][];
+            /** Total */
+            total: number;
+        };
+        /** CreditNoteProduct */
+        CreditNoteProduct: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /** Tracking Type */
+            tracking_type: string;
+        };
+        /** CreditNoteRef */
+        CreditNoteRef: {
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Number */
+            number: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "draft" | "confirmed" | "cancelled";
+            /** Total */
+            total: string;
+        };
+        /** CreditNoteRow */
+        CreditNoteRow: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Customer Id
+             * Format: uuid
+             */
+            customer_id: string;
+            /** Customer Name */
+            customer_name: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Invoice Id
+             * Format: uuid
+             */
+            invoice_id: string;
+            /** Invoice Number */
+            invoice_number: string | null;
+            /**
+             * Note Date
+             * Format: date
+             */
+            note_date: string;
+            /** Number */
+            number: string | null;
+            /**
+             * Reason
+             * @enum {string}
+             */
+            reason: "returned" | "damaged" | "wrong_item" | "other";
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "draft" | "confirmed" | "cancelled";
+            /** Total */
+            total: string;
+        };
+        /** CreditNoteSerial */
+        CreditNoteSerial: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Imei */
+            imei: string | null;
+            /** Serial */
+            serial: string;
+            /** Status */
+            status: string;
+        };
+        /**
+         * CreditNoteUpdateIn
+         * @description PUT body: replaces the date, reason, notes and all lines of a draft
+         *     (the invoice can't change).
+         */
+        CreditNoteUpdateIn: {
+            /** Lines */
+            lines: components["schemas"]["CreditNoteLineIn"][];
+            /** Note Date */
+            note_date?: string | null;
+            /** Notes */
+            notes?: string | null;
+            /**
+             * Reason
+             * @enum {string}
+             */
+            reason: "returned" | "damaged" | "wrong_item" | "other";
+        };
+        /** CreditNoteWarning */
+        CreditNoteWarning: {
+            /** Code */
+            code: string;
+            /** Line No */
+            line_no: number | null;
+            /** Message */
+            message: string;
+        };
         /** CustomerCreate */
         CustomerCreate: {
             billing_address?: components["schemas"]["Address"] | null;
@@ -4174,6 +4607,11 @@ export interface components {
             /** Created By */
             created_by: string | null;
             /**
+             * Credit Notes
+             * @description Credit notes against this invoice (any status), oldest first
+             */
+            credit_notes: components["schemas"]["CreditNoteRef"][];
+            /**
              * Customer Credit
              * @description The customer's unapplied credit (for Apply credit)
              */
@@ -4394,6 +4832,60 @@ export interface components {
             transporter_name?: string | null;
             /** Vehicle Number */
             vehicle_number?: string | null;
+        };
+        /** InvoiceReturnable */
+        InvoiceReturnable: {
+            /**
+             * Customer Id
+             * Format: uuid
+             */
+            customer_id: string;
+            /** Customer Name */
+            customer_name: string;
+            /** Invoice Date */
+            invoice_date: string | null;
+            /**
+             * Invoice Id
+             * Format: uuid
+             */
+            invoice_id: string;
+            /** Invoice Number */
+            invoice_number: string | null;
+            /** Lines */
+            lines: components["schemas"]["InvoiceReturnableLine"][];
+            /** Status */
+            status: string;
+        };
+        /** InvoiceReturnableLine */
+        InvoiceReturnableLine: {
+            /** Description */
+            description: string;
+            /** Gst Rate */
+            gst_rate: string;
+            /** Hsn Code */
+            hsn_code: string | null;
+            /**
+             * Invoice Line Id
+             * Format: uuid
+             */
+            invoice_line_id: string;
+            /** Invoiced Qty */
+            invoiced_qty: string;
+            /** Line No */
+            line_no: number;
+            product: components["schemas"]["CreditNoteProduct"];
+            /** Returnable Qty */
+            returnable_qty: string;
+            /** Returned Qty */
+            returned_qty: string;
+            /** Serials Returnable */
+            serials_returnable: components["schemas"]["CreditNoteSerial"][];
+            /** Unit */
+            unit: string;
+            /** Unit Price */
+            unit_price: string;
+            /** Unit Taxable */
+            unit_taxable: string;
         };
         /** InvoiceRow */
         InvoiceRow: {
@@ -4639,7 +5131,7 @@ export interface components {
             /** Doc Id */
             doc_id: string | null;
             /** Doc Kind */
-            doc_kind: ("purchase_invoice" | "sales_invoice" | "vendor_payment" | "customer_payment") | null;
+            doc_kind: ("purchase_invoice" | "sales_invoice" | "vendor_payment" | "customer_payment" | "credit_note") | null;
             /** Doc Number */
             doc_number: string | null;
             /** Doc Type */
@@ -4726,7 +5218,7 @@ export interface components {
             /** Id */
             id: string | null;
             /** Kind */
-            kind: ("purchase_invoice" | "sales_invoice" | "vendor_payment" | "customer_payment") | null;
+            kind: ("purchase_invoice" | "sales_invoice" | "vendor_payment" | "customer_payment" | "credit_note") | null;
             /** Number */
             number: string;
             /** Overdue */
@@ -4917,6 +5409,8 @@ export interface components {
             created_by: string | null;
             /** Created By Name */
             created_by_name: string | null;
+            /** Credit Note Id */
+            credit_note_id?: string | null;
             /**
              * Customer Id
              * Format: uuid
@@ -7976,6 +8470,321 @@ export interface operations {
             };
         };
     };
+    get_notes_api_crm_credit_notes_get: {
+        parameters: {
+            query?: {
+                status?: ("draft" | "confirmed" | "cancelled") | null;
+                customer_id?: string | null;
+                invoice_id?: string | null;
+                date_from?: string | null;
+                date_to?: string | null;
+                q?: string | null;
+                limit?: number;
+                offset?: number;
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreditNotePage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    post_note_api_crm_credit_notes_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreditNoteIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreditNoteOut"];
+                };
+            };
+            /** @description Credit note not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Wrong status, or stock / serials / money block it */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid invoice, date, lines or serial picks */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_one_api_crm_credit_notes__note_id__get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                note_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreditNoteOut"];
+                };
+            };
+            /** @description Credit note not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    put_note_api_crm_credit_notes__note_id__put: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                note_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreditNoteUpdateIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreditNoteOut"];
+                };
+            };
+            /** @description Credit note not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Wrong status, or stock / serials / money block it */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid invoice, date, lines or serial picks */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    delete_one_api_crm_credit_notes__note_id__delete: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                note_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Credit note not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Wrong status, or stock / serials / money block it */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    cancel_api_crm_credit_notes__note_id__cancel_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                note_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreditNoteCancelIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreditNoteOut"];
+                };
+            };
+            /** @description Credit note not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Wrong status, or stock / serials / money block it */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid invoice, date, lines or serial picks */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    confirm_api_crm_credit_notes__note_id__confirm_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                note_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreditNoteOut"];
+                };
+            };
+            /** @description Credit note not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Wrong status, or stock / serials / money block it */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid invoice, date, lines or serial picks */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     get_payments_api_crm_customer_payments_get: {
         parameters: {
             query?: {
@@ -9596,6 +10405,7 @@ export interface operations {
                 vendor_payment_id?: string | null;
                 bill_id?: string | null;
                 stock_adjustment_id?: string | null;
+                credit_note_id?: string | null;
                 q?: string | null;
                 limit?: number;
                 offset?: number;
@@ -12344,6 +13154,46 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    get_returnable_api_crm_sales_invoices__invoice_id__returnable_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                invoice_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvoiceReturnable"];
+                };
+            };
+            /** @description Invoice not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
             };
         };
     };

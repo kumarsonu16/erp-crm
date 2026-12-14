@@ -25,6 +25,7 @@ function DocLink({ kind, id, number }: { kind: LedgerRow['doc_kind']; id: string
   if (!id || !kind) return <span>{number}</span>
   if (kind === 'purchase_invoice') return <RecordLink to="/purchases/$id" params={{ id }}>{number}</RecordLink>
   if (kind === 'sales_invoice') return <RecordLink to="/sales/invoices/$id" params={{ id }}>{number}</RecordLink>
+  if (kind === 'credit_note') return <RecordLink to="/sales/credit-notes/$id" params={{ id }}>{number}</RecordLink>
   if (kind === 'vendor_payment') return <RecordLink to="/purchases/payments/$id" params={{ id }}>{number}</RecordLink>
   return <RecordLink to="/sales/payments/$id" params={{ id }}>{number}</RecordLink>
 }

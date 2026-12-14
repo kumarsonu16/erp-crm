@@ -18,6 +18,7 @@ import {
   SlidersHorizontal,
   Store,
   Tags,
+  Undo2,
   Users,
   Wallet,
   type LucideIcon,
@@ -26,7 +27,7 @@ import { can } from '@/lib/can'
 
 export type NavTo =
   | '/' | '/users' | '/roles' | '/purchases' | '/purchases/payments' | '/purchases/payables' | '/sales/receivables' | '/vendors' | '/inventory' | '/inventory/adjustments' | '/inventory/stock-report' | '/customers' | '/masters/brands' | '/masters/categories' | '/masters/hsn'
-  | '/sales/quotations' | '/sales/orders' | '/sales/invoices' | '/sales/payments' | '/accounts/summary' | '/accounts/journals' | '/settings/company'
+  | '/sales/quotations' | '/sales/orders' | '/sales/invoices' | '/sales/credit-notes' | '/sales/payments' | '/accounts/summary' | '/accounts/journals' | '/settings/company'
 
 export type NavItem = {
   to: NavTo
@@ -60,6 +61,7 @@ export const NAV_GROUPS: NavGroup[] = [
       { to: '/sales/quotations', label: 'Quotations', icon: FileText, perm: 'quotations.view' },
       { to: '/sales/orders', label: 'Orders', icon: ClipboardList, perm: 'sales.view' },
       { to: '/sales/invoices', label: 'Invoices', icon: ReceiptText, perm: 'invoices.view' },
+      { to: '/sales/credit-notes', label: 'Credit notes', icon: Undo2, perm: 'credit_notes.view' },
       { to: '/sales/payments', label: 'Payments', icon: Wallet, perm: 'payments.view' },
       { to: '/sales/receivables', label: 'Receivables', icon: HandCoins, perm: 'payments.view' },
     ],
@@ -101,6 +103,7 @@ export const SEARCHABLE: { label: string; to: string; perm: string; hint: string
   { label: 'Orders', to: '/sales/orders', perm: 'sales.view', hint: 'number, PO or customer' },
   { label: 'Quotations', to: '/sales/quotations', perm: 'quotations.view', hint: 'number or customer' },
   { label: 'Invoices', to: '/sales/invoices', perm: 'invoices.view', hint: 'number, order or customer' },
+  { label: 'Credit notes', to: '/sales/credit-notes', perm: 'credit_notes.view', hint: 'number, invoice or customer' },
   { label: 'Payments', to: '/sales/payments', perm: 'payments.view', hint: 'number, reference or customer' },
   { label: 'Business summary', to: '/accounts/summary', perm: 'reports.view', hint: 'receivables, payables, GST, cash' },
   { label: 'Journals', to: '/accounts/journals', perm: 'journals.view', hint: 'number or narration' },
@@ -130,6 +133,7 @@ const SEGMENT_LABELS: Record<string, string> = {
   quotations: 'Quotations',
   orders: 'Orders',
   invoices: 'Invoices',
+  'credit-notes': 'Credit notes',
   payments: 'Payments',
   payables: 'Payables',
   receivables: 'Receivables',

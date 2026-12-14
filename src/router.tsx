@@ -37,6 +37,10 @@ import { validatePurchasesSearch } from '@/routes/purchases/search'
 import { UploadPage } from '@/routes/purchases/upload'
 import { InvoiceEditorPage } from '@/routes/sales/invoices/editor'
 import { InvoiceDetailPage } from '@/routes/sales/invoices/detail'
+import { CreditNoteDetailPage } from '@/routes/sales/credit-notes/detail'
+import { NewCreditNotePage } from '@/routes/sales/credit-notes/editor'
+import { CreditNoteListPage } from '@/routes/sales/credit-notes/index'
+import { validateCreditNoteSearch } from '@/routes/sales/credit-notes/search'
 import { InvoicesPage } from '@/routes/sales/invoices/index'
 import { validateSummarySearch, validateTabSearch } from '@/routes/accounts/summarySearch'
 import { PayablesPage } from '@/routes/purchases/payables'
@@ -164,6 +168,16 @@ const adjustmentDetail = createRoute({
   component: function AdjustmentDetailRoute() {
     const { id } = adjustmentDetail.useParams()
     return <AdjustmentDetailPage key={id} id={id} />
+  },
+})
+const creditNotes = createRoute({ getParentRoute: () => shell, path: '/sales/credit-notes', component: CreditNoteListPage, validateSearch: validateCreditNoteSearch })
+const creditNoteNew = createRoute({ getParentRoute: () => shell, path: '/sales/credit-notes/new', component: NewCreditNotePage, validateSearch: (s: Record<string, unknown>) => (typeof s.invoice === 'string' ? { invoice: s.invoice } : {}) })
+const creditNoteDetail = createRoute({
+  getParentRoute: () => shell,
+  path: '/sales/credit-notes/$id',
+  component: function CreditNoteDetailRoute() {
+    const { id } = creditNoteDetail.useParams()
+    return <CreditNoteDetailPage key={id} id={id} />
   },
 })
 const stockReport = createRoute({ getParentRoute: () => shell, path: '/inventory/stock-report', component: StockReportPage, validateSearch: validateStockReportSearch })
@@ -296,7 +310,7 @@ const fallback = createRoute({
   },
 })
 
-const routeTree = root.addChildren([login, shell.addChildren([index, users, roles, roleDetail, customers, customerNew, customerDetail, purchases, vendors, vendorDetail, inventory, productNew, openingStock, openingStockNew, openingStockDetail, adjustments, adjustmentNew, adjustmentDetail, stockReport, serialLookup, productDetail, purchaseUpload, purchaseReview, brands, categories, hsn, hsnDetail, quotations, quotationNew, quotationDetail, orders, orderNew, orderDetail, invoices, invoiceNew, invoiceEdit, invoiceDetail, payments, paymentDetail, vendorPayments, vendorPaymentDetail, payables, receivables, accountsSummary, journals, companyProfile]), stockRedirect, fallback])
+const routeTree = root.addChildren([login, shell.addChildren([index, users, roles, roleDetail, customers, customerNew, customerDetail, purchases, vendors, vendorDetail, inventory, productNew, openingStock, openingStockNew, openingStockDetail, adjustments, adjustmentNew, adjustmentDetail, stockReport, serialLookup, productDetail, purchaseUpload, purchaseReview, brands, categories, hsn, hsnDetail, quotations, quotationNew, quotationDetail, orders, orderNew, orderDetail, invoices, invoiceNew, invoiceEdit, invoiceDetail, creditNotes, creditNoteNew, creditNoteDetail, payments, paymentDetail, vendorPayments, vendorPaymentDetail, payables, receivables, accountsSummary, journals, companyProfile]), stockRedirect, fallback])
 export const router = createRouter({ routeTree })
 
 declare module '@tanstack/react-router' {
