@@ -231,6 +231,8 @@ export function ProductDetailPage({ id }: { id: string }) {
                       <Link to="/sales/invoices/$id" params={{ id: m.sales_invoice_id }} className="hover:underline">{m.sales_invoice_number ?? 'View'}</Link>
                     ) : m.opening_stock_entry_id ? (
                       <Link to="/inventory/opening-stock/$id" params={{ id: m.opening_stock_entry_id }} className="hover:underline">{m.opening_stock_number ?? 'View'}</Link>
+                    ) : m.stock_adjustment_id ? (
+                      <Link to="/inventory/adjustments/$id" params={{ id: m.stock_adjustment_id }} className="hover:underline">{m.stock_adjustment_number ?? 'View'}</Link>
                     ) : (
                       '—'
                     )}

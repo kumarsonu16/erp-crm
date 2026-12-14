@@ -1,4 +1,4 @@
-export const SERIAL_STATUSES = ['all', 'in_stock', 'sold', 'returned', 'defective'] as const
+export const SERIAL_STATUSES = ['all', 'in_stock', 'sold', 'returned', 'defective', 'written_off'] as const
 export type SerialStatusFilter = (typeof SERIAL_STATUSES)[number]
 
 /** URL search params for /inventory/serials. A missing field means its default (empty search, all statuses). */

@@ -10,6 +10,7 @@ export type Account = components['schemas']['AccountOut']
 export const SOURCE_LABELS: Record<string, string> = {
   purchase_invoice: 'Purchase',
   opening_stock: 'Opening stock',
+  stock_adjustment: 'Stock adjustment',
   sales_invoice: 'Sales invoice',
   sales_invoice_cost: 'Cost of goods',
   customer_payment: 'Receipt',
@@ -37,6 +38,7 @@ export function sourceHref(
       return party.type === 'vendor' ? `/vendors/${party.id}` : party.type === 'customer' ? `/customers/${party.id}` : null
     case 'purchase_invoice': return `/purchases/${sourceId}`
     case 'opening_stock': return `/inventory/opening-stock/${sourceId}`
+    case 'stock_adjustment': return `/inventory/adjustments/${sourceId}`
     case 'sales_invoice':
     case 'sales_invoice_cost': return `/sales/invoices/${sourceId}`
     case 'customer_payment':

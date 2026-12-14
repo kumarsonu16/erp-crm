@@ -18,6 +18,11 @@ export function InventoryTabs() {
           Opening stock
         </Link>
       )}
+      {can(permissions, 'stock_adjustments.view') && (
+        <Link to="/inventory/adjustments" className={TAB}>
+          Adjustments
+        </Link>
+      )}
       <Link to="/inventory/serials" className={TAB}>
         Serial lookup
       </Link>

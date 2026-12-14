@@ -14,6 +14,7 @@ import {
   Receipt,
   ReceiptText,
   ShieldCheck,
+  SlidersHorizontal,
   Store,
   Tags,
   Users,
@@ -23,7 +24,7 @@ import {
 import { can } from '@/lib/can'
 
 export type NavTo =
-  | '/' | '/users' | '/roles' | '/purchases' | '/purchases/payments' | '/purchases/payables' | '/sales/receivables' | '/vendors' | '/inventory' | '/customers' | '/masters/brands' | '/masters/categories' | '/masters/hsn'
+  | '/' | '/users' | '/roles' | '/purchases' | '/purchases/payments' | '/purchases/payables' | '/sales/receivables' | '/vendors' | '/inventory' | '/inventory/adjustments' | '/customers' | '/masters/brands' | '/masters/categories' | '/masters/hsn'
   | '/sales/quotations' | '/sales/orders' | '/sales/invoices' | '/sales/payments' | '/accounts/summary' | '/accounts/journals' | '/settings/company'
 
 export type NavItem = {
@@ -48,6 +49,7 @@ export const NAV_GROUPS: NavGroup[] = [
       { to: '/purchases/payments', label: 'Vendor payments', icon: Banknote, perm: 'vendor_payments.view' },
       { to: '/purchases/payables', label: 'Payables', icon: HandCoins, perm: 'vendor_payments.view' },
       { to: '/inventory', label: 'Inventory', icon: Boxes, perm: 'inventory.view' },
+      { to: '/inventory/adjustments', label: 'Adjustments', icon: SlidersHorizontal, perm: 'stock_adjustments.view' },
     ],
   },
   {
@@ -105,6 +107,7 @@ export const SEARCHABLE: { label: string; to: string; perm: string; hint: string
   { label: 'Payables', to: '/purchases/payables', perm: 'vendor_payments.view', hint: 'vendor name' },
   { label: 'Receivables', to: '/sales/receivables', perm: 'payments.view', hint: 'customer name' },
   { label: 'Purchases', to: '/purchases', perm: 'purchases.view', hint: 'invoice number or vendor' },
+  { label: 'Adjustments', to: '/inventory/adjustments', perm: 'stock_adjustments.view', hint: 'number' },
   { label: 'Serial numbers', to: '/inventory/serials', perm: 'inventory.view', hint: 'serial or IMEI' },
   { label: 'HSN / SAC', to: '/masters/hsn', perm: 'hsn.view', hint: 'code or description' },
 ]
@@ -134,6 +137,7 @@ const SEGMENT_LABELS: Record<string, string> = {
   users: 'Users',
   roles: 'Roles',
   'opening-stock': 'Opening stock',
+  adjustments: 'Adjustments',
   serials: 'Serial lookup',
   upload: 'Upload invoice',
   new: 'New',

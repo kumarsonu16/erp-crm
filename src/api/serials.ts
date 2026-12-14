@@ -12,7 +12,7 @@ export class SerialsError extends Error {
 export interface SerialsParams {
   product_id?: string
   q?: string
-  status?: 'in_stock' | 'sold' | 'returned' | 'defective'
+  status?: 'in_stock' | 'sold' | 'returned' | 'defective' | 'written_off'
   limit: number
   offset: number
 }
@@ -43,5 +43,5 @@ export const sourceLinesQueryOptions = (api: ApiClient, productId: string, enabl
 
 /** After any serial change: units, source-line room, product pending / counts, the stock list and invoice "x of y" counts. */
 export function invalidateSerialViews(qc: QueryClient) {
-  for (const queryKey of [['serials'], ['product'], ['stock'], ['purchase-invoice'], ['opening-stock']]) void qc.invalidateQueries({ queryKey })
+  for (const queryKey of [['serials'], ['product'], ['stock'], ['purchase-invoice'], ['opening-stock'], ['stock-adjustments']]) void qc.invalidateQueries({ queryKey })
 }

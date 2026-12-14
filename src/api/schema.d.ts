@@ -948,7 +948,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Get Product */
+        /**
+         * Get Product
+         * @description `from` / `to` (IST days, inclusive) limit the movement history, which
+         *     then returns up to 500 rows instead of the latest 20.
+         */
         get: operations["get_product_api_crm_products__product_id__get"];
         put?: never;
         post?: never;
@@ -1981,6 +1985,151 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/crm/stock-adjustments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Adjustments */
+        get: operations["get_adjustments_api_crm_stock_adjustments_get"];
+        put?: never;
+        /** Post Adjustment */
+        post: operations["post_adjustment_api_crm_stock_adjustments_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/crm/stock-adjustments/{adj_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get One */
+        get: operations["get_one_api_crm_stock_adjustments__adj_id__get"];
+        /**
+         * Put Adjustment
+         * @description Replace the date, reason, notes and all lines of a draft.
+         */
+        put: operations["put_adjustment_api_crm_stock_adjustments__adj_id__put"];
+        post?: never;
+        /** Delete Adjustment */
+        delete: operations["delete_adjustment_api_crm_stock_adjustments__adj_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/crm/stock-adjustments/{adj_id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancel
+         * @description Reverse the stock moves and the journal; serials return to stock.
+         */
+        post: operations["cancel_api_crm_stock_adjustments__adj_id__cancel_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/crm/stock-adjustments/{adj_id}/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Confirm
+         * @description Number the adjustment and move its stock as manual_adjustment movements.
+         *     `serials` picks the units leaving for out lines of serial-tracked products.
+         */
+        post: operations["confirm_api_crm_stock_adjustments__adj_id__confirm_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/crm/stock-adjustments/{adj_id}/lines/{line_id}/serials": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Post Line Serials
+         * @description Add serials to a confirmed in line, all or nothing. Blank serials are
+         *     skipped.
+         */
+        post: operations["post_line_serials_api_crm_stock_adjustments__adj_id__lines__line_id__serials_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/crm/stock-report": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Stock Report
+         * @description Needs inventory.view. Per product: opening qty (movements before `from`),
+         *     qty in and out during the period (by kind), closing qty as of `to`, and
+         *     closing value at the current average cost. Dates are IST days of when each
+         *     movement was recorded. Totals cover every match, not just the page.
+         */
+        get: operations["get_stock_report_api_crm_stock_report_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/crm/stock-report.csv": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Stock Report Csv
+         * @description Same filters as the report; every matching product, as CSV.
+         */
+        get: operations["get_stock_report_csv_api_crm_stock_report_csv_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/crm/users": {
         parameters: {
             query?: never;
@@ -2321,6 +2470,119 @@ export interface components {
             pincode?: string | null;
             /** State Code */
             state_code?: string | null;
+        };
+        /**
+         * AdjustmentIn
+         * @description POST body and PUT body (the PUT replaces all lines).
+         */
+        AdjustmentIn: {
+            /** Adj Date */
+            adj_date?: string | null;
+            /**
+             * Lines
+             * @default []
+             */
+            lines: components["schemas"]["app__stock_adjustments__schemas__LineIn"][];
+            /** Notes */
+            notes?: string | null;
+            /**
+             * Reason
+             * @enum {string}
+             */
+            reason: "count_correction" | "damaged" | "lost" | "found" | "other";
+        };
+        /** AdjustmentOut */
+        AdjustmentOut: {
+            /**
+             * Adj Date
+             * Format: date
+             */
+            adj_date: string;
+            /** Cancel Reason */
+            cancel_reason: string | null;
+            /** Cancelled At */
+            cancelled_at: string | null;
+            /** Confirmed At */
+            confirmed_at: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Line Count */
+            line_count: number;
+            /** Lines */
+            lines: components["schemas"]["app__stock_adjustments__schemas__LineOut"][];
+            /** Notes */
+            notes: string | null;
+            /** Number */
+            number: string | null;
+            /**
+             * Reason
+             * @enum {string}
+             */
+            reason: "count_correction" | "damaged" | "lost" | "found" | "other";
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "draft" | "confirmed" | "cancelled";
+            /** Value In */
+            value_in: string;
+            /** Value Out */
+            value_out: string;
+            /** Warnings */
+            warnings: components["schemas"]["Warning"][];
+        };
+        /** AdjustmentPage */
+        AdjustmentPage: {
+            /** Items */
+            items: components["schemas"]["AdjustmentRow"][];
+            /** Total */
+            total: number;
+        };
+        /** AdjustmentRow */
+        AdjustmentRow: {
+            /**
+             * Adj Date
+             * Format: date
+             */
+            adj_date: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Line Count */
+            line_count: number;
+            /** Notes */
+            notes: string | null;
+            /** Number */
+            number: string | null;
+            /**
+             * Reason
+             * @enum {string}
+             */
+            reason: "count_correction" | "damaged" | "lost" | "found" | "other";
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "draft" | "confirmed" | "cancelled";
+            /** Value In */
+            value_in: string;
+            /** Value Out */
+            value_out: string;
         };
         /** ApplyAdvanceOut */
         ApplyAdvanceOut: {
@@ -2726,6 +2988,16 @@ export interface components {
             updated_at: string;
             /** Upi Id */
             upi_id: string | null;
+        };
+        /** ConfirmIn */
+        ConfirmIn: {
+            /**
+             * Serials
+             * @default {}
+             */
+            serials: {
+                [key: string]: string[];
+            };
         };
         /** CorrectOut */
         CorrectOut: {
@@ -3162,7 +3434,7 @@ export interface components {
              * Lines
              * @default []
              */
-            lines: components["schemas"]["LineIn"][];
+            lines: components["schemas"]["app__opening_stock__schemas__LineIn"][];
             /** Notes */
             notes?: string | null;
         };
@@ -3192,7 +3464,7 @@ export interface components {
             /** Line Count */
             line_count: number;
             /** Lines */
-            lines: components["schemas"]["LineOut"][];
+            lines: components["schemas"]["app__opening_stock__schemas__LineOut"][];
             /** Notes */
             notes: string | null;
             /** Number */
@@ -4265,6 +4537,39 @@ export interface components {
             /** Total */
             total: string;
         };
+        /** KindQty */
+        KindQty: {
+            /**
+             * Adjustment
+             * @default 0
+             */
+            adjustment: string;
+            /**
+             * Opening
+             * @default 0
+             */
+            opening: string;
+            /**
+             * Purchase
+             * @default 0
+             */
+            purchase: string;
+            /**
+             * Purchase Return
+             * @default 0
+             */
+            purchase_return: string;
+            /**
+             * Sale
+             * @default 0
+             */
+            sale: string;
+            /**
+             * Sale Return
+             * @default 0
+             */
+            sale_return: string;
+        };
         /** Ledger */
         Ledger: {
             /** Closing Balance */
@@ -4343,44 +4648,6 @@ export interface components {
             increase: string;
             /** Narration */
             narration: string;
-        };
-        /** LineIn */
-        LineIn: {
-            /** Notes */
-            notes?: string | null;
-            /**
-             * Product Id
-             * Format: uuid
-             */
-            product_id: string;
-            /** Qty */
-            qty: number | string;
-            /** Unit Cost */
-            unit_cost: number | string;
-            /** Vendor Id */
-            vendor_id?: string | null;
-        };
-        /** LineOut */
-        LineOut: {
-            /**
-             * Id
-             * Format: uuid
-             */
-            id: string;
-            /** Line No */
-            line_no: number;
-            /** Notes */
-            notes: string | null;
-            product: components["schemas"]["ProductRef"];
-            /** Qty */
-            qty: string;
-            /** Serials Entered */
-            serials_entered: number | null;
-            /** Serials Pending */
-            serials_pending: number | null;
-            /** Unit Cost */
-            unit_cost: string;
-            vendor: components["schemas"]["VendorRef"] | null;
         };
         /** LineSuggestion */
         LineSuggestion: {
@@ -4876,6 +5143,10 @@ export interface components {
             sales_invoice_id?: string | null;
             /** Sales Invoice Number */
             sales_invoice_number?: string | null;
+            /** Stock Adjustment Id */
+            stock_adjustment_id?: string | null;
+            /** Stock Adjustment Number */
+            stock_adjustment_number?: string | null;
             /** Type */
             type: string;
             /** Unit Cost */
@@ -5393,6 +5664,45 @@ export interface components {
              */
             status: "active" | "cancelled";
         };
+        /** ReportRow */
+        ReportRow: {
+            /** Closing Qty */
+            closing_qty: string;
+            /** Closing Value */
+            closing_value: string;
+            in_by_kind: components["schemas"]["KindQty"];
+            /** In Qty */
+            in_qty: string;
+            /** Name */
+            name: string;
+            /** Opening Qty */
+            opening_qty: string;
+            out_by_kind: components["schemas"]["KindQty"];
+            /** Out Qty */
+            out_qty: string;
+            /** Part Code */
+            part_code: string | null;
+            /**
+             * Product Id
+             * Format: uuid
+             */
+            product_id: string;
+        };
+        /** ReportTotals */
+        ReportTotals: {
+            /** Closing Qty */
+            closing_qty: string;
+            /** Closing Value */
+            closing_value: string;
+            in_by_kind: components["schemas"]["KindQty"];
+            /** In Qty */
+            in_qty: string;
+            /** Opening Qty */
+            opening_qty: string;
+            out_by_kind: components["schemas"]["KindQty"];
+            /** Out Qty */
+            out_qty: string;
+        };
         /** RoleCreate */
         RoleCreate: {
             /**
@@ -5815,7 +6125,7 @@ export interface components {
              * Status
              * @enum {string}
              */
-            status: "in_stock" | "sold" | "returned" | "defective";
+            status: "in_stock" | "sold" | "returned" | "defective" | "written_off";
             /** Vendor Id */
             vendor_id: string | null;
             /** Vendor Name */
@@ -5852,6 +6162,8 @@ export interface components {
             opening_stock_line_id?: string | null;
             /** Purchase Invoice Line Id */
             purchase_invoice_line_id?: string | null;
+            /** Stock Adjustment Line Id */
+            stock_adjustment_line_id?: string | null;
         };
         /**
          * SerialUpdate
@@ -5868,6 +6180,11 @@ export interface components {
             status?: ("in_stock" | "defective") | null;
             /** Vendor Warranty Until */
             vendor_warranty_until?: string | null;
+        };
+        /** SerialsIn */
+        SerialsIn: {
+            /** Units */
+            units: components["schemas"]["UnitIn"][];
         };
         /** SettleIn */
         SettleIn: {
@@ -5937,7 +6254,7 @@ export interface components {
              * Type
              * @enum {string}
              */
-            type: "purchase_invoice" | "opening_stock";
+            type: "purchase_invoice" | "opening_stock" | "stock_adjustment";
             /** Vendor */
             vendor: string | null;
         };
@@ -5961,7 +6278,7 @@ export interface components {
              * Type
              * @enum {string}
              */
-            type: "purchase_invoice" | "opening_stock";
+            type: "purchase_invoice" | "opening_stock" | "stock_adjustment";
         };
         /** StateOut */
         StateOut: {
@@ -5969,6 +6286,14 @@ export interface components {
             code: string;
             /** Name */
             name: string;
+        };
+        /** StockReport */
+        StockReport: {
+            /** Items */
+            items: components["schemas"]["ReportRow"][];
+            /** Total */
+            total: number;
+            totals: components["schemas"]["ReportTotals"];
         };
         /** StockRow */
         StockRow: {
@@ -6500,6 +6825,44 @@ export interface components {
             /** Reason */
             reason?: string | null;
         };
+        /** LineIn */
+        app__opening_stock__schemas__LineIn: {
+            /** Notes */
+            notes?: string | null;
+            /**
+             * Product Id
+             * Format: uuid
+             */
+            product_id: string;
+            /** Qty */
+            qty: number | string;
+            /** Unit Cost */
+            unit_cost: number | string;
+            /** Vendor Id */
+            vendor_id?: string | null;
+        };
+        /** LineOut */
+        app__opening_stock__schemas__LineOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Line No */
+            line_no: number;
+            /** Notes */
+            notes: string | null;
+            product: components["schemas"]["ProductRef"];
+            /** Qty */
+            qty: string;
+            /** Serials Entered */
+            serials_entered: number | null;
+            /** Serials Pending */
+            serials_pending: number | null;
+            /** Unit Cost */
+            unit_cost: string;
+            vendor: components["schemas"]["VendorRef"] | null;
+        };
         /**
          * AllocIn
          * @description Part of a receipt applied to one of the customer's open orders
@@ -6642,6 +7005,60 @@ export interface components {
              * @enum {string}
              */
             target: "order" | "invoice" | "credit" | "opening";
+        };
+        /** CancelIn */
+        app__stock_adjustments__schemas__CancelIn: {
+            /** Reason */
+            reason: string;
+        };
+        /** LineIn */
+        app__stock_adjustments__schemas__LineIn: {
+            /**
+             * Direction
+             * @enum {string}
+             */
+            direction: "in" | "out";
+            /** Note */
+            note?: string | null;
+            /**
+             * Product Id
+             * Format: uuid
+             */
+            product_id: string;
+            /** Qty */
+            qty: number | string;
+            /** Unit Cost */
+            unit_cost?: number | string | null;
+        };
+        /** LineOut */
+        app__stock_adjustments__schemas__LineOut: {
+            /**
+             * Direction
+             * @enum {string}
+             */
+            direction: "in" | "out";
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Line No */
+            line_no: number;
+            /** Note */
+            note: string | null;
+            product: components["schemas"]["ProductRef"];
+            /** Qty */
+            qty: string;
+            /** Serials */
+            serials: components["schemas"]["SerialRef"][];
+            /** Serials Entered */
+            serials_entered: number | null;
+            /** Serials Pending */
+            serials_pending: number | null;
+            /** Unit Cost */
+            unit_cost: string | null;
+            /** Value */
+            value: string | null;
         };
         /**
          * AllocIn
@@ -9168,6 +9585,7 @@ export interface operations {
                 payment_id?: string | null;
                 vendor_payment_id?: string | null;
                 bill_id?: string | null;
+                stock_adjustment_id?: string | null;
                 q?: string | null;
                 limit?: number;
                 offset?: number;
@@ -9735,7 +10153,10 @@ export interface operations {
     };
     get_product_api_crm_products__product_id__get: {
         parameters: {
-            query?: never;
+            query?: {
+                from?: string | null;
+                to?: string | null;
+            };
             header?: {
                 authorization?: string | null;
             };
@@ -12622,8 +13043,8 @@ export interface operations {
             query?: {
                 q?: string | null;
                 product_id?: string | null;
-                status?: ("in_stock" | "sold" | "returned" | "defective") | null;
-                source_type?: ("purchase_invoice" | "opening_stock") | null;
+                status?: ("in_stock" | "sold" | "returned" | "defective" | "written_off") | null;
+                source_type?: ("purchase_invoice" | "opening_stock" | "stock_adjustment") | null;
                 limit?: number;
                 offset?: number;
             };
@@ -12946,6 +13367,477 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["StockRow"][];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_adjustments_api_crm_stock_adjustments_get: {
+        parameters: {
+            query?: {
+                status?: ("draft" | "confirmed" | "cancelled") | null;
+                reason?: ("count_correction" | "damaged" | "lost" | "found" | "other") | null;
+                date_from?: string | null;
+                date_to?: string | null;
+                q?: string | null;
+                limit?: number;
+                offset?: number;
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdjustmentPage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    post_adjustment_api_crm_stock_adjustments_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AdjustmentIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdjustmentOut"];
+                };
+            };
+            /** @description Stock adjustment not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Wrong status, or stock/serials block the change */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid lines or serial picks */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_one_api_crm_stock_adjustments__adj_id__get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                adj_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdjustmentOut"];
+                };
+            };
+            /** @description Stock adjustment not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    put_adjustment_api_crm_stock_adjustments__adj_id__put: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                adj_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AdjustmentIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdjustmentOut"];
+                };
+            };
+            /** @description Stock adjustment not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Wrong status, or stock/serials block the change */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid lines or serial picks */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    delete_adjustment_api_crm_stock_adjustments__adj_id__delete: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                adj_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Stock adjustment not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Wrong status, or stock/serials block the change */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    cancel_api_crm_stock_adjustments__adj_id__cancel_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                adj_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["app__stock_adjustments__schemas__CancelIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdjustmentOut"];
+                };
+            };
+            /** @description Stock adjustment not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Wrong status, or stock/serials block the change */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid lines or serial picks */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    confirm_api_crm_stock_adjustments__adj_id__confirm_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                adj_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["ConfirmIn"] | null;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdjustmentOut"];
+                };
+            };
+            /** @description Stock adjustment not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Wrong status, or stock/serials block the change */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid lines or serial picks */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    post_line_serials_api_crm_stock_adjustments__adj_id__lines__line_id__serials_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                adj_id: string;
+                line_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SerialsIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SerialOut"][];
+                };
+            };
+            /** @description Stock adjustment not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Wrong status, or stock/serials block the change */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid lines or serial picks */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_stock_report_api_crm_stock_report_get: {
+        parameters: {
+            query?: {
+                from?: string | null;
+                to?: string | null;
+                q?: string | null;
+                category_id?: string | null;
+                limit?: number;
+                offset?: number;
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockReport"];
+                };
+            };
+            /** @description Not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Missing permission */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_stock_report_csv_api_crm_stock_report_csv_get: {
+        parameters: {
+            query?: {
+                from?: string | null;
+                to?: string | null;
+                q?: string | null;
+                category_id?: string | null;
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                    "text/csv": unknown;
+                };
+            };
+            /** @description Not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Missing permission */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

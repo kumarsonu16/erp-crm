@@ -21,7 +21,7 @@ type Unit = components['schemas']['SerialOut']
 type Update = components['schemas']['SerialUpdate']
 
 const STATUS_LABELS: Record<Unit['status'], string> = {
-  in_stock: 'In stock', sold: 'Sold', returned: 'Returned', defective: 'Defective',
+  in_stock: 'In stock', sold: 'Sold', returned: 'Returned', defective: 'Defective', written_off: 'Written off',
 }
 const PAGE = 100
 
