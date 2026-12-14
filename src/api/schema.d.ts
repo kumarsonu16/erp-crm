@@ -5080,6 +5080,11 @@ export interface components {
             id: string;
             /** Movements */
             movements: components["schemas"]["ProductMovementRow"][];
+            /**
+             * Movements Truncated
+             * @default false
+             */
+            movements_truncated: boolean;
             /** Name */
             name: string;
             /** On Hand */
@@ -13788,14 +13793,12 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description Validation Error */
+            /** @description `from` is after `to` */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
+                content?: never;
             };
         };
     };

@@ -1,6 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useQuery } from '@tanstack/react-query'
-import { Link } from '@tanstack/react-router'
+import { Link, useNavigate, useSearch } from '@tanstack/react-router'
 import { useEffect, useRef, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { toast } from 'sonner'
@@ -20,7 +20,8 @@ import { LoadError, loadErrorMessage, useRecordMutations } from '@/lib/recordDet
 import { formatMoney } from '../purchases/money'
 import { changedProductFields, type ProductValues, productSchema, productToValues } from './productForm'
 import { ProductFields } from './ProductFields'
-import { selectClass } from '@/components/ui/input'
+import { Input, selectClass } from '@/components/ui/input'
+import { validateProductSearch } from './productSearch'
 import { BackLink } from '@/components/app/BackLink'
 import { PageError } from '@/components/app/DataStates'
 import { PageHeader } from '@/components/app/PageHeader'
@@ -50,10 +51,15 @@ export function ProductDetailPage({ id }: { id: string }) {
   const [addOpen, setAddOpen] = useState(false)
   const [marginInvalid, setMarginInvalid] = useState(false)
 
+  const navigate = useNavigate()
+  const range = validateProductSearch(useSearch({ strict: false }) as Record<string, unknown>)
+  const setRange = (patch: { from?: string; to?: string }) =>
+    void navigate({ to: '.', search: validateProductSearch({ ...range, ...patch }) as never, replace: true })
+
   const query = useQuery({
-    queryKey: ['product', id],
+    queryKey: ['product', id, range.from ?? '', range.to ?? ''],
     queryFn: async () => {
-      const { data, response } = await api.GET('/api/crm/products/{product_id}', { params: { path: { product_id: id } } })
+      const { data, response } = await api.GET('/api/crm/products/{product_id}', { params: { path: { product_id: id }, query: { from: range.from, to: range.to } } })
       if (!data) throw new LoadError(response.status)
       return data
     },
@@ -200,7 +206,13 @@ export function ProductDetailPage({ id }: { id: string }) {
       )}
 
       <section className="flex flex-col gap-2">
-        <h2 className="text-[15px] font-semibold tracking-[-0.01em]">Stock movements</h2>
+        <div className="flex flex-wrap items-end justify-between gap-2">
+          <h2 className="text-[15px] font-semibold tracking-[-0.01em]">Stock movements</h2>
+          <div className="flex items-center gap-2">
+            <Input type="date" aria-label="Movements from" className="w-auto" value={range.from ?? ''} onChange={(e) => setRange({ from: e.target.value || undefined })} />
+            <Input type="date" aria-label="Movements to" className="w-auto" value={range.to ?? ''} onChange={(e) => setRange({ to: e.target.value || undefined })} />
+          </div>
+        </div>
         <Card className="overflow-hidden">
           <Table>
             <TableHeader>
@@ -241,6 +253,7 @@ export function ProductDetailPage({ id }: { id: string }) {
               ))}
             </TableBody>
           </Table>
+          {product.movements_truncated && <p className="border-t border-border px-4 py-3 text-xs text-muted-foreground">Showing the first 500 movements</p>}
         </Card>
       </section>
 

@@ -455,7 +455,7 @@ describe('ProductDetailPage', () => {
     await user.clear(name)
     await user.type(name, 'Edited name')
     // A serial change refetches the product with new counts; the typed name must survive.
-    act(() => lastQc.setQueryData(['product', 'p1'], { ...product, tracking_type: 'serialized', serial_count: 3 }))
+    act(() => lastQc.setQueryData(['product', 'p1', '', ''], { ...product, tracking_type: 'serialized', serial_count: 3 }))
     await screen.findByText('(3)')
     expect(screen.getByLabelText('Name')).toHaveValue('Edited name')
   })
