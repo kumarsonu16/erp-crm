@@ -10,6 +10,13 @@ import { DashboardPage } from '@/routes/dashboard'
 import { ProductDetailPage } from '@/routes/inventory/detail'
 import { InventoryPage } from '@/routes/inventory/index'
 import { NewProductPage } from '@/routes/inventory/new'
+import { AdjustmentDetailPage } from '@/routes/inventory/adjustments/detail'
+import { NewAdjustmentPage } from '@/routes/inventory/adjustments/editor'
+import { validateProductSearch } from '@/routes/inventory/productSearch'
+import { StockReportPage } from '@/routes/inventory/stockReport'
+import { validateStockReportSearch } from '@/routes/inventory/stockReportSearch'
+import { AdjustmentListPage } from '@/routes/inventory/adjustments/index'
+import { validateAdjustmentSearch } from '@/routes/inventory/adjustments/search'
 import { OpeningStockDetailPage } from '@/routes/inventory/opening/detail'
 import { NewOpeningStockPage } from '@/routes/inventory/opening/editor'
 import { OpeningStockListPage } from '@/routes/inventory/opening/index'
@@ -21,6 +28,11 @@ import { CategoriesPage } from '@/routes/masters/categories'
 import { HsnPage } from '@/routes/masters/hsn'
 import { HsnDetailPage } from '@/routes/masters/hsnDetail'
 import { validateHsnSearch } from '@/routes/masters/search'
+import { CashPage } from '@/routes/accounts/cash'
+import { validateCashSearch } from '@/routes/accounts/cashSearch'
+import { GstPage } from '@/routes/accounts/gst'
+import { validateGstSearch } from '@/routes/accounts/gstSearch'
+import { BusinessSummaryPage } from '@/routes/accounts/summary'
 import { JournalsPage } from '@/routes/accounts/journals/index'
 import { validateJournalsSearch } from '@/routes/accounts/journals/search'
 import { PurchasesPage } from '@/routes/purchases/index'
@@ -29,6 +41,14 @@ import { validatePurchasesSearch } from '@/routes/purchases/search'
 import { UploadPage } from '@/routes/purchases/upload'
 import { InvoiceEditorPage } from '@/routes/sales/invoices/editor'
 import { InvoiceDetailPage } from '@/routes/sales/invoices/detail'
+import { DebitNoteDetailPage } from '@/routes/purchases/debit-notes/detail'
+import { NewDebitNotePage } from '@/routes/purchases/debit-notes/editor'
+import { DebitNoteListPage } from '@/routes/purchases/debit-notes/index'
+import { validateDebitNoteSearch } from '@/routes/purchases/debit-notes/search'
+import { CreditNoteDetailPage } from '@/routes/sales/credit-notes/detail'
+import { NewCreditNotePage } from '@/routes/sales/credit-notes/editor'
+import { CreditNoteListPage } from '@/routes/sales/credit-notes/index'
+import { validateCreditNoteSearch } from '@/routes/sales/credit-notes/search'
 import { InvoicesPage } from '@/routes/sales/invoices/index'
 import { validateSummarySearch, validateTabSearch } from '@/routes/accounts/summarySearch'
 import { PayablesPage } from '@/routes/purchases/payables'
@@ -144,6 +164,42 @@ const openingStockDetail = createRoute({
     return <OpeningStockDetailPage key={id} id={id} />
   },
 })
+const adjustments = createRoute({
+  getParentRoute: () => shell,
+  path: '/inventory/adjustments',
+  component: AdjustmentListPage,
+  validateSearch: validateAdjustmentSearch,
+})
+const adjustmentNew = createRoute({ getParentRoute: () => shell, path: '/inventory/adjustments/new', component: NewAdjustmentPage })
+const adjustmentDetail = createRoute({
+  getParentRoute: () => shell,
+  path: '/inventory/adjustments/$id',
+  component: function AdjustmentDetailRoute() {
+    const { id } = adjustmentDetail.useParams()
+    return <AdjustmentDetailPage key={id} id={id} />
+  },
+})
+const creditNotes = createRoute({ getParentRoute: () => shell, path: '/sales/credit-notes', component: CreditNoteListPage, validateSearch: validateCreditNoteSearch })
+const creditNoteNew = createRoute({ getParentRoute: () => shell, path: '/sales/credit-notes/new', component: NewCreditNotePage, validateSearch: (s: Record<string, unknown>) => (typeof s.invoice === 'string' ? { invoice: s.invoice } : {}) })
+const creditNoteDetail = createRoute({
+  getParentRoute: () => shell,
+  path: '/sales/credit-notes/$id',
+  component: function CreditNoteDetailRoute() {
+    const { id } = creditNoteDetail.useParams()
+    return <CreditNoteDetailPage key={id} id={id} />
+  },
+})
+const debitNotes = createRoute({ getParentRoute: () => shell, path: '/purchases/debit-notes', component: DebitNoteListPage, validateSearch: validateDebitNoteSearch })
+const debitNoteNew = createRoute({ getParentRoute: () => shell, path: '/purchases/debit-notes/new', component: NewDebitNotePage, validateSearch: (s: Record<string, unknown>) => (typeof s.bill === 'string' ? { bill: s.bill } : {}) })
+const debitNoteDetail = createRoute({
+  getParentRoute: () => shell,
+  path: '/purchases/debit-notes/$id',
+  component: function DebitNoteDetailRoute() {
+    const { id } = debitNoteDetail.useParams()
+    return <DebitNoteDetailPage key={id} id={id} />
+  },
+})
+const stockReport = createRoute({ getParentRoute: () => shell, path: '/inventory/stock-report', component: StockReportPage, validateSearch: validateStockReportSearch })
 const serialLookup = createRoute({
   getParentRoute: () => shell,
   path: '/inventory/serials',
@@ -153,6 +209,7 @@ const serialLookup = createRoute({
 const productDetail = createRoute({
   getParentRoute: () => shell,
   path: '/inventory/$id',
+  validateSearch: validateProductSearch,
   component: function ProductDetailRoute() {
     const { id } = productDetail.useParams()
     return <ProductDetailPage key={id} id={id} />
@@ -241,6 +298,9 @@ const invoiceDetail = createRoute({
     return <InvoiceDetailPage key={id} id={id} />
   },
 })
+const accountsSummary = createRoute({ getParentRoute: () => shell, path: '/accounts/summary', component: BusinessSummaryPage })
+const accountsCash = createRoute({ getParentRoute: () => shell, path: '/accounts/cash', component: CashPage, validateSearch: validateCashSearch })
+const accountsGst = createRoute({ getParentRoute: () => shell, path: '/accounts/gst', component: GstPage, validateSearch: validateGstSearch })
 const journals = createRoute({ getParentRoute: () => shell, path: '/accounts/journals', component: JournalsPage, validateSearch: validateJournalsSearch })
 const payments = createRoute({ getParentRoute: () => shell, path: '/sales/payments', component: PaymentsPage, validateSearch: validatePaymentsSearch })
 const paymentDetail = createRoute({
@@ -272,7 +332,7 @@ const fallback = createRoute({
   },
 })
 
-const routeTree = root.addChildren([login, shell.addChildren([index, users, roles, roleDetail, customers, customerNew, customerDetail, purchases, vendors, vendorDetail, inventory, productNew, openingStock, openingStockNew, openingStockDetail, serialLookup, productDetail, purchaseUpload, purchaseReview, brands, categories, hsn, hsnDetail, quotations, quotationNew, quotationDetail, orders, orderNew, orderDetail, invoices, invoiceNew, invoiceEdit, invoiceDetail, payments, paymentDetail, vendorPayments, vendorPaymentDetail, payables, receivables, journals, companyProfile, bankAccounts]), stockRedirect, fallback])
+const routeTree = root.addChildren([login, shell.addChildren([index, users, roles, roleDetail, customers, customerNew, customerDetail, purchases, vendors, vendorDetail, inventory, productNew, openingStock, openingStockNew, openingStockDetail, adjustments, adjustmentNew, adjustmentDetail, stockReport, serialLookup, productDetail, purchaseUpload, purchaseReview, brands, categories, hsn, hsnDetail, quotations, quotationNew, quotationDetail, orders, orderNew, orderDetail, invoices, invoiceNew, invoiceEdit, invoiceDetail, creditNotes, creditNoteNew, creditNoteDetail, debitNotes, debitNoteNew, debitNoteDetail, payments, paymentDetail, vendorPayments, vendorPaymentDetail, payables, receivables, accountsSummary, accountsGst, accountsCash, journals, companyProfile, bankAccounts]), stockRedirect, fallback])
 export const router = createRouter({ routeTree })
 
 declare module '@tanstack/react-router' {

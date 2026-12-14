@@ -24,6 +24,8 @@ export interface FixedSource {
   /** Units already entered / line quantity, for the "x of y serials" count. */
   entered?: number
   qty?: number
+  /** A stock adjustment line: serials post to its own endpoint instead of /serials/batch. */
+  adjustment?: { id: string; lineId: string }
 }
 
 interface Props {
@@ -91,9 +93,13 @@ export function AddSerialsDialog({ productId, source, open, onOpenChange, onDone
   const post = useMutation({
     mutationFn: async () => {
       if (!chosen) throw new Error('no source')
-      const { data, error: err, response } = await api.POST('/api/crm/serials/batch', {
-        body: { source: chosen, units: parsed },
-      })
+      const adj = source?.adjustment
+      const { data, error: err, response } = adj
+        ? await api.POST('/api/crm/stock-adjustments/{adj_id}/lines/{line_id}/serials', {
+            params: { path: { adj_id: adj.id, line_id: adj.lineId } },
+            body: { units: parsed },
+          })
+        : await api.POST('/api/crm/serials/batch', { body: { source: chosen, units: parsed } })
       if (!response.ok || !data) throw new Error(formatApiError(err, response.status, 'Could not add the serials.').message)
       return data
     },

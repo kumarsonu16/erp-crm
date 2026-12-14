@@ -30,7 +30,6 @@ export function NewProductPage() {
     },
     onSuccess: (p) => {
       toast.success('Product created')
-      qc.setQueryData(['product', p.id], p)
       void qc.invalidateQueries({ queryKey: ['stock'] })
       void navigate({ to: '/inventory/$id', params: { id: p.id } })
     },

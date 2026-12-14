@@ -27,7 +27,6 @@ export function NewProductDialog({ open, onOpenChange, onCreated }: {
       return data
     },
     onSuccess: (p) => {
-      qc.setQueryData(['product', p.id], p)
       void qc.invalidateQueries({ queryKey: ['stock'] })
       form.reset(emptyProductValues)
       onOpenChange(false)

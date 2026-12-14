@@ -232,3 +232,26 @@ describe('vendor payment detail', () => {
     await waitFor(() => expect(calls.find((c) => c.method === 'POST')?.body).toEqual({ reason: 'wrong vendor' }))
   })
 })
+
+describe('debit note holders', () => {
+  const holder = { kind: 'debit_note', debit_note_id: 'n1', number: 'DNP/26-27/00001', mode: null, proof_missing: false }
+  it('list labels the holder, links the note and offers no voucher', async () => {
+    serve({ 'GET /api/crm/vendor-payments': () => json({ items: [rowOf(holder)], total: 1 }) })
+    const user = userEvent.setup()
+    renderAt('/purchases/payments', ['vendor_payments.view', 'vendor_payments.download', 'debit_notes.view'])
+    const link = await screen.findByRole('link', { name: 'Debit note' })
+    expect(link).toHaveAttribute('href', '/purchases/debit-notes/n1')
+    await user.click(screen.getByRole('button', { name: 'Actions for DNP/26-27/00001' }))
+    expect(await screen.findByRole('menuitem', { name: /Open/ })).toBeVisible()
+    expect(screen.queryByRole('menuitem', { name: /Download voucher/ })).toBeNull()
+  })
+
+  it('detail hides voucher and cancel, links the note, keeps Move money', async () => {
+    serve({ 'GET /api/crm/vendor-payments/p1': () => json(detail(holder)) })
+    renderAt('/purchases/payments/p1', ['vendor_payments.view', 'vendor_payments.download', 'vendor_payments.delete', 'vendor_payments.create', 'debit_notes.view'])
+    await screen.findByText('DNP/26-27/00001')
+    expect(screen.getByRole('link', { name: 'View debit note' })).toHaveAttribute('href', '/purchases/debit-notes/n1')
+    expect(screen.getByRole('button', { name: /Move money/ })).toBeVisible()
+    for (const n of [/Download voucher/, /Cancel payment/]) expect(screen.queryByRole('button', { name: n })).toBeNull()
+  })
+})

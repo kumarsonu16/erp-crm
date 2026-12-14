@@ -3,6 +3,7 @@ import { Link, useNavigate } from '@tanstack/react-router'
 import { Download, Pencil, Send, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { toast } from 'sonner'
+import { returnableQueryOptions } from '@/api/creditNotes'
 import { invalidateInvoices, InvoiceError, invoiceKey, invoiceQueryOptions, type Invoice } from '@/api/invoices'
 import { type State, useStates } from '@/api/meta'
 import { useAuth } from '@/auth/AuthProvider'
@@ -135,6 +136,11 @@ function InvoiceView({ invoice }: { invoice: Invoice }) {
   const [copy, setCopy] = useState<Copy>('original')
   const canDraft = can(permissions, 'invoices.create')
   const states = useStates()
+  const canReturn = status === 'issued' && can(permissions, 'credit_notes.create')
+  const returnable = useQuery(returnableQueryOptions(api, id, canReturn))
+  const somethingReturnable = canReturn && (returnable.data?.lines ?? []).some((l) => (parseFixed(l.returnable_qty) ?? 0n) > 0n)
+  const creditNotes = invoice.credit_notes ?? []
+  const showReturns = can(permissions, 'credit_notes.view') && creditNotes.length > 0
   const snap = invoice.customer_snapshot ?? {}
   const showPayments = can(permissions, 'payments.view') && invoice.payments != null
   const canPay = can(permissions, 'payments.create')
@@ -277,6 +283,9 @@ function InvoiceView({ invoice }: { invoice: Invoice }) {
                 <Button type="button" variant="outline" disabled={pdf.isPending} onClick={() => { setError(null); pdf.mutate() }}><Download aria-hidden /> Download PDF</Button>
               </>
             )}
+            {somethingReturnable && (
+              <Link to="/sales/credit-notes/new" search={{ invoice: id }} className={buttonVariants({ variant: 'outline' })}>Return goods</Link>
+            )}
             {status === 'issued' && can(permissions, 'invoices.edit') && (
               <Button type="button" variant="outline" onClick={() => { setRefError(null); setRefFields({}); setEditingRefs(true) }}>Edit IRN / e-way</Button>
             )}
@@ -392,6 +401,21 @@ function InvoiceView({ invoice }: { invoice: Invoice }) {
               </ul>
             </div>
           )}
+        </Card>
+      )}
+      {showReturns && (
+        <Card className="flex flex-col gap-2 p-5">
+          <h2 className="text-base font-semibold">Returns</h2>
+          <ul className="flex flex-col gap-1 text-sm">
+            {creditNotes.map((c) => (
+              <li key={c.id} className="flex flex-wrap items-center gap-4">
+                <Link to="/sales/credit-notes/$id" params={{ id: c.id }} className="w-40 font-medium text-primary hover:underline">{c.number ?? 'Draft'}</Link>
+                <span className="w-24 text-muted-foreground">{formatDate(c.date)}</span>
+                <span className="w-24 text-muted-foreground">{c.status === 'draft' ? 'Draft' : c.status === 'cancelled' ? 'Cancelled' : 'Confirmed'}</span>
+                <span className="tabular-nums">{formatInr(c.total)}</span>
+              </li>
+            ))}
+          </ul>
         </Card>
       )}
       {filledRefs.length > 0 && (

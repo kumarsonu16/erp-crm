@@ -20,7 +20,7 @@ import { type SerialsSearch, validateSerialsSearch } from './serialSearch'
 
 type Unit = components['schemas']['SerialOut']
 
-const STATUS_LABELS: Record<Unit['status'], string> = { in_stock: 'In stock', sold: 'Sold', returned: 'Returned', defective: 'Defective' }
+const STATUS_LABELS: Record<Unit['status'], string> = { in_stock: 'In stock', sold: 'Sold', returned: 'Returned', defective: 'Defective', written_off: 'Written off' }
 const LIMIT = 100
 const COLS = 6
 
@@ -29,6 +29,9 @@ function SourceLink({ source }: { source: Unit['source'] }) {
   const label = source.number ?? 'Draft'
   if (source.type === 'purchase_invoice') {
     return <Link to="/purchases/$id" params={{ id: source.id }} className="underline">{label}</Link>
+  }
+  if (source.type === 'stock_adjustment') {
+    return <Link to="/inventory/adjustments/$id" params={{ id: source.id }} className="underline">{label}</Link>
   }
   return <Link to="/inventory/opening-stock/$id" params={{ id: source.id }} className="underline">{label}</Link>
 }

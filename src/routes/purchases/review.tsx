@@ -41,6 +41,7 @@ import {
   type FormValues,
 } from './draftForm'
 import { BillDueDate, BillPaymentCard } from './BillPaymentCard'
+import { BillReturns } from './BillReturns'
 import { CancelAndCorrectDialog } from './CancelAndCorrectDialog'
 import { useCancelAndCorrect, useCanCorrect } from './useCancelAndCorrect'
 import { LineSerials } from './LineSerials'
@@ -856,6 +857,7 @@ export function ReviewInvoice({ id }: { id: string }) {
         />
         {draft.status === 'confirmed' && draft.payments != null && <BillPaymentCard bill={draft} onChanged={(d) => qc.setQueryData(key, d)} />}
         {draft.status === 'confirmed' && draft.payments == null && <div className="mt-4"><BillDueDate bill={draft} onChanged={(d) => qc.setQueryData(key, d)} /></div>}
+        <BillReturns bill={draft} />
         {draft.status !== 'draft' && <div className="mt-4"><AccountingEntriesPanel billId={draft.id} /></div>}
       </Card>
     </div>

@@ -212,7 +212,11 @@ export function PaymentsPage() {
                 <TableCell><RecordLink to="/sales/payments/$id" params={{ id: r.id }}>{r.number}</RecordLink></TableCell>
                 <TableCell className="whitespace-nowrap text-muted-foreground">{formatDate(r.payment_date)}</TableCell>
                 <TableCell className="max-w-64 truncate font-medium">{r.customer_name}</TableCell>
-                <TableCell>{r.kind === 'opening' ? 'Opening balance' : modeLabel(r.mode)}</TableCell>
+                <TableCell>
+                  {r.kind === 'credit_note' && r.credit_note_id && can(permissions, 'credit_notes.view')
+                    ? <RecordLink to="/sales/credit-notes/$id" params={{ id: r.credit_note_id }}>Credit note</RecordLink>
+                    : r.kind === 'credit_note' ? 'Credit note' : r.kind === 'opening' ? 'Opening balance' : modeLabel(r.mode)}
+                </TableCell>
                 <TableCell className="max-w-40 truncate text-muted-foreground">{r.reference ?? '—'}</TableCell>
                 <TableCell className="whitespace-nowrap text-right font-medium tabular-nums">{formatInr(r.kind === 'refund' ? `-${r.amount}` : r.amount)}</TableCell>
                 <TableCell className="text-muted-foreground">{appliedSummary(r)}</TableCell>
@@ -225,7 +229,7 @@ export function PaymentsPage() {
                 <TableCell className="py-0 pr-2">
                   <RowActions label={`Actions for ${r.number}`}>
                     <DropdownMenuItem onSelect={() => open(r.id)}><Eye /> Open</DropdownMenuItem>
-                    {canDownload && <DropdownMenuItem onSelect={() => void downloadPdf(r)}><Download /> {r.kind === 'refund' ? 'Download voucher' : 'Download receipt'}</DropdownMenuItem>}
+                    {canDownload && r.kind !== 'opening' && r.kind !== 'credit_note' && <DropdownMenuItem onSelect={() => void downloadPdf(r)}><Download /> {r.kind === 'refund' ? 'Download voucher' : 'Download receipt'}</DropdownMenuItem>}
                     <DropdownMenuItem onSelect={() => copyNumber(r.number)}><Copy /> Copy number</DropdownMenuItem>
                   </RowActions>
                 </TableCell>

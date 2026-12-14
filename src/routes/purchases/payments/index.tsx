@@ -198,7 +198,11 @@ export function VendorPaymentsPage() {
                 <TableCell><RecordLink to="/purchases/payments/$id" params={{ id: r.id }}>{r.number}</RecordLink></TableCell>
                 <TableCell className="whitespace-nowrap text-muted-foreground">{formatDate(r.payment_date)}</TableCell>
                 <TableCell className="max-w-64 truncate font-medium">{r.vendor_name}</TableCell>
-                <TableCell>{r.kind === 'opening' ? 'Opening balance' : modeLabel(r.mode)}</TableCell>
+                <TableCell>
+                  {r.kind === 'debit_note' && r.debit_note_id && can(permissions, 'debit_notes.view')
+                    ? <RecordLink to="/purchases/debit-notes/$id" params={{ id: r.debit_note_id }}>Debit note</RecordLink>
+                    : r.kind === 'debit_note' ? 'Debit note' : r.kind === 'opening' ? 'Opening balance' : modeLabel(r.mode)}
+                </TableCell>
                 <TableCell className="max-w-40 truncate text-muted-foreground">{r.reference ?? '—'}</TableCell>
                 <TableCell className="whitespace-nowrap text-right font-medium tabular-nums">{formatInr(r.amount)}</TableCell>
                 <TableCell className="text-muted-foreground">{appliedSummary(r)}</TableCell>

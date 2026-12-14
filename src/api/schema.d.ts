@@ -169,6 +169,49 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/crm/cash-report": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Cash Report
+         * @description Needs reports.view. Money in and out of Cash in Hand and Bank between
+         *     `from` and `to` (default: this month so far; `to` is capped at today), oldest first with a running
+         *     balance that starts at `opening`. `by_kind` totals the period by source.
+         *     Over 5000 rows the list is cut and `truncated` is true; totals stay full.
+         */
+        get: operations["get_cash_report_api_crm_cash_report_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/crm/cash-report.csv": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Cash Report Csv
+         * @description The rows of the same report, as CSV.
+         */
+        get: operations["get_cash_report_csv_api_crm_cash_report_csv_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/crm/categories": {
         parameters: {
             query?: never;
@@ -332,6 +375,116 @@ export interface paths {
         post?: never;
         /** Delete Logo */
         delete: operations["delete_logo_api_crm_company_logo_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/crm/credit-notes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Notes
+         * @description Newest first. `q` matches the note number, invoice number or customer
+         *     name.
+         */
+        get: operations["get_notes_api_crm_credit_notes_get"];
+        put?: never;
+        /**
+         * Post Note
+         * @description Draft credit note against an issued invoice, priced from its lines.
+         */
+        post: operations["post_note_api_crm_credit_notes_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/crm/credit-notes/{note_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get One */
+        get: operations["get_one_api_crm_credit_notes__note_id__get"];
+        /**
+         * Put Note
+         * @description Replace the date, reason, notes and all lines of a draft.
+         */
+        put: operations["put_note_api_crm_credit_notes__note_id__put"];
+        post?: never;
+        /** Delete One */
+        delete: operations["delete_one_api_crm_credit_notes__note_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/crm/credit-notes/{note_id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancel
+         * @description Reverse the credit (refused while it is used elsewhere or refunded),
+         *     the stock, the serials and the journal (dated today).
+         */
+        post: operations["cancel_api_crm_credit_notes__note_id__cancel_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/crm/credit-notes/{note_id}/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Confirm
+         * @description Take the next CN number, bring back-in-stock goods in at the cost
+         *     they left at, take back the picked serials, post the journal and apply
+         *     the credit to the invoice up to its due (the rest is customer credit).
+         */
+        post: operations["confirm_api_crm_credit_notes__note_id__confirm_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/crm/credit-notes/{note_id}/pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Pdf
+         * @description Credit note PDF (confirmed or cancelled; cancelled is watermarked).
+         */
+        get: operations["get_pdf_api_crm_credit_notes__note_id__pdf_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -690,6 +843,118 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/crm/debit-notes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Notes
+         * @description Newest first. `q` matches the note number, bill number, the vendor's
+         *     bill number or the vendor name.
+         */
+        get: operations["get_notes_api_crm_debit_notes_get"];
+        put?: never;
+        /**
+         * Post Note
+         * @description Draft debit note against a confirmed bill, priced from its lines.
+         */
+        post: operations["post_note_api_crm_debit_notes_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/crm/debit-notes/{note_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get One */
+        get: operations["get_one_api_crm_debit_notes__note_id__get"];
+        /**
+         * Put Note
+         * @description Replace the date, reason, notes and all lines of a draft.
+         */
+        put: operations["put_note_api_crm_debit_notes__note_id__put"];
+        post?: never;
+        /** Delete One */
+        delete: operations["delete_one_api_crm_debit_notes__note_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/crm/debit-notes/{note_id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancel
+         * @description Reverse the amount (refused while its advance is used on another
+         *     bill or the opening balance), the stock, the serials and the journal
+         *     (dated today).
+         */
+        post: operations["cancel_api_crm_debit_notes__note_id__cancel_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/crm/debit-notes/{note_id}/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Confirm
+         * @description Take the next DN number, send the goods out at the bill's unit cost
+         *     (refused when that would take reserved or missing stock: 409), mark the
+         *     picked serials returned, post the journal and apply the amount to the
+         *     bill up to its due (the rest is the vendor's advance).
+         */
+        post: operations["confirm_api_crm_debit_notes__note_id__confirm_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/crm/debit-notes/{note_id}/pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Pdf
+         * @description Debit note PDF (confirmed or cancelled; cancelled is watermarked).
+         */
+        get: operations["get_pdf_api_crm_debit_notes__note_id__pdf_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/crm/files": {
         parameters: {
             query?: never;
@@ -733,6 +998,115 @@ export interface paths {
         };
         /** Download Url */
         get: operations["download_url_api_crm_files__file_id__url_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/crm/gst-payments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Payments
+         * @description Newest first. `from` / `to` bound the date paid (inclusive);
+         *     `for_month_from` / `for_month_to` (YYYY-MM) bound the month settled.
+         */
+        get: operations["get_payments_api_crm_gst_payments_get"];
+        put?: never;
+        /**
+         * Post Payment
+         * @description Record GST paid to the government against `for_month`. Posts Dr output
+         *     CGST / SGST / IGST, Cr cash (mode cash) or bank (other modes).
+         */
+        post: operations["post_payment_api_crm_gst_payments_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/crm/gst-payments/{payment_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get One */
+        get: operations["get_one_api_crm_gst_payments__payment_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/crm/gst-payments/{payment_id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Post Cancel
+         * @description Cancel (reason required): its journal is reversed dated today (IST);
+         *     the number stays used.
+         */
+        post: operations["post_cancel_api_crm_gst_payments__payment_id__cancel_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/crm/gst-report": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Gst Report
+         * @description Needs reports.view. GST for the month, quarter (Apr-Jun, Jul-Sep, Oct-Dec,
+         *     Jan-Mar) or financial year containing `month` (default this month); months
+         *     after the current one are left out. `credit_in` is the carry into the first
+         *     month. Payments to the government count in the month they settle, other
+         *     entries in the month of their date. `documents` lists every journal entry
+         *     touching GST accounts, cancelled documents with their reversals.
+         */
+        get: operations["get_gst_report_api_crm_gst_report_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/crm/gst-report.csv": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Gst Report Csv
+         * @description The document list of the same report, as CSV.
+         */
+        get: operations["get_gst_report_csv_api_crm_gst_report_csv_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -849,7 +1223,11 @@ export interface paths {
          *     (reversals included) and the entries of the allocation moves touching it;
          *     `invoice_id` / `bill_id` also its settlements. `vendor_payment_id` is a
          *     vendor payment's entry and its move entries; `bill_id` a bill's entry,
-         *     the vendor moves touching it and its settlements.
+         *     the vendor moves touching it and its settlements. `invoice_id` / `bill_id`
+         *     also return their credit / debit notes' entries; `credit_note_id` /
+         *     `debit_note_id` is a note's entry (and reversal) and the moves of the
+         *     payment holding its amount. `gst_payment_id` is a GST payment's entry
+         *     (and its reversal).
          */
         get: operations["list_journals_api_crm_journals_get"];
         put?: never;
@@ -1040,7 +1418,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Get Product */
+        /**
+         * Get Product
+         * @description `from` / `to` (IST days, inclusive) limit the movement history, which
+         *     then returns up to 500 rows instead of the latest 20.
+         */
         get: operations["get_product_api_crm_products__product_id__get"];
         put?: never;
         post?: never;
@@ -1110,6 +1492,26 @@ export interface paths {
          *     to its due. 422 when the bill is paid or the vendor has no advance.
          */
         post: operations["post_apply_advance_api_crm_purchase_invoices__bill_id__apply_advance_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/crm/purchase-invoices/{bill_id}/returnable": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Returnable
+         * @description What each bill line can still send back on a debit note.
+         */
+        get: operations["get_returnable_api_crm_purchase_invoices__bill_id__returnable_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1720,6 +2122,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/crm/sales-invoices/{invoice_id}/returnable": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Returnable
+         * @description What each invoice line can still take back on a credit note.
+         */
+        get: operations["get_returnable_api_crm_sales_invoices__invoice_id__returnable_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/crm/sales-invoices/{invoice_id}/settle": {
         parameters: {
             query?: never;
@@ -2073,6 +2495,151 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/crm/stock-adjustments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Adjustments */
+        get: operations["get_adjustments_api_crm_stock_adjustments_get"];
+        put?: never;
+        /** Post Adjustment */
+        post: operations["post_adjustment_api_crm_stock_adjustments_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/crm/stock-adjustments/{adj_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get One */
+        get: operations["get_one_api_crm_stock_adjustments__adj_id__get"];
+        /**
+         * Put Adjustment
+         * @description Replace the date, reason, notes and all lines of a draft.
+         */
+        put: operations["put_adjustment_api_crm_stock_adjustments__adj_id__put"];
+        post?: never;
+        /** Delete Adjustment */
+        delete: operations["delete_adjustment_api_crm_stock_adjustments__adj_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/crm/stock-adjustments/{adj_id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancel
+         * @description Reverse the stock moves and the journal; serials return to stock.
+         */
+        post: operations["cancel_api_crm_stock_adjustments__adj_id__cancel_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/crm/stock-adjustments/{adj_id}/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Confirm
+         * @description Number the adjustment and move its stock as manual_adjustment movements.
+         *     `serials` picks the units leaving for out lines of serial-tracked products.
+         */
+        post: operations["confirm_api_crm_stock_adjustments__adj_id__confirm_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/crm/stock-adjustments/{adj_id}/lines/{line_id}/serials": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Post Line Serials
+         * @description Add serials to a confirmed in line, all or nothing. Blank serials are
+         *     skipped.
+         */
+        post: operations["post_line_serials_api_crm_stock_adjustments__adj_id__lines__line_id__serials_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/crm/stock-report": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Stock Report
+         * @description Needs inventory.view. Per product: opening qty (movements before `from`),
+         *     qty in and out during the period (by kind), closing qty as of `to`, and
+         *     closing value at the current average cost. Dates are IST days of when each
+         *     movement was recorded. Totals cover every match, not just the page.
+         */
+        get: operations["get_stock_report_api_crm_stock_report_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/crm/stock-report.csv": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Stock Report Csv
+         * @description Same filters as the report; every matching product, as CSV.
+         */
+        get: operations["get_stock_report_csv_api_crm_stock_report_csv_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/crm/users": {
         parameters: {
             query?: never;
@@ -2414,6 +2981,119 @@ export interface components {
             /** State Code */
             state_code?: string | null;
         };
+        /**
+         * AdjustmentIn
+         * @description POST body and PUT body (the PUT replaces all lines).
+         */
+        AdjustmentIn: {
+            /** Adj Date */
+            adj_date?: string | null;
+            /**
+             * Lines
+             * @default []
+             */
+            lines: components["schemas"]["app__stock_adjustments__schemas__LineIn"][];
+            /** Notes */
+            notes?: string | null;
+            /**
+             * Reason
+             * @enum {string}
+             */
+            reason: "count_correction" | "damaged" | "lost" | "found" | "other";
+        };
+        /** AdjustmentOut */
+        AdjustmentOut: {
+            /**
+             * Adj Date
+             * Format: date
+             */
+            adj_date: string;
+            /** Cancel Reason */
+            cancel_reason: string | null;
+            /** Cancelled At */
+            cancelled_at: string | null;
+            /** Confirmed At */
+            confirmed_at: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Line Count */
+            line_count: number;
+            /** Lines */
+            lines: components["schemas"]["app__stock_adjustments__schemas__LineOut"][];
+            /** Notes */
+            notes: string | null;
+            /** Number */
+            number: string | null;
+            /**
+             * Reason
+             * @enum {string}
+             */
+            reason: "count_correction" | "damaged" | "lost" | "found" | "other";
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "draft" | "confirmed" | "cancelled";
+            /** Value In */
+            value_in: string;
+            /** Value Out */
+            value_out: string;
+            /** Warnings */
+            warnings: components["schemas"]["Warning"][];
+        };
+        /** AdjustmentPage */
+        AdjustmentPage: {
+            /** Items */
+            items: components["schemas"]["AdjustmentRow"][];
+            /** Total */
+            total: number;
+        };
+        /** AdjustmentRow */
+        AdjustmentRow: {
+            /**
+             * Adj Date
+             * Format: date
+             */
+            adj_date: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Line Count */
+            line_count: number;
+            /** Notes */
+            notes: string | null;
+            /** Number */
+            number: string | null;
+            /**
+             * Reason
+             * @enum {string}
+             */
+            reason: "count_correction" | "damaged" | "lost" | "found" | "other";
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "draft" | "confirmed" | "cancelled";
+            /** Value In */
+            value_in: string;
+            /** Value Out */
+            value_out: string;
+        };
         /** ApplyAdvanceOut */
         ApplyAdvanceOut: {
             /** Advance Left */
@@ -2619,6 +3299,63 @@ export interface components {
              */
             payment_date: string;
         };
+        /** BillReturnable */
+        BillReturnable: {
+            /**
+             * Bill Id
+             * Format: uuid
+             */
+            bill_id: string;
+            /** Bill Number */
+            bill_number: string | null;
+            /** Invoice Date */
+            invoice_date: string | null;
+            /** Lines */
+            lines: components["schemas"]["BillReturnableLine"][];
+            /** Status */
+            status: string;
+            /** Vendor Id */
+            vendor_id: string | null;
+            /** Vendor Invoice No */
+            vendor_invoice_no: string | null;
+            /** Vendor Name */
+            vendor_name: string;
+        };
+        /** BillReturnableLine */
+        BillReturnableLine: {
+            /**
+             * Bill Line Id
+             * Format: uuid
+             */
+            bill_line_id: string;
+            /** Billed Qty */
+            billed_qty: string;
+            /** Description */
+            description: string;
+            /** Free Qty */
+            free_qty: string;
+            /** Gst Rate */
+            gst_rate: string;
+            /** Hsn Code */
+            hsn_code: string | null;
+            /** Line No */
+            line_no: number;
+            product: components["schemas"]["DebitNoteProduct"];
+            /** Rate */
+            rate: string;
+            /** Returnable Qty */
+            returnable_qty: string;
+            /** Returned Qty */
+            returned_qty: string;
+            /** Serials Required */
+            serials_required: boolean;
+            /** Serials Returnable */
+            serials_returnable: components["schemas"]["DebitNoteSerial"][];
+            /** Unit */
+            unit: string | null;
+            /** Unit Taxable */
+            unit_taxable: string;
+        };
         /** Body_attach_invoice_file_api_crm_purchase_invoices__invoice_id__file_post */
         Body_attach_invoice_file_api_crm_purchase_invoices__invoice_id__file_post: {
             /** File */
@@ -2710,7 +3447,7 @@ export interface components {
             payables: components["schemas"]["DueOverdue"];
             receivables: components["schemas"]["DueOverdue"];
             /** Recent Cash */
-            recent_cash: components["schemas"]["CashRow"][];
+            recent_cash: components["schemas"]["RecentCashRow"][];
         };
         /** CancelRequest */
         CancelRequest: {
@@ -2724,13 +3461,61 @@ export interface components {
             /** Cash */
             cash: string;
         };
-        /** CashRow */
-        CashRow: {
+        /** CashKind */
+        CashKind: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "receipts" | "refunds" | "supplier_payments" | "gst_paid" | "other";
+            /** Label */
+            label: string;
+            /** Money In */
+            money_in: string;
+            /** Money Out */
+            money_out: string;
+        };
+        /** CashReport */
+        CashReport: {
+            /**
+             * Account
+             * @enum {string}
+             */
+            account: "cash" | "bank" | "both";
+            /** By Kind */
+            by_kind: components["schemas"]["CashKind"][];
+            /** Closing */
+            closing: string;
+            /**
+             * From
+             * Format: date
+             */
+            from: string;
+            /** Money In */
+            money_in: string;
+            /** Money Out */
+            money_out: string;
+            /** Opening */
+            opening: string;
+            /** Rows */
+            rows: components["schemas"]["CashReportRow"][];
+            /**
+             * To
+             * Format: date
+             */
+            to: string;
+            /** Truncated */
+            truncated: boolean;
+        };
+        /** CashReportRow */
+        CashReportRow: {
             /**
              * Account
              * @enum {string}
              */
             account: "cash" | "bank";
+            /** Balance */
+            balance: string;
             /**
              * Date
              * Format: date
@@ -2742,6 +3527,8 @@ export interface components {
             money_in: string;
             /** Money Out */
             money_out: string;
+            /** Party */
+            party: string | null;
             /** Source Id */
             source_id: string | null;
             /** Source Type */
@@ -2903,6 +3690,16 @@ export interface components {
              */
             updated_at: string;
         };
+        /** ConfirmIn */
+        ConfirmIn: {
+            /**
+             * Serials
+             * @default {}
+             */
+            serials: {
+                [key: string]: string[];
+            };
+        };
         /** CorrectOut */
         CorrectOut: {
             cancelled: components["schemas"]["DraftOut"];
@@ -2912,6 +3709,329 @@ export interface components {
         CorrectRequest: {
             /** Reason */
             reason?: string | null;
+        };
+        /** CreditNoteCancelIn */
+        CreditNoteCancelIn: {
+            /** Reason */
+            reason: string;
+        };
+        /**
+         * CreditNoteIn
+         * @description POST body: a draft against an issued invoice.
+         */
+        CreditNoteIn: {
+            /**
+             * Invoice Id
+             * Format: uuid
+             */
+            invoice_id: string;
+            /** Lines */
+            lines: components["schemas"]["CreditNoteLineIn"][];
+            /** Note Date */
+            note_date?: string | null;
+            /** Notes */
+            notes?: string | null;
+            /**
+             * Reason
+             * @enum {string}
+             */
+            reason: "returned" | "damaged" | "wrong_item" | "other";
+        };
+        /** CreditNoteInvoice */
+        CreditNoteInvoice: {
+            /** Grand Total */
+            grand_total: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Invoice Date */
+            invoice_date: string | null;
+            /** Number */
+            number: string | null;
+            /** Status */
+            status: string;
+        };
+        /** CreditNoteLineIn */
+        CreditNoteLineIn: {
+            /**
+             * Back In Stock
+             * @default true
+             */
+            back_in_stock: boolean;
+            /**
+             * Invoice Line Id
+             * Format: uuid
+             */
+            invoice_line_id: string;
+            /** Qty */
+            qty: number | string;
+            /**
+             * Serial Ids
+             * @default []
+             */
+            serial_ids: string[];
+        };
+        /** CreditNoteLineOut */
+        CreditNoteLineOut: {
+            /** Back In Stock */
+            back_in_stock: boolean;
+            /** Cess */
+            cess: string;
+            /** Cgst */
+            cgst: string;
+            /** Description */
+            description: string;
+            /** Gst Rate */
+            gst_rate: string;
+            /** Hsn Code */
+            hsn_code: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Igst */
+            igst: string;
+            /**
+             * Invoice Line Id
+             * Format: uuid
+             */
+            invoice_line_id: string;
+            /** Invoice Line No */
+            invoice_line_no: number;
+            /** Line No */
+            line_no: number;
+            product: components["schemas"]["CreditNoteProduct"];
+            /** Qty */
+            qty: string;
+            /** Serials */
+            serials: components["schemas"]["CreditNoteSerial"][];
+            /** Serials Required */
+            serials_required: boolean;
+            /** Sgst */
+            sgst: string;
+            /** Stock Value */
+            stock_value: string | null;
+            /** Taxable */
+            taxable: string;
+            /** Total */
+            total: string;
+            /** Unit */
+            unit: string;
+            /** Unit Taxable */
+            unit_taxable: string;
+        };
+        /** CreditNoteOut */
+        CreditNoteOut: {
+            /** Applied */
+            applied: string | null;
+            /** Cancel Reason */
+            cancel_reason: string | null;
+            /** Cancelled At */
+            cancelled_at: string | null;
+            /** Cancelled By */
+            cancelled_by: string | null;
+            /** Cess */
+            cess: string;
+            /** Cgst */
+            cgst: string;
+            /** Confirmed At */
+            confirmed_at: string | null;
+            /** Confirmed By */
+            confirmed_by: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Created By */
+            created_by: string | null;
+            /** Credit Left */
+            credit_left: string | null;
+            /**
+             * Customer Id
+             * Format: uuid
+             */
+            customer_id: string;
+            /** Customer Name */
+            customer_name: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Igst */
+            igst: string;
+            invoice: components["schemas"]["CreditNoteInvoice"];
+            /** Journal Entry Id */
+            journal_entry_id: string | null;
+            /** Lines */
+            lines: components["schemas"]["CreditNoteLineOut"][];
+            /**
+             * Note Date
+             * Format: date
+             */
+            note_date: string;
+            /** Notes */
+            notes: string | null;
+            /** Number */
+            number: string | null;
+            /** Payment Id */
+            payment_id: string | null;
+            /**
+             * Reason
+             * @enum {string}
+             */
+            reason: "returned" | "damaged" | "wrong_item" | "other";
+            /** Reason Label */
+            reason_label: string;
+            /** Reversal Entry Id */
+            reversal_entry_id: string | null;
+            /** Round Off */
+            round_off: string;
+            /** Sgst */
+            sgst: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "draft" | "confirmed" | "cancelled";
+            /** Taxable Total */
+            taxable_total: string;
+            /** Total */
+            total: string;
+            /** Warnings */
+            warnings: components["schemas"]["CreditNoteWarning"][];
+        };
+        /** CreditNotePage */
+        CreditNotePage: {
+            /** Items */
+            items: components["schemas"]["CreditNoteRow"][];
+            /** Total */
+            total: number;
+        };
+        /** CreditNoteProduct */
+        CreditNoteProduct: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /** Tracking Type */
+            tracking_type: string;
+        };
+        /** CreditNoteRef */
+        CreditNoteRef: {
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Number */
+            number: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "draft" | "confirmed" | "cancelled";
+            /** Total */
+            total: string;
+        };
+        /** CreditNoteRow */
+        CreditNoteRow: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Customer Id
+             * Format: uuid
+             */
+            customer_id: string;
+            /** Customer Name */
+            customer_name: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Invoice Id
+             * Format: uuid
+             */
+            invoice_id: string;
+            /** Invoice Number */
+            invoice_number: string | null;
+            /**
+             * Note Date
+             * Format: date
+             */
+            note_date: string;
+            /** Number */
+            number: string | null;
+            /**
+             * Reason
+             * @enum {string}
+             */
+            reason: "returned" | "damaged" | "wrong_item" | "other";
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "draft" | "confirmed" | "cancelled";
+            /** Total */
+            total: string;
+        };
+        /** CreditNoteSerial */
+        CreditNoteSerial: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Imei */
+            imei: string | null;
+            /** Serial */
+            serial: string;
+            /** Status */
+            status: string;
+        };
+        /**
+         * CreditNoteUpdateIn
+         * @description PUT body: replaces the date, reason, notes and all lines of a draft
+         *     (the invoice can't change).
+         */
+        CreditNoteUpdateIn: {
+            /** Lines */
+            lines: components["schemas"]["CreditNoteLineIn"][];
+            /** Note Date */
+            note_date?: string | null;
+            /** Notes */
+            notes?: string | null;
+            /**
+             * Reason
+             * @enum {string}
+             */
+            reason: "returned" | "damaged" | "wrong_item" | "other";
+        };
+        /** CreditNoteWarning */
+        CreditNoteWarning: {
+            /** Code */
+            code: string;
+            /** Line No */
+            line_no: number | null;
+            /** Message */
+            message: string;
         };
         /** CustomerCreate */
         CustomerCreate: {
@@ -3187,6 +4307,328 @@ export interface components {
             /** Trade Name */
             trade_name?: string | null;
         };
+        /** DebitNoteBill */
+        DebitNoteBill: {
+            /** Grand Total */
+            grand_total: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Invoice Date */
+            invoice_date: string | null;
+            /** Number */
+            number: string | null;
+            /** Status */
+            status: string;
+            /** Vendor Invoice No */
+            vendor_invoice_no: string | null;
+        };
+        /** DebitNoteCancelIn */
+        DebitNoteCancelIn: {
+            /** Reason */
+            reason: string;
+        };
+        /**
+         * DebitNoteIn
+         * @description POST body: a draft against a confirmed bill.
+         */
+        DebitNoteIn: {
+            /**
+             * Bill Id
+             * Format: uuid
+             */
+            bill_id: string;
+            /** Lines */
+            lines: components["schemas"]["DebitNoteLineIn"][];
+            /** Note Date */
+            note_date?: string | null;
+            /** Notes */
+            notes?: string | null;
+            /**
+             * Reason
+             * @enum {string}
+             */
+            reason: "returned" | "damaged" | "excess" | "other";
+        };
+        /** DebitNoteLineIn */
+        DebitNoteLineIn: {
+            /**
+             * Bill Line Id
+             * Format: uuid
+             */
+            bill_line_id: string;
+            /** Qty */
+            qty: number | string;
+            /**
+             * Serial Ids
+             * @default []
+             */
+            serial_ids: string[];
+        };
+        /** DebitNoteLineOut */
+        DebitNoteLineOut: {
+            /**
+             * Bill Line Id
+             * Format: uuid
+             */
+            bill_line_id: string;
+            /** Bill Line No */
+            bill_line_no: number;
+            /** Cess */
+            cess: string;
+            /** Cgst */
+            cgst: string;
+            /** Description */
+            description: string;
+            /** Gst Rate */
+            gst_rate: string;
+            /** Hsn Code */
+            hsn_code: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Igst */
+            igst: string;
+            /** Line No */
+            line_no: number;
+            product: components["schemas"]["DebitNoteProduct"];
+            /** Qty */
+            qty: string;
+            /** Serials */
+            serials: components["schemas"]["DebitNoteSerial"][];
+            /** Serials Required */
+            serials_required: boolean;
+            /** Sgst */
+            sgst: string;
+            /** Stock Value */
+            stock_value: string | null;
+            /** Taxable */
+            taxable: string;
+            /** Total */
+            total: string;
+            /** Unit */
+            unit: string | null;
+            /** Unit Cost */
+            unit_cost: string;
+            /** Unit Taxable */
+            unit_taxable: string;
+        };
+        /** DebitNoteOut */
+        DebitNoteOut: {
+            /** Advance Left */
+            advance_left: string | null;
+            /** Applied */
+            applied: string | null;
+            bill: components["schemas"]["DebitNoteBill"];
+            /** Cancel Reason */
+            cancel_reason: string | null;
+            /** Cancelled At */
+            cancelled_at: string | null;
+            /** Cancelled By */
+            cancelled_by: string | null;
+            /** Cess */
+            cess: string;
+            /** Cgst */
+            cgst: string;
+            /** Confirmed At */
+            confirmed_at: string | null;
+            /** Confirmed By */
+            confirmed_by: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Created By */
+            created_by: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Igst */
+            igst: string;
+            /** Journal Entry Id */
+            journal_entry_id: string | null;
+            /** Lines */
+            lines: components["schemas"]["DebitNoteLineOut"][];
+            /**
+             * Note Date
+             * Format: date
+             */
+            note_date: string;
+            /** Notes */
+            notes: string | null;
+            /** Number */
+            number: string | null;
+            /** Payment Id */
+            payment_id: string | null;
+            /**
+             * Reason
+             * @enum {string}
+             */
+            reason: "returned" | "damaged" | "excess" | "other";
+            /** Reason Label */
+            reason_label: string;
+            /** Reversal Entry Id */
+            reversal_entry_id: string | null;
+            /** Round Off */
+            round_off: string;
+            /** Sgst */
+            sgst: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "draft" | "confirmed" | "cancelled";
+            /** Taxable Total */
+            taxable_total: string;
+            /** Total */
+            total: string;
+            /**
+             * Vendor Id
+             * Format: uuid
+             */
+            vendor_id: string;
+            /** Vendor Name */
+            vendor_name: string;
+            /** Warnings */
+            warnings: components["schemas"]["DebitNoteWarning"][];
+        };
+        /** DebitNotePage */
+        DebitNotePage: {
+            /** Items */
+            items: components["schemas"]["DebitNoteRow"][];
+            /** Total */
+            total: number;
+        };
+        /** DebitNoteProduct */
+        DebitNoteProduct: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /** Tracking Type */
+            tracking_type: string;
+        };
+        /** DebitNoteRef */
+        DebitNoteRef: {
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Number */
+            number: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "draft" | "confirmed" | "cancelled";
+            /** Total */
+            total: string;
+        };
+        /** DebitNoteRow */
+        DebitNoteRow: {
+            /**
+             * Bill Id
+             * Format: uuid
+             */
+            bill_id: string;
+            /** Bill Number */
+            bill_number: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Note Date
+             * Format: date
+             */
+            note_date: string;
+            /** Number */
+            number: string | null;
+            /**
+             * Reason
+             * @enum {string}
+             */
+            reason: "returned" | "damaged" | "excess" | "other";
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "draft" | "confirmed" | "cancelled";
+            /** Total */
+            total: string;
+            /**
+             * Vendor Id
+             * Format: uuid
+             */
+            vendor_id: string;
+            /** Vendor Invoice No */
+            vendor_invoice_no: string | null;
+            /** Vendor Name */
+            vendor_name: string;
+        };
+        /** DebitNoteSerial */
+        DebitNoteSerial: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Imei */
+            imei: string | null;
+            /** Serial */
+            serial: string;
+            /** Status */
+            status: string;
+        };
+        /**
+         * DebitNoteUpdateIn
+         * @description PUT body: replaces the date, reason, notes and all lines of a draft
+         *     (the bill can't change).
+         */
+        DebitNoteUpdateIn: {
+            /** Lines */
+            lines: components["schemas"]["DebitNoteLineIn"][];
+            /** Note Date */
+            note_date?: string | null;
+            /** Notes */
+            notes?: string | null;
+            /**
+             * Reason
+             * @enum {string}
+             */
+            reason: "returned" | "damaged" | "excess" | "other";
+        };
+        /** DebitNoteWarning */
+        DebitNoteWarning: {
+            /** Code */
+            code: string;
+            /** Line No */
+            line_no: number | null;
+            /** Message */
+            message: string;
+        };
         /**
          * DocPayment
          * @description Money from one payment on an invoice (or, on an order, on the order
@@ -3236,6 +4678,11 @@ export interface components {
             /** Corrects Number */
             corrects_number: string | null;
             data: components["schemas"]["InvoiceData-Output"];
+            /**
+             * Debit Notes
+             * @description Debit notes against this bill (any status), oldest first; empty on drafts
+             */
+            debit_notes?: components["schemas"]["DebitNoteRef"][];
             /** Due */
             due?: string | null;
             /** Due Date */
@@ -3338,7 +4785,7 @@ export interface components {
              * Lines
              * @default []
              */
-            lines: components["schemas"]["LineIn"][];
+            lines: components["schemas"]["app__opening_stock__schemas__LineIn"][];
             /** Notes */
             notes?: string | null;
         };
@@ -3368,7 +4815,7 @@ export interface components {
             /** Line Count */
             line_count: number;
             /** Lines */
-            lines: components["schemas"]["LineOut"][];
+            lines: components["schemas"]["app__opening_stock__schemas__LineOut"][];
             /** Notes */
             notes: string | null;
             /** Number */
@@ -3541,6 +4988,56 @@ export interface components {
             /** Size Bytes */
             size_bytes: number;
         };
+        /** GstCancelIn */
+        GstCancelIn: {
+            /** Reason */
+            reason: string;
+        };
+        /** GstDocumentRow */
+        GstDocumentRow: {
+            /** Cess */
+            cess: string;
+            /** Cgst */
+            cgst: string;
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /** Group */
+            group: string;
+            /** Gstin */
+            gstin: string | null;
+            /** Igst */
+            igst: string;
+            /** Kind */
+            kind: string;
+            /** Label */
+            label: string;
+            /** Party */
+            party: string | null;
+            /** Sgst */
+            sgst: string;
+            /** Source Id */
+            source_id: string | null;
+            /** Source Type */
+            source_type: string | null;
+            /** Taxable */
+            taxable: string;
+            /** Total */
+            total: string;
+        };
+        /** GstHeadRow */
+        GstHeadRow: {
+            /** Collected */
+            collected: string;
+            /** Head */
+            head: string;
+            /** Paid */
+            paid: string;
+            /** Paid To Govt */
+            paid_to_govt: string;
+        };
         /** GstMonth */
         GstMonth: {
             /** Collected */
@@ -3551,6 +5048,154 @@ export interface components {
             month: string;
             /** Paid */
             paid: string;
+            /** Paid To Govt */
+            paid_to_govt: string;
+            /** To Pay */
+            to_pay: string;
+        };
+        /** GstMonthRow */
+        GstMonthRow: {
+            /** Available */
+            available: string;
+            /** Collected */
+            collected: string;
+            /** Credit Carried */
+            credit_carried: string;
+            /** Credit In */
+            credit_in: string;
+            /** Month */
+            month: string;
+            /** Paid */
+            paid: string;
+            /** Paid To Govt */
+            paid_to_govt: string;
+            /** To Pay */
+            to_pay: string;
+        };
+        /**
+         * GstPaymentIn
+         * @description POST body. `for_month` ('YYYY-MM') is the month's GST being paid: not
+         *     after the current month, not before the previous financial year. `paid_on`:
+         *     not in the future, not before the first day of `for_month`, not before the
+         *     previous financial year. At least one head must be above zero; `cess` must
+         *     be 0 (there is no output cess account).
+         */
+        GstPaymentIn: {
+            /**
+             * Cess
+             * @default 0.00
+             */
+            cess: number | string;
+            /**
+             * Cgst
+             * @default 0.00
+             */
+            cgst: number | string;
+            /** For Month */
+            for_month: string;
+            /**
+             * Igst
+             * @default 0.00
+             */
+            igst: number | string;
+            /**
+             * Mode
+             * @enum {string}
+             */
+            mode: "cash" | "upi" | "bank_transfer" | "cheque";
+            /**
+             * Paid On
+             * Format: date
+             */
+            paid_on: string;
+            /** Reference */
+            reference?: string | null;
+            /**
+             * Sgst
+             * @default 0.00
+             */
+            sgst: number | string;
+        };
+        /** GstPaymentOut */
+        GstPaymentOut: {
+            /** Cancel Reason */
+            cancel_reason: string | null;
+            /** Cancelled At */
+            cancelled_at: string | null;
+            /** Cess */
+            cess: string;
+            /** Cgst */
+            cgst: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Created By */
+            created_by: string | null;
+            /** For Month */
+            for_month: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Igst */
+            igst: string;
+            /**
+             * Mode
+             * @enum {string}
+             */
+            mode: "cash" | "upi" | "bank_transfer" | "cheque";
+            /** Number */
+            number: string;
+            /**
+             * Paid On
+             * Format: date
+             */
+            paid_on: string;
+            /** Reference */
+            reference: string | null;
+            /** Sgst */
+            sgst: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "confirmed" | "cancelled";
+            /** Total */
+            total: string;
+        };
+        /** GstPeriod */
+        GstPeriod: {
+            /**
+             * From
+             * Format: date
+             */
+            from: string;
+            /** Label */
+            label: string;
+            /**
+             * To
+             * Format: date
+             */
+            to: string;
+        };
+        /** GstReport */
+        GstReport: {
+            /** Available */
+            available: string;
+            /** Credit Carried */
+            credit_carried: string;
+            /** Credit In */
+            credit_in: string;
+            /** Documents */
+            documents: components["schemas"]["GstDocumentRow"][];
+            /** Heads */
+            heads: components["schemas"]["GstHeadRow"][];
+            /** Months */
+            months: components["schemas"]["GstMonthRow"][];
+            period: components["schemas"]["GstPeriod"];
             /** To Pay */
             to_pay: string;
         };
@@ -3600,7 +5245,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "receipt" | "refund" | "opening";
+            kind: "receipt" | "refund" | "opening" | "credit_note";
             /** Mode */
             mode: ("cash" | "upi" | "bank_transfer" | "cheque") | null;
             /** Number */
@@ -4093,6 +5738,11 @@ export interface components {
             /** Created By */
             created_by: string | null;
             /**
+             * Credit Notes
+             * @description Credit notes against this invoice (any status), oldest first
+             */
+            credit_notes: components["schemas"]["CreditNoteRef"][];
+            /**
              * Customer Credit
              * @description The customer's unapplied credit (for Apply credit)
              */
@@ -4329,6 +5979,62 @@ export interface components {
             /** Vehicle Number */
             vehicle_number?: string | null;
         };
+        /** InvoiceReturnable */
+        InvoiceReturnable: {
+            /**
+             * Customer Id
+             * Format: uuid
+             */
+            customer_id: string;
+            /** Customer Name */
+            customer_name: string;
+            /** Invoice Date */
+            invoice_date: string | null;
+            /**
+             * Invoice Id
+             * Format: uuid
+             */
+            invoice_id: string;
+            /** Invoice Number */
+            invoice_number: string | null;
+            /** Lines */
+            lines: components["schemas"]["InvoiceReturnableLine"][];
+            /** Status */
+            status: string;
+        };
+        /** InvoiceReturnableLine */
+        InvoiceReturnableLine: {
+            /** Description */
+            description: string;
+            /** Gst Rate */
+            gst_rate: string;
+            /** Hsn Code */
+            hsn_code: string | null;
+            /**
+             * Invoice Line Id
+             * Format: uuid
+             */
+            invoice_line_id: string;
+            /** Invoiced Qty */
+            invoiced_qty: string;
+            /** Line No */
+            line_no: number;
+            product: components["schemas"]["CreditNoteProduct"];
+            /** Returnable Qty */
+            returnable_qty: string;
+            /** Returned Qty */
+            returned_qty: string;
+            /** Serials Required */
+            serials_required: boolean;
+            /** Serials Returnable */
+            serials_returnable: components["schemas"]["CreditNoteSerial"][];
+            /** Unit */
+            unit: string;
+            /** Unit Price */
+            unit_price: string;
+            /** Unit Taxable */
+            unit_taxable: string;
+        };
         /** InvoiceRow */
         InvoiceRow: {
             /**
@@ -4471,6 +6177,39 @@ export interface components {
             /** Total */
             total: string;
         };
+        /** KindQty */
+        KindQty: {
+            /**
+             * Adjustment
+             * @default 0
+             */
+            adjustment: string;
+            /**
+             * Opening
+             * @default 0
+             */
+            opening: string;
+            /**
+             * Purchase
+             * @default 0
+             */
+            purchase: string;
+            /**
+             * Purchase Return
+             * @default 0
+             */
+            purchase_return: string;
+            /**
+             * Sale
+             * @default 0
+             */
+            sale: string;
+            /**
+             * Sale Return
+             * @default 0
+             */
+            sale_return: string;
+        };
         /** Ledger */
         Ledger: {
             /** Closing Balance */
@@ -4540,7 +6279,7 @@ export interface components {
             /** Doc Id */
             doc_id: string | null;
             /** Doc Kind */
-            doc_kind: ("purchase_invoice" | "sales_invoice" | "vendor_payment" | "customer_payment") | null;
+            doc_kind: ("purchase_invoice" | "sales_invoice" | "vendor_payment" | "customer_payment" | "credit_note" | "debit_note") | null;
             /** Doc Number */
             doc_number: string | null;
             /** Doc Type */
@@ -4549,44 +6288,6 @@ export interface components {
             increase: string;
             /** Narration */
             narration: string;
-        };
-        /** LineIn */
-        LineIn: {
-            /** Notes */
-            notes?: string | null;
-            /**
-             * Product Id
-             * Format: uuid
-             */
-            product_id: string;
-            /** Qty */
-            qty: number | string;
-            /** Unit Cost */
-            unit_cost: number | string;
-            /** Vendor Id */
-            vendor_id?: string | null;
-        };
-        /** LineOut */
-        LineOut: {
-            /**
-             * Id
-             * Format: uuid
-             */
-            id: string;
-            /** Line No */
-            line_no: number;
-            /** Notes */
-            notes: string | null;
-            product: components["schemas"]["ProductRef"];
-            /** Qty */
-            qty: string;
-            /** Serials Entered */
-            serials_entered: number | null;
-            /** Serials Pending */
-            serials_pending: number | null;
-            /** Unit Cost */
-            unit_cost: string;
-            vendor: components["schemas"]["VendorRef"] | null;
         };
         /** LineSuggestion */
         LineSuggestion: {
@@ -4665,7 +6366,7 @@ export interface components {
             /** Id */
             id: string | null;
             /** Kind */
-            kind: ("purchase_invoice" | "sales_invoice" | "vendor_payment" | "customer_payment") | null;
+            kind: ("purchase_invoice" | "sales_invoice" | "vendor_payment" | "customer_payment" | "credit_note" | "debit_note") | null;
             /** Number */
             number: string;
             /** Overdue */
@@ -4856,6 +6557,8 @@ export interface components {
             created_by: string | null;
             /** Created By Name */
             created_by_name: string | null;
+            /** Credit Note Id */
+            credit_note_id?: string | null;
             /**
              * Customer Id
              * Format: uuid
@@ -4872,7 +6575,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "receipt" | "refund" | "opening";
+            kind: "receipt" | "refund" | "opening" | "credit_note";
             /** Mode */
             mode: ("cash" | "upi" | "bank_transfer" | "cheque") | null;
             /** Moves */
@@ -4912,6 +6615,8 @@ export interface components {
             amount: string;
             /** Applied To */
             applied_to: components["schemas"]["app__payments__schemas__AppliedOut"][];
+            /** Credit Note Id */
+            credit_note_id?: string | null;
             /**
              * Customer Id
              * Format: uuid
@@ -4928,7 +6633,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "receipt" | "refund" | "opening";
+            kind: "receipt" | "refund" | "opening" | "credit_note";
             /** Mode */
             mode: ("cash" | "upi" | "bank_transfer" | "cheque") | null;
             /** Number */
@@ -5019,6 +6724,11 @@ export interface components {
             id: string;
             /** Movements */
             movements: components["schemas"]["ProductMovementRow"][];
+            /**
+             * Movements Truncated
+             * @default false
+             */
+            movements_truncated: boolean;
             /** Name */
             name: string;
             /** On Hand */
@@ -5068,6 +6778,14 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+            /** Credit Note Id */
+            credit_note_id?: string | null;
+            /** Credit Note Number */
+            credit_note_number?: string | null;
+            /** Debit Note Id */
+            debit_note_id?: string | null;
+            /** Debit Note Number */
+            debit_note_number?: string | null;
             /** Invoice Id */
             invoice_id: string | null;
             /** Invoice Number */
@@ -5082,6 +6800,10 @@ export interface components {
             sales_invoice_id?: string | null;
             /** Sales Invoice Number */
             sales_invoice_number?: string | null;
+            /** Stock Adjustment Id */
+            stock_adjustment_id?: string | null;
+            /** Stock Adjustment Number */
+            stock_adjustment_number?: string | null;
             /** Type */
             type: string;
             /** Unit Cost */
@@ -5530,6 +7252,29 @@ export interface components {
             /** Reference */
             reference?: string | null;
         };
+        /** RecentCashRow */
+        RecentCashRow: {
+            /**
+             * Account
+             * @enum {string}
+             */
+            account: "cash" | "bank";
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /** Label */
+            label: string;
+            /** Money In */
+            money_in: string;
+            /** Money Out */
+            money_out: string;
+            /** Source Id */
+            source_id: string | null;
+            /** Source Type */
+            source_type: string | null;
+        };
         /** Ref */
         Ref: {
             /**
@@ -5598,6 +7343,45 @@ export interface components {
              * @enum {string}
              */
             status: "active" | "cancelled";
+        };
+        /** ReportRow */
+        ReportRow: {
+            /** Closing Qty */
+            closing_qty: string;
+            /** Closing Value */
+            closing_value: string;
+            in_by_kind: components["schemas"]["KindQty"];
+            /** In Qty */
+            in_qty: string;
+            /** Name */
+            name: string;
+            /** Opening Qty */
+            opening_qty: string;
+            out_by_kind: components["schemas"]["KindQty"];
+            /** Out Qty */
+            out_qty: string;
+            /** Part Code */
+            part_code: string | null;
+            /**
+             * Product Id
+             * Format: uuid
+             */
+            product_id: string;
+        };
+        /** ReportTotals */
+        ReportTotals: {
+            /** Closing Qty */
+            closing_qty: string;
+            /** Closing Value */
+            closing_value: string;
+            in_by_kind: components["schemas"]["KindQty"];
+            /** In Qty */
+            in_qty: string;
+            /** Opening Qty */
+            opening_qty: string;
+            out_by_kind: components["schemas"]["KindQty"];
+            /** Out Qty */
+            out_qty: string;
         };
         /** RoleCreate */
         RoleCreate: {
@@ -6021,7 +7805,7 @@ export interface components {
              * Status
              * @enum {string}
              */
-            status: "in_stock" | "sold" | "returned" | "defective";
+            status: "in_stock" | "sold" | "returned" | "defective" | "written_off";
             /** Vendor Id */
             vendor_id: string | null;
             /** Vendor Name */
@@ -6030,6 +7814,11 @@ export interface components {
             vendor_warranty_until: string | null;
             /** Warranty Active */
             warranty_active: boolean;
+            /**
+             * Written Off By Adjustment
+             * @default false
+             */
+            written_off_by_adjustment: boolean;
         };
         /** SerialPage */
         SerialPage: {
@@ -6058,6 +7847,8 @@ export interface components {
             opening_stock_line_id?: string | null;
             /** Purchase Invoice Line Id */
             purchase_invoice_line_id?: string | null;
+            /** Stock Adjustment Line Id */
+            stock_adjustment_line_id?: string | null;
         };
         /**
          * SerialUpdate
@@ -6074,6 +7865,11 @@ export interface components {
             status?: ("in_stock" | "defective") | null;
             /** Vendor Warranty Until */
             vendor_warranty_until?: string | null;
+        };
+        /** SerialsIn */
+        SerialsIn: {
+            /** Units */
+            units: components["schemas"]["UnitIn"][];
         };
         /** SettleIn */
         SettleIn: {
@@ -6143,7 +7939,7 @@ export interface components {
              * Type
              * @enum {string}
              */
-            type: "purchase_invoice" | "opening_stock";
+            type: "purchase_invoice" | "opening_stock" | "stock_adjustment";
             /** Vendor */
             vendor: string | null;
         };
@@ -6167,7 +7963,7 @@ export interface components {
              * Type
              * @enum {string}
              */
-            type: "purchase_invoice" | "opening_stock";
+            type: "purchase_invoice" | "opening_stock" | "stock_adjustment";
         };
         /** StateOut */
         StateOut: {
@@ -6175,6 +7971,14 @@ export interface components {
             code: string;
             /** Name */
             name: string;
+        };
+        /** StockReport */
+        StockReport: {
+            /** Items */
+            items: components["schemas"]["ReportRow"][];
+            /** Total */
+            total: number;
+            totals: components["schemas"]["ReportTotals"];
         };
         /** StockRow */
         StockRow: {
@@ -6529,6 +8333,8 @@ export interface components {
             created_by: string | null;
             /** Created By Name */
             created_by_name: string | null;
+            /** Debit Note Id */
+            debit_note_id?: string | null;
             /**
              * Id
              * Format: uuid
@@ -6538,7 +8344,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "payment" | "opening";
+            kind: "payment" | "opening" | "debit_note";
             /** Mode */
             mode: ("cash" | "upi" | "bank_transfer" | "cheque") | null;
             /** Moves */
@@ -6583,6 +8389,8 @@ export interface components {
             amount: string;
             /** Applied To */
             applied_to: components["schemas"]["app__vendor_payments__schemas__AppliedOut"][];
+            /** Debit Note Id */
+            debit_note_id?: string | null;
             /**
              * Id
              * Format: uuid
@@ -6592,7 +8400,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "payment" | "opening";
+            kind: "payment" | "opening" | "debit_note";
             /** Mode */
             mode: ("cash" | "upi" | "bank_transfer" | "cheque") | null;
             /** Number */
@@ -6705,6 +8513,44 @@ export interface components {
         app__opening_stock__schemas__CancelIn: {
             /** Reason */
             reason?: string | null;
+        };
+        /** LineIn */
+        app__opening_stock__schemas__LineIn: {
+            /** Notes */
+            notes?: string | null;
+            /**
+             * Product Id
+             * Format: uuid
+             */
+            product_id: string;
+            /** Qty */
+            qty: number | string;
+            /** Unit Cost */
+            unit_cost: number | string;
+            /** Vendor Id */
+            vendor_id?: string | null;
+        };
+        /** LineOut */
+        app__opening_stock__schemas__LineOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Line No */
+            line_no: number;
+            /** Notes */
+            notes: string | null;
+            product: components["schemas"]["ProductRef"];
+            /** Qty */
+            qty: string;
+            /** Serials Entered */
+            serials_entered: number | null;
+            /** Serials Pending */
+            serials_pending: number | null;
+            /** Unit Cost */
+            unit_cost: string;
+            vendor: components["schemas"]["VendorRef"] | null;
         };
         /**
          * AllocIn
@@ -6848,6 +8694,60 @@ export interface components {
              * @enum {string}
              */
             target: "order" | "invoice" | "credit" | "opening";
+        };
+        /** CancelIn */
+        app__stock_adjustments__schemas__CancelIn: {
+            /** Reason */
+            reason: string;
+        };
+        /** LineIn */
+        app__stock_adjustments__schemas__LineIn: {
+            /**
+             * Direction
+             * @enum {string}
+             */
+            direction: "in" | "out";
+            /** Note */
+            note?: string | null;
+            /**
+             * Product Id
+             * Format: uuid
+             */
+            product_id: string;
+            /** Qty */
+            qty: number | string;
+            /** Unit Cost */
+            unit_cost?: number | string | null;
+        };
+        /** LineOut */
+        app__stock_adjustments__schemas__LineOut: {
+            /**
+             * Direction
+             * @enum {string}
+             */
+            direction: "in" | "out";
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Line No */
+            line_no: number;
+            /** Note */
+            note: string | null;
+            product: components["schemas"]["ProductRef"];
+            /** Qty */
+            qty: string;
+            /** Serials */
+            serials: components["schemas"]["SerialRef"][];
+            /** Serials Entered */
+            serials_entered: number | null;
+            /** Serials Pending */
+            serials_pending: number | null;
+            /** Unit Cost */
+            unit_cost: string | null;
+            /** Value */
+            value: string | null;
         };
         /**
          * AllocIn
@@ -7400,6 +9300,101 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
+            };
+        };
+    };
+    get_cash_report_api_crm_cash_report_get: {
+        parameters: {
+            query?: {
+                from?: string | null;
+                to?: string | null;
+                account?: "cash" | "bank" | "both";
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CashReport"];
+                };
+            };
+            /** @description Not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Missing permission */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `from` is after `to` */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_cash_report_csv_api_crm_cash_report_csv_get: {
+        parameters: {
+            query?: {
+                from?: string | null;
+                to?: string | null;
+                account?: "cash" | "bank" | "both";
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                    "text/csv": unknown;
+                };
+            };
+            /** @description Not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Missing permission */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `from` is after `to` */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -8121,10 +10116,379 @@ export interface operations {
             };
         };
     };
+    get_notes_api_crm_credit_notes_get: {
+        parameters: {
+            query?: {
+                status?: ("draft" | "confirmed" | "cancelled") | null;
+                customer_id?: string | null;
+                invoice_id?: string | null;
+                date_from?: string | null;
+                date_to?: string | null;
+                q?: string | null;
+                limit?: number;
+                offset?: number;
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreditNotePage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    post_note_api_crm_credit_notes_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreditNoteIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreditNoteOut"];
+                };
+            };
+            /** @description Credit note not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Wrong status, or stock / serials / money block it */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid invoice, date, lines or serial picks */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_one_api_crm_credit_notes__note_id__get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                note_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreditNoteOut"];
+                };
+            };
+            /** @description Credit note not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    put_note_api_crm_credit_notes__note_id__put: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                note_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreditNoteUpdateIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreditNoteOut"];
+                };
+            };
+            /** @description Credit note not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Wrong status, or stock / serials / money block it */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid invoice, date, lines or serial picks */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    delete_one_api_crm_credit_notes__note_id__delete: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                note_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Credit note not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Wrong status, or stock / serials / money block it */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    cancel_api_crm_credit_notes__note_id__cancel_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                note_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreditNoteCancelIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreditNoteOut"];
+                };
+            };
+            /** @description Credit note not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Wrong status, or stock / serials / money block it */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid invoice, date, lines or serial picks */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    confirm_api_crm_credit_notes__note_id__confirm_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                note_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreditNoteOut"];
+                };
+            };
+            /** @description Credit note not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Wrong status, or stock / serials / money block it */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid invoice, date, lines or serial picks */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_pdf_api_crm_credit_notes__note_id__pdf_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                note_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": unknown;
+                };
+            };
+            /** @description Credit note not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Draft: confirm the credit note first */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description PDF engine is not available on this server */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     get_payments_api_crm_customer_payments_get: {
         parameters: {
             query?: {
-                kind?: ("receipt" | "refund" | "opening") | null;
+                kind?: ("receipt" | "refund" | "opening" | "credit_note") | null;
                 mode?: ("cash" | "upi" | "bank_transfer" | "cheque") | null;
                 customer_id?: string | null;
                 date_from?: string | null;
@@ -9270,6 +11634,375 @@ export interface operations {
             };
         };
     };
+    get_notes_api_crm_debit_notes_get: {
+        parameters: {
+            query?: {
+                status?: ("draft" | "confirmed" | "cancelled") | null;
+                vendor_id?: string | null;
+                bill_id?: string | null;
+                date_from?: string | null;
+                date_to?: string | null;
+                q?: string | null;
+                limit?: number;
+                offset?: number;
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DebitNotePage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    post_note_api_crm_debit_notes_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DebitNoteIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DebitNoteOut"];
+                };
+            };
+            /** @description Debit note not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Wrong status, or stock / serials / money block it */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid bill, date, lines or serial picks */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_one_api_crm_debit_notes__note_id__get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                note_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DebitNoteOut"];
+                };
+            };
+            /** @description Debit note not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    put_note_api_crm_debit_notes__note_id__put: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                note_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DebitNoteUpdateIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DebitNoteOut"];
+                };
+            };
+            /** @description Debit note not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Wrong status, or stock / serials / money block it */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid bill, date, lines or serial picks */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    delete_one_api_crm_debit_notes__note_id__delete: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                note_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Debit note not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Wrong status, or stock / serials / money block it */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    cancel_api_crm_debit_notes__note_id__cancel_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                note_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DebitNoteCancelIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DebitNoteOut"];
+                };
+            };
+            /** @description Debit note not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Wrong status, or stock / serials / money block it */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid bill, date, lines or serial picks */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    confirm_api_crm_debit_notes__note_id__confirm_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                note_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DebitNoteOut"];
+                };
+            };
+            /** @description Debit note not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Wrong status, or stock / serials / money block it */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid bill, date, lines or serial picks */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_pdf_api_crm_debit_notes__note_id__pdf_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                note_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": unknown;
+                };
+            };
+            /** @description Debit note not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Draft: confirm the debit note first */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description PDF engine is not available on this server */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     upload_api_crm_files_post: {
         parameters: {
             query?: never;
@@ -9384,6 +12117,300 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
+            };
+        };
+    };
+    get_payments_api_crm_gst_payments_get: {
+        parameters: {
+            query?: {
+                from?: string | null;
+                to?: string | null;
+                status?: ("confirmed" | "cancelled") | null;
+                for_month_from?: string | null;
+                for_month_to?: string | null;
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstPaymentOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    post_payment_api_crm_gst_payments_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GstPaymentIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstPaymentOut"];
+                };
+            };
+            /** @description Missing permission */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description GST payment not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Already cancelled */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid month, date or amounts */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_one_api_crm_gst_payments__payment_id__get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                payment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstPaymentOut"];
+                };
+            };
+            /** @description Missing permission */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description GST payment not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Already cancelled */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid month, date or amounts */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    post_cancel_api_crm_gst_payments__payment_id__cancel_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                payment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GstCancelIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstPaymentOut"];
+                };
+            };
+            /** @description Missing permission */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description GST payment not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Already cancelled */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid month, date or amounts */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_gst_report_api_crm_gst_report_get: {
+        parameters: {
+            query?: {
+                period?: "month" | "quarter" | "fy";
+                /** @description YYYY-MM */
+                month?: string | null;
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstReport"];
+                };
+            };
+            /** @description Not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Missing permission */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Bad period or month */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_gst_report_csv_api_crm_gst_report_csv_get: {
+        parameters: {
+            query?: {
+                period?: "month" | "quarter" | "fy";
+                /** @description YYYY-MM */
+                month?: string | null;
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                    "text/csv": unknown;
+                };
+            };
+            /** @description Not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Missing permission */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Bad period or month */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -9740,6 +12767,10 @@ export interface operations {
                 payment_id?: string | null;
                 vendor_payment_id?: string | null;
                 bill_id?: string | null;
+                stock_adjustment_id?: string | null;
+                credit_note_id?: string | null;
+                debit_note_id?: string | null;
+                gst_payment_id?: string | null;
                 q?: string | null;
                 limit?: number;
                 offset?: number;
@@ -10307,7 +13338,10 @@ export interface operations {
     };
     get_product_api_crm_products__product_id__get: {
         parameters: {
-            query?: never;
+            query?: {
+                from?: string | null;
+                to?: string | null;
+            };
             header?: {
                 authorization?: string | null;
             };
@@ -10578,6 +13612,46 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    get_returnable_api_crm_purchase_invoices__bill_id__returnable_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                bill_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BillReturnable"];
+                };
+            };
+            /** @description Bill not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
             };
         };
     };
@@ -12488,6 +15562,46 @@ export interface operations {
             };
         };
     };
+    get_returnable_api_crm_sales_invoices__invoice_id__returnable_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                invoice_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvoiceReturnable"];
+                };
+            };
+            /** @description Invoice not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     post_settle_invoice_api_crm_sales_invoices__invoice_id__settle_post: {
         parameters: {
             query?: never;
@@ -13194,8 +16308,8 @@ export interface operations {
             query?: {
                 q?: string | null;
                 product_id?: string | null;
-                status?: ("in_stock" | "sold" | "returned" | "defective") | null;
-                source_type?: ("purchase_invoice" | "opening_stock") | null;
+                status?: ("in_stock" | "sold" | "returned" | "defective" | "written_off") | null;
+                source_type?: ("purchase_invoice" | "opening_stock" | "stock_adjustment") | null;
                 limit?: number;
                 offset?: number;
             };
@@ -13530,6 +16644,475 @@ export interface operations {
             };
         };
     };
+    get_adjustments_api_crm_stock_adjustments_get: {
+        parameters: {
+            query?: {
+                status?: ("draft" | "confirmed" | "cancelled") | null;
+                reason?: ("count_correction" | "damaged" | "lost" | "found" | "other") | null;
+                date_from?: string | null;
+                date_to?: string | null;
+                q?: string | null;
+                limit?: number;
+                offset?: number;
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdjustmentPage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    post_adjustment_api_crm_stock_adjustments_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AdjustmentIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdjustmentOut"];
+                };
+            };
+            /** @description Stock adjustment not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Wrong status, or stock/serials block the change */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid lines or serial picks */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_one_api_crm_stock_adjustments__adj_id__get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                adj_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdjustmentOut"];
+                };
+            };
+            /** @description Stock adjustment not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    put_adjustment_api_crm_stock_adjustments__adj_id__put: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                adj_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AdjustmentIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdjustmentOut"];
+                };
+            };
+            /** @description Stock adjustment not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Wrong status, or stock/serials block the change */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid lines or serial picks */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    delete_adjustment_api_crm_stock_adjustments__adj_id__delete: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                adj_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Stock adjustment not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Wrong status, or stock/serials block the change */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    cancel_api_crm_stock_adjustments__adj_id__cancel_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                adj_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["app__stock_adjustments__schemas__CancelIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdjustmentOut"];
+                };
+            };
+            /** @description Stock adjustment not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Wrong status, or stock/serials block the change */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid lines or serial picks */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    confirm_api_crm_stock_adjustments__adj_id__confirm_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                adj_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["ConfirmIn"] | null;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdjustmentOut"];
+                };
+            };
+            /** @description Stock adjustment not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Wrong status, or stock/serials block the change */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid lines or serial picks */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    post_line_serials_api_crm_stock_adjustments__adj_id__lines__line_id__serials_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                adj_id: string;
+                line_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SerialsIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SerialOut"][];
+                };
+            };
+            /** @description Stock adjustment not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Wrong status, or stock/serials block the change */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid lines or serial picks */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_stock_report_api_crm_stock_report_get: {
+        parameters: {
+            query?: {
+                from?: string | null;
+                to?: string | null;
+                q?: string | null;
+                category_id?: string | null;
+                limit?: number;
+                offset?: number;
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockReport"];
+                };
+            };
+            /** @description Not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Missing permission */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `from` is after `to` */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_stock_report_csv_api_crm_stock_report_csv_get: {
+        parameters: {
+            query?: {
+                from?: string | null;
+                to?: string | null;
+                q?: string | null;
+                category_id?: string | null;
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                    "text/csv": unknown;
+                };
+            };
+            /** @description Not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Missing permission */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_users_api_crm_users_get: {
         parameters: {
             query?: {
@@ -13640,7 +17223,7 @@ export interface operations {
     get_payments_api_crm_vendor_payments_get: {
         parameters: {
             query?: {
-                kind?: ("payment" | "opening") | null;
+                kind?: ("payment" | "opening" | "debit_note") | null;
                 mode?: ("cash" | "upi" | "bank_transfer" | "cheque") | null;
                 vendor_id?: string | null;
                 date_from?: string | null;
