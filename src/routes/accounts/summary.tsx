@@ -55,24 +55,25 @@ export function BusinessSummaryPage() {
               <TableHead>Month</TableHead>
               <TableHead className="text-right">Collected</TableHead>
               <TableHead className="text-right">Paid on purchases</TableHead>
+              <TableHead className="text-right">Paid to government</TableHead>
               <TableHead className="text-right">To pay</TableHead>
               <TableHead className="text-right">Credit carried forward</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
-            <TableStateRows cols={5} loading={q.isLoading} error={q.isError} empty={!!d && d.gst_months.length === 0} loadingLabel="Loading GST…" errorTitle="Could not load the summary" errorDescription="Refresh to try again." emptyIcon={LineChart} emptyTitle="No GST this year" />
+            <TableStateRows cols={6} loading={q.isLoading} error={q.isError} empty={!!d && d.gst_months.length === 0} loadingLabel="Loading GST…" errorTitle="Could not load the summary" errorDescription="Refresh to try again." emptyIcon={LineChart} emptyTitle="No GST this year" />
             {d?.gst_months.map((m) => (
               <TableRow key={m.month}>
                 <TableCell className="whitespace-nowrap font-medium">{monthLabel(m.month)}</TableCell>
                 <TableCell className="text-right tabular-nums">{formatInr(m.collected)}</TableCell>
                 <TableCell className="text-right tabular-nums">{formatInr(m.paid)}</TableCell>
+                <TableCell className="text-right tabular-nums">{formatInr(m.paid_to_govt)}</TableCell>
                 <TableCell className="text-right tabular-nums">{formatInr(m.to_pay)}</TableCell>
                 <TableCell className="text-right tabular-nums">{formatInr(m.credit_carried)}</TableCell>
               </TableRow>
             ))}
           </TableBody>
         </Table>
-        <p className="border-t border-border px-4 py-3 text-xs text-muted-foreground">GST payments to the government aren't recorded yet — 'to pay' is before any payment.</p>
       </Card>
 
       <Card className="overflow-hidden">

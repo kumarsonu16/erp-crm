@@ -11,6 +11,7 @@ import {
   LineChart,
   ListTree,
   PackageSearch,
+  Landmark,
   Percent,
   Receipt,
   ReceiptText,
@@ -27,7 +28,7 @@ import { can } from '@/lib/can'
 
 export type NavTo =
   | '/' | '/users' | '/roles' | '/purchases' | '/purchases/payments' | '/purchases/debit-notes' | '/purchases/payables' | '/sales/receivables' | '/vendors' | '/inventory' | '/inventory/adjustments' | '/inventory/stock-report' | '/customers' | '/masters/brands' | '/masters/categories' | '/masters/hsn'
-  | '/sales/quotations' | '/sales/orders' | '/sales/invoices' | '/sales/credit-notes' | '/sales/payments' | '/accounts/summary' | '/accounts/journals' | '/settings/company'
+  | '/sales/quotations' | '/sales/orders' | '/sales/invoices' | '/sales/credit-notes' | '/sales/payments' | '/accounts/summary' | '/accounts/gst' | '/accounts/journals' | '/settings/company'
 
 export type NavItem = {
   to: NavTo
@@ -71,6 +72,7 @@ export const NAV_GROUPS: NavGroup[] = [
     label: 'Accounts',
     items: [
       { to: '/accounts/summary', label: 'Business summary', icon: LineChart, perm: 'reports.view' },
+      { to: '/accounts/gst', label: 'GST', icon: Landmark, perm: 'reports.view' },
       { to: '/accounts/journals', label: 'Journals', icon: BookOpen, perm: 'journals.view' },
     ],
   },
@@ -107,6 +109,7 @@ export const SEARCHABLE: { label: string; to: string; perm: string; hint: string
   { label: 'Credit notes', to: '/sales/credit-notes', perm: 'credit_notes.view', hint: 'number, invoice or customer' },
   { label: 'Payments', to: '/sales/payments', perm: 'payments.view', hint: 'number, reference or customer' },
   { label: 'Business summary', to: '/accounts/summary', perm: 'reports.view', hint: 'receivables, payables, GST, cash' },
+  { label: 'GST', to: '/accounts/gst', perm: 'reports.view', hint: 'collected, paid, to pay' },
   { label: 'Journals', to: '/accounts/journals', perm: 'journals.view', hint: 'number or narration' },
   { label: 'Customers', to: '/customers', perm: 'customers.view', hint: 'name, Client ID, GSTIN or phone' },
   { label: 'Debit notes', to: '/purchases/debit-notes', perm: 'debit_notes.view', hint: 'number, bill or vendor' },
@@ -125,6 +128,7 @@ const SEGMENT_LABELS: Record<string, string> = {
   sales: 'Sales',
   accounts: 'Accounts',
   summary: 'Business summary',
+  gst: 'GST',
   journals: 'Journals',
   masters: 'Masters',
   settings: 'Settings',

@@ -8,14 +8,14 @@ import { breadcrumbs, SEARCHABLE, visibleGroups } from '@/layout/nav'
 import { authValue, json, mockFetch } from '@/test/utils'
 import { BusinessSummaryPage } from './summary'
 
-const gst = (month: string, collected: string, paid: string, to_pay: string, credit_carried: string) => ({ month, collected, paid, to_pay, credit_carried })
+const gst = (month: string, collected: string, paid: string, to_pay: string, credit_carried: string, paid_to_govt = '0.00') => ({ month, collected, paid, paid_to_govt, to_pay, credit_carried })
 const base = {
   as_of: '2026-12-14',
   receivables: { due: '50000.00', overdue: '12000.00' },
   payables: { due: '30000.00', overdue: '0.00' },
   gst: gst('2026-12', '9000.00', '4000.00', '5000.00', '0.00'),
   cash: { cash: '1500.00', bank: '82000.50' },
-  gst_months: [gst('2026-11', '1000.00', '3000.00', '0.00', '2000.00'), gst('2026-12', '9000.00', '4000.00', '5000.00', '0.00')],
+  gst_months: [gst('2026-11', '1000.00', '3000.00', '0.00', '2000.00', '700.00'), gst('2026-12', '9000.00', '4000.00', '5000.00', '0.00')],
   recent_cash: [
     { date: '2026-12-13', label: 'INV-7 receipt', source_type: 'customer_payment', source_id: 'p1', account: 'bank', money_in: '700.00', money_out: '0.00' },
     { date: '2026-12-12', label: 'Rent', source_type: null, source_id: null, account: 'cash', money_in: '0.00', money_out: '250.00' },
@@ -84,10 +84,11 @@ describe('business summary', () => {
     renderPage(['reports.view'])
     await screen.findByText('GST by month')
     const gstTable = screen.getByText('GST by month').closest('div')!.parentElement!
-    for (const h of ['Month', 'Collected', 'Paid on purchases', 'To pay', 'Credit carried forward']) expect(within(gstTable).getByRole('columnheader', { name: h })).toBeInTheDocument()
+    for (const h of ['Month', 'Collected', 'Paid on purchases', 'Paid to government', 'To pay', 'Credit carried forward']) expect(within(gstTable).getByRole('columnheader', { name: h })).toBeInTheDocument()
     const nov = (await screen.findByText('Nov 2026')).closest('tr')!
     expect(within(nov).getByText('₹2,000.00')).toBeInTheDocument()
-    expect(screen.getByText("GST payments to the government aren't recorded yet — 'to pay' is before any payment.")).toBeInTheDocument()
+    expect(within(nov).getByText('₹700.00')).toBeInTheDocument()
+    expect(screen.queryByText(/aren't recorded yet/)).not.toBeInTheDocument()
     expect(screen.getByText('Cash & bank — recent')).toBeInTheDocument()
     for (const h of ['Date', 'What', 'Cash/Bank', 'In', 'Out']) expect(screen.getAllByRole('columnheader', { name: h }).length).toBeGreaterThan(0)
     expect(screen.getByRole('link', { name: 'INV-7 receipt' })).toHaveAttribute('href', '/sales/payments/p1')
@@ -99,7 +100,7 @@ describe('business summary', () => {
 describe('navigation', () => {
   it('gates the Accounts item and sits above Journals', () => {
     const items = (perms: string[]) => visibleGroups(new Set(perms)).find((g) => g.label === 'Accounts')?.items.map((i) => i.label) ?? []
-    expect(items(['reports.view', 'journals.view'])).toEqual(['Business summary', 'Journals'])
+    expect(items(['reports.view', 'journals.view'])).toEqual(['Business summary', 'GST', 'Journals'])
     expect(items(['journals.view'])).toEqual(['Journals'])
     expect(breadcrumbs('/accounts/summary').map((c) => c.label)).toEqual(['Accounts', 'Business summary'])
     expect(SEARCHABLE.some((s) => s.to === '/accounts/summary' && s.perm === 'reports.view')).toBe(true)

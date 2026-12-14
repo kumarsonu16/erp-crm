@@ -22,6 +22,7 @@ export const SOURCE_LABELS: Record<string, string> = {
   settlement: 'Settlement',
   credit_note: 'Credit note',
   debit_note: 'Debit note',
+  gst_payment: 'GST payment',
 }
 
 /** Document route for a journal's source; null when the source has no page of its own. */
@@ -42,6 +43,7 @@ export function sourceHref(
     case 'opening_stock': return `/inventory/opening-stock/${sourceId}`
     case 'credit_note': return `/sales/credit-notes/${sourceId}`
     case 'debit_note': return `/purchases/debit-notes/${sourceId}`
+    case 'gst_payment': return '/accounts/gst'
     case 'stock_adjustment': return `/inventory/adjustments/${sourceId}`
     case 'sales_invoice':
     case 'sales_invoice_cost': return `/sales/invoices/${sourceId}`

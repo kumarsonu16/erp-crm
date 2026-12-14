@@ -871,6 +871,114 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/crm/gst-payments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Payments
+         * @description Newest first. `from` / `to` bound the date paid (inclusive).
+         */
+        get: operations["get_payments_api_crm_gst_payments_get"];
+        put?: never;
+        /**
+         * Post Payment
+         * @description Record GST paid to the government against `for_month`. Posts Dr output
+         *     CGST / SGST / IGST, Cr cash (mode cash) or bank (other modes).
+         */
+        post: operations["post_payment_api_crm_gst_payments_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/crm/gst-payments/{payment_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get One */
+        get: operations["get_one_api_crm_gst_payments__payment_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/crm/gst-payments/{payment_id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Post Cancel
+         * @description Cancel (reason required): its journal is reversed dated today (IST);
+         *     the number stays used.
+         */
+        post: operations["post_cancel_api_crm_gst_payments__payment_id__cancel_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/crm/gst-report": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Gst Report
+         * @description Needs reports.view. GST for the month, quarter (Apr-Jun, Jul-Sep, Oct-Dec,
+         *     Jan-Mar) or financial year containing `month` (default this month); months
+         *     after the current one are left out. `credit_in` is the carry into the first
+         *     month. Payments to the government count in the month they settle, other
+         *     entries in the month of their date. `documents` lists every journal entry
+         *     touching GST accounts, cancelled documents with their reversals.
+         */
+        get: operations["get_gst_report_api_crm_gst_report_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/crm/gst-report.csv": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Gst Report Csv
+         * @description The document list of the same report, as CSV.
+         */
+        get: operations["get_gst_report_csv_api_crm_gst_report_csv_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/crm/gstin/{gstin}/lookup": {
         parameters: {
             query?: never;
@@ -982,7 +1090,8 @@ export interface paths {
          *     the vendor moves touching it and its settlements. `invoice_id` / `bill_id`
          *     also return their credit / debit notes' entries; `credit_note_id` /
          *     `debit_note_id` is a note's entry (and reversal) and the moves of the
-         *     payment holding its amount.
+         *     payment holding its amount. `gst_payment_id` is a GST payment's entry
+         *     (and its reversal).
          */
         get: operations["list_journals_api_crm_journals_get"];
         put?: never;
@@ -4282,6 +4391,40 @@ export interface components {
             /** Message */
             message: string;
         };
+        /** DocumentRow */
+        DocumentRow: {
+            /** Cess */
+            cess: string;
+            /** Cgst */
+            cgst: string;
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /** Group */
+            group: string;
+            /** Gstin */
+            gstin: string | null;
+            /** Igst */
+            igst: string;
+            /** Kind */
+            kind: string;
+            /** Label */
+            label: string;
+            /** Party */
+            party: string | null;
+            /** Sgst */
+            sgst: string;
+            /** Source Id */
+            source_id: string | null;
+            /** Source Type */
+            source_type: string | null;
+            /** Taxable */
+            taxable: string;
+            /** Total */
+            total: string;
+        };
         /** DraftOut */
         DraftOut: {
             /** Cancel Reason */
@@ -4609,6 +4752,11 @@ export interface components {
             /** Size Bytes */
             size_bytes: number;
         };
+        /** GstCancelIn */
+        GstCancelIn: {
+            /** Reason */
+            reason: string;
+        };
         /** GstMonth */
         GstMonth: {
             /** Collected */
@@ -4619,6 +4767,120 @@ export interface components {
             month: string;
             /** Paid */
             paid: string;
+            /** Paid To Govt */
+            paid_to_govt: string;
+            /** To Pay */
+            to_pay: string;
+        };
+        /**
+         * GstPaymentIn
+         * @description POST body. `for_month` ('YYYY-MM') is the month's GST being paid: not
+         *     after the current month, not before the previous financial year. `paid_on`:
+         *     not in the future, not before the first day of `for_month`, not before the
+         *     previous financial year. At least one head must be above zero; `cess` must
+         *     be 0 (there is no output cess account).
+         */
+        GstPaymentIn: {
+            /**
+             * Cess
+             * @default 0.00
+             */
+            cess: number | string;
+            /**
+             * Cgst
+             * @default 0.00
+             */
+            cgst: number | string;
+            /** For Month */
+            for_month: string;
+            /**
+             * Igst
+             * @default 0.00
+             */
+            igst: number | string;
+            /**
+             * Mode
+             * @enum {string}
+             */
+            mode: "cash" | "upi" | "bank_transfer" | "cheque";
+            /**
+             * Paid On
+             * Format: date
+             */
+            paid_on: string;
+            /** Reference */
+            reference?: string | null;
+            /**
+             * Sgst
+             * @default 0.00
+             */
+            sgst: number | string;
+        };
+        /** GstPaymentOut */
+        GstPaymentOut: {
+            /** Cancel Reason */
+            cancel_reason: string | null;
+            /** Cancelled At */
+            cancelled_at: string | null;
+            /** Cess */
+            cess: string;
+            /** Cgst */
+            cgst: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Created By */
+            created_by: string | null;
+            /** For Month */
+            for_month: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Igst */
+            igst: string;
+            /**
+             * Mode
+             * @enum {string}
+             */
+            mode: "cash" | "upi" | "bank_transfer" | "cheque";
+            /** Number */
+            number: string;
+            /**
+             * Paid On
+             * Format: date
+             */
+            paid_on: string;
+            /** Reference */
+            reference: string | null;
+            /** Sgst */
+            sgst: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "confirmed" | "cancelled";
+            /** Total */
+            total: string;
+        };
+        /** GstReport */
+        GstReport: {
+            /** Available */
+            available: string;
+            /** Credit Carried */
+            credit_carried: string;
+            /** Credit In */
+            credit_in: string;
+            /** Documents */
+            documents: components["schemas"]["DocumentRow"][];
+            /** Heads */
+            heads: components["schemas"]["HeadRow"][];
+            /** Months */
+            months: components["schemas"]["MonthRow"][];
+            period: components["schemas"]["Period"];
             /** To Pay */
             to_pay: string;
         };
@@ -4654,6 +4916,17 @@ export interface components {
         HTTPValidationError: {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
+        };
+        /** HeadRow */
+        HeadRow: {
+            /** Collected */
+            collected: string;
+            /** Head */
+            head: string;
+            /** Paid */
+            paid: string;
+            /** Paid To Govt */
+            paid_to_govt: string;
         };
         /** HistoryOut */
         HistoryOut: {
@@ -5738,6 +6011,25 @@ export interface components {
             /** Permissions */
             permissions: string[];
         };
+        /** MonthRow */
+        MonthRow: {
+            /** Available */
+            available: string;
+            /** Collected */
+            collected: string;
+            /** Credit Carried */
+            credit_carried: string;
+            /** Credit In */
+            credit_in: string;
+            /** Month */
+            month: string;
+            /** Paid */
+            paid: string;
+            /** Paid To Govt */
+            paid_to_govt: string;
+            /** To Pay */
+            to_pay: string;
+        };
         /** NameMatch */
         NameMatch: {
             /**
@@ -6060,6 +6352,21 @@ export interface components {
             receipts_this_month: string;
             /** Refunds This Month */
             refunds_this_month: string;
+        };
+        /** Period */
+        Period: {
+            /**
+             * From
+             * Format: date
+             */
+            from: string;
+            /** Label */
+            label: string;
+            /**
+             * To
+             * Format: date
+             */
+            to: string;
         };
         /** PermissionCatalog */
         PermissionCatalog: {
@@ -11029,6 +11336,298 @@ export interface operations {
             };
         };
     };
+    get_payments_api_crm_gst_payments_get: {
+        parameters: {
+            query?: {
+                from?: string | null;
+                to?: string | null;
+                status?: ("confirmed" | "cancelled") | null;
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstPaymentOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    post_payment_api_crm_gst_payments_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GstPaymentIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstPaymentOut"];
+                };
+            };
+            /** @description Missing permission */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description GST payment not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Already cancelled */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid month, date or amounts */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_one_api_crm_gst_payments__payment_id__get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                payment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstPaymentOut"];
+                };
+            };
+            /** @description Missing permission */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description GST payment not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Already cancelled */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid month, date or amounts */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    post_cancel_api_crm_gst_payments__payment_id__cancel_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                payment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GstCancelIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstPaymentOut"];
+                };
+            };
+            /** @description Missing permission */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description GST payment not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Already cancelled */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid month, date or amounts */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_gst_report_api_crm_gst_report_get: {
+        parameters: {
+            query?: {
+                period?: "month" | "quarter" | "fy";
+                /** @description YYYY-MM */
+                month?: string | null;
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstReport"];
+                };
+            };
+            /** @description Not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Missing permission */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Bad period or month */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_gst_report_csv_api_crm_gst_report_csv_get: {
+        parameters: {
+            query?: {
+                period?: "month" | "quarter" | "fy";
+                /** @description YYYY-MM */
+                month?: string | null;
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                    "text/csv": unknown;
+                };
+            };
+            /** @description Not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Missing permission */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Bad period or month */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     lookup_gstin_api_crm_gstin__gstin__lookup_get: {
         parameters: {
             query?: never;
@@ -11385,6 +11984,7 @@ export interface operations {
                 stock_adjustment_id?: string | null;
                 credit_note_id?: string | null;
                 debit_note_id?: string | null;
+                gst_payment_id?: string | null;
                 q?: string | null;
                 limit?: number;
                 offset?: number;
