@@ -21,6 +21,7 @@ export const SOURCE_LABELS: Record<string, string> = {
   party_opening: 'Opening balance',
   settlement: 'Settlement',
   credit_note: 'Credit note',
+  debit_note: 'Debit note',
 }
 
 /** Document route for a journal's source; null when the source has no page of its own. */
@@ -40,6 +41,7 @@ export function sourceHref(
     case 'purchase_invoice': return `/purchases/${sourceId}`
     case 'opening_stock': return `/inventory/opening-stock/${sourceId}`
     case 'credit_note': return `/sales/credit-notes/${sourceId}`
+    case 'debit_note': return `/purchases/debit-notes/${sourceId}`
     case 'stock_adjustment': return `/inventory/adjustments/${sourceId}`
     case 'sales_invoice':
     case 'sales_invoice_cost': return `/sales/invoices/${sourceId}`
@@ -59,6 +61,7 @@ export interface JournalParams {
   payment_id?: string
   vendor_payment_id?: string
   credit_note_id?: string
+  debit_note_id?: string
   bill_id?: string
   q?: string
   limit?: number
@@ -92,7 +95,7 @@ export function useJournal(id: string | null) {
   })
 }
 
-export type JournalsFor = { sourceType: string; sourceId: string } | { invoiceId: string } | { paymentId: string } | { billId: string } | { vendorPaymentId: string } | { creditNoteId: string }
+export type JournalsFor = { sourceType: string; sourceId: string } | { invoiceId: string } | { paymentId: string } | { billId: string } | { vendorPaymentId: string } | { creditNoteId: string } | { debitNoteId: string }
 
 /** Entries tied to one document, for the "Accounting entries" panels. */
 export function useJournalsFor(target: JournalsFor, enabled = true) {
@@ -102,6 +105,7 @@ export function useJournalsFor(target: JournalsFor, enabled = true) {
     : 'billId' in target ? { bill_id: target.billId }
     : 'vendorPaymentId' in target ? { vendor_payment_id: target.vendorPaymentId }
     : 'creditNoteId' in target ? { credit_note_id: target.creditNoteId }
+    : 'debitNoteId' in target ? { debit_note_id: target.debitNoteId }
     : { payment_id: target.paymentId }
   return useJournals({ ...params, limit: 200 }, enabled)
 }

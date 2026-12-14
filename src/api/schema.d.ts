@@ -688,6 +688,98 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/crm/debit-notes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Notes
+         * @description Newest first. `q` matches the note number, bill number, the vendor's
+         *     bill number or the vendor name.
+         */
+        get: operations["get_notes_api_crm_debit_notes_get"];
+        put?: never;
+        /**
+         * Post Note
+         * @description Draft debit note against a confirmed bill, priced from its lines.
+         */
+        post: operations["post_note_api_crm_debit_notes_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/crm/debit-notes/{note_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get One */
+        get: operations["get_one_api_crm_debit_notes__note_id__get"];
+        /**
+         * Put Note
+         * @description Replace the date, reason, notes and all lines of a draft.
+         */
+        put: operations["put_note_api_crm_debit_notes__note_id__put"];
+        post?: never;
+        /** Delete One */
+        delete: operations["delete_one_api_crm_debit_notes__note_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/crm/debit-notes/{note_id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancel
+         * @description Reverse the amount (refused while its advance is used on another
+         *     bill or the opening balance), the stock, the serials and the journal
+         *     (dated today).
+         */
+        post: operations["cancel_api_crm_debit_notes__note_id__cancel_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/crm/debit-notes/{note_id}/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Confirm
+         * @description Take the next DN number, send the goods out at the bill's unit cost
+         *     (refused when that would take reserved or missing stock: 409), mark the
+         *     picked serials returned, post the journal and apply the amount to the
+         *     bill up to its due (the rest is the vendor's advance).
+         */
+        post: operations["confirm_api_crm_debit_notes__note_id__confirm_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/crm/files": {
         parameters: {
             query?: never;
@@ -847,9 +939,10 @@ export interface paths {
          *     (reversals included) and the entries of the allocation moves touching it;
          *     `invoice_id` / `bill_id` also its settlements. `vendor_payment_id` is a
          *     vendor payment's entry and its move entries; `bill_id` a bill's entry,
-         *     the vendor moves touching it and its settlements. `invoice_id` also
-         *     returns its credit notes' entries; `credit_note_id` is a credit note's
-         *     entry (and reversal) and the moves of the payment holding its credit.
+         *     the vendor moves touching it and its settlements. `invoice_id` / `bill_id`
+         *     also return their credit / debit notes' entries; `credit_note_id` /
+         *     `debit_note_id` is a note's entry (and reversal) and the moves of the
+         *     payment holding its amount.
          */
         get: operations["list_journals_api_crm_journals_get"];
         put?: never;
@@ -1114,6 +1207,26 @@ export interface paths {
          *     to its due. 422 when the bill is paid or the vendor has no advance.
          */
         post: operations["post_apply_advance_api_crm_purchase_invoices__bill_id__apply_advance_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/crm/purchase-invoices/{bill_id}/returnable": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Returnable
+         * @description What each bill line can still send back on a debit note.
+         */
+        get: operations["get_returnable_api_crm_purchase_invoices__bill_id__returnable_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -2793,6 +2906,61 @@ export interface components {
              */
             payment_date: string;
         };
+        /** BillReturnable */
+        BillReturnable: {
+            /**
+             * Bill Id
+             * Format: uuid
+             */
+            bill_id: string;
+            /** Bill Number */
+            bill_number: string | null;
+            /** Invoice Date */
+            invoice_date: string | null;
+            /** Lines */
+            lines: components["schemas"]["BillReturnableLine"][];
+            /** Status */
+            status: string;
+            /** Vendor Id */
+            vendor_id: string | null;
+            /** Vendor Invoice No */
+            vendor_invoice_no: string | null;
+            /** Vendor Name */
+            vendor_name: string;
+        };
+        /** BillReturnableLine */
+        BillReturnableLine: {
+            /**
+             * Bill Line Id
+             * Format: uuid
+             */
+            bill_line_id: string;
+            /** Billed Qty */
+            billed_qty: string;
+            /** Description */
+            description: string;
+            /** Free Qty */
+            free_qty: string;
+            /** Gst Rate */
+            gst_rate: string;
+            /** Hsn Code */
+            hsn_code: string | null;
+            /** Line No */
+            line_no: number;
+            product: components["schemas"]["DebitNoteProduct"];
+            /** Rate */
+            rate: string;
+            /** Returnable Qty */
+            returnable_qty: string;
+            /** Returned Qty */
+            returned_qty: string;
+            /** Serials Returnable */
+            serials_returnable: components["schemas"]["DebitNoteSerial"][];
+            /** Unit */
+            unit: string | null;
+            /** Unit Taxable */
+            unit_taxable: string;
+        };
         /** Body_attach_invoice_file_api_crm_purchase_invoices__invoice_id__file_post */
         Body_attach_invoice_file_api_crm_purchase_invoices__invoice_id__file_post: {
             /** File */
@@ -3716,6 +3884,326 @@ export interface components {
             /** Trade Name */
             trade_name?: string | null;
         };
+        /** DebitNoteBill */
+        DebitNoteBill: {
+            /** Grand Total */
+            grand_total: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Invoice Date */
+            invoice_date: string | null;
+            /** Number */
+            number: string | null;
+            /** Status */
+            status: string;
+            /** Vendor Invoice No */
+            vendor_invoice_no: string | null;
+        };
+        /** DebitNoteCancelIn */
+        DebitNoteCancelIn: {
+            /** Reason */
+            reason: string;
+        };
+        /**
+         * DebitNoteIn
+         * @description POST body: a draft against a confirmed bill.
+         */
+        DebitNoteIn: {
+            /**
+             * Bill Id
+             * Format: uuid
+             */
+            bill_id: string;
+            /** Lines */
+            lines: components["schemas"]["DebitNoteLineIn"][];
+            /** Note Date */
+            note_date?: string | null;
+            /** Notes */
+            notes?: string | null;
+            /**
+             * Reason
+             * @enum {string}
+             */
+            reason: "returned" | "damaged" | "excess" | "other";
+        };
+        /** DebitNoteLineIn */
+        DebitNoteLineIn: {
+            /**
+             * Bill Line Id
+             * Format: uuid
+             */
+            bill_line_id: string;
+            /** Qty */
+            qty: number | string;
+            /**
+             * Serial Ids
+             * @default []
+             */
+            serial_ids: string[];
+        };
+        /** DebitNoteLineOut */
+        DebitNoteLineOut: {
+            /**
+             * Bill Line Id
+             * Format: uuid
+             */
+            bill_line_id: string;
+            /** Bill Line No */
+            bill_line_no: number;
+            /** Cess */
+            cess: string;
+            /** Cgst */
+            cgst: string;
+            /** Description */
+            description: string;
+            /** Gst Rate */
+            gst_rate: string;
+            /** Hsn Code */
+            hsn_code: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Igst */
+            igst: string;
+            /** Line No */
+            line_no: number;
+            product: components["schemas"]["DebitNoteProduct"];
+            /** Qty */
+            qty: string;
+            /** Serials */
+            serials: components["schemas"]["DebitNoteSerial"][];
+            /** Sgst */
+            sgst: string;
+            /** Stock Value */
+            stock_value: string | null;
+            /** Taxable */
+            taxable: string;
+            /** Total */
+            total: string;
+            /** Unit */
+            unit: string | null;
+            /** Unit Cost */
+            unit_cost: string;
+            /** Unit Taxable */
+            unit_taxable: string;
+        };
+        /** DebitNoteOut */
+        DebitNoteOut: {
+            /** Advance Left */
+            advance_left: string | null;
+            /** Applied */
+            applied: string | null;
+            bill: components["schemas"]["DebitNoteBill"];
+            /** Cancel Reason */
+            cancel_reason: string | null;
+            /** Cancelled At */
+            cancelled_at: string | null;
+            /** Cancelled By */
+            cancelled_by: string | null;
+            /** Cess */
+            cess: string;
+            /** Cgst */
+            cgst: string;
+            /** Confirmed At */
+            confirmed_at: string | null;
+            /** Confirmed By */
+            confirmed_by: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Created By */
+            created_by: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Igst */
+            igst: string;
+            /** Journal Entry Id */
+            journal_entry_id: string | null;
+            /** Lines */
+            lines: components["schemas"]["DebitNoteLineOut"][];
+            /**
+             * Note Date
+             * Format: date
+             */
+            note_date: string;
+            /** Notes */
+            notes: string | null;
+            /** Number */
+            number: string | null;
+            /** Payment Id */
+            payment_id: string | null;
+            /**
+             * Reason
+             * @enum {string}
+             */
+            reason: "returned" | "damaged" | "excess" | "other";
+            /** Reason Label */
+            reason_label: string;
+            /** Reversal Entry Id */
+            reversal_entry_id: string | null;
+            /** Round Off */
+            round_off: string;
+            /** Sgst */
+            sgst: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "draft" | "confirmed" | "cancelled";
+            /** Taxable Total */
+            taxable_total: string;
+            /** Total */
+            total: string;
+            /**
+             * Vendor Id
+             * Format: uuid
+             */
+            vendor_id: string;
+            /** Vendor Name */
+            vendor_name: string;
+            /** Warnings */
+            warnings: components["schemas"]["DebitNoteWarning"][];
+        };
+        /** DebitNotePage */
+        DebitNotePage: {
+            /** Items */
+            items: components["schemas"]["DebitNoteRow"][];
+            /** Total */
+            total: number;
+        };
+        /** DebitNoteProduct */
+        DebitNoteProduct: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /** Tracking Type */
+            tracking_type: string;
+        };
+        /** DebitNoteRef */
+        DebitNoteRef: {
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Number */
+            number: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "draft" | "confirmed" | "cancelled";
+            /** Total */
+            total: string;
+        };
+        /** DebitNoteRow */
+        DebitNoteRow: {
+            /**
+             * Bill Id
+             * Format: uuid
+             */
+            bill_id: string;
+            /** Bill Number */
+            bill_number: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Note Date
+             * Format: date
+             */
+            note_date: string;
+            /** Number */
+            number: string | null;
+            /**
+             * Reason
+             * @enum {string}
+             */
+            reason: "returned" | "damaged" | "excess" | "other";
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "draft" | "confirmed" | "cancelled";
+            /** Total */
+            total: string;
+            /**
+             * Vendor Id
+             * Format: uuid
+             */
+            vendor_id: string;
+            /** Vendor Invoice No */
+            vendor_invoice_no: string | null;
+            /** Vendor Name */
+            vendor_name: string;
+        };
+        /** DebitNoteSerial */
+        DebitNoteSerial: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Imei */
+            imei: string | null;
+            /** Serial */
+            serial: string;
+            /** Status */
+            status: string;
+        };
+        /**
+         * DebitNoteUpdateIn
+         * @description PUT body: replaces the date, reason, notes and all lines of a draft
+         *     (the bill can't change).
+         */
+        DebitNoteUpdateIn: {
+            /** Lines */
+            lines: components["schemas"]["DebitNoteLineIn"][];
+            /** Note Date */
+            note_date?: string | null;
+            /** Notes */
+            notes?: string | null;
+            /**
+             * Reason
+             * @enum {string}
+             */
+            reason: "returned" | "damaged" | "excess" | "other";
+        };
+        /** DebitNoteWarning */
+        DebitNoteWarning: {
+            /** Code */
+            code: string;
+            /** Line No */
+            line_no: number | null;
+            /** Message */
+            message: string;
+        };
         /**
          * DocPayment
          * @description Money from one payment on an invoice (or, on an order, on the order
@@ -3765,6 +4253,11 @@ export interface components {
             /** Corrects Number */
             corrects_number: string | null;
             data: components["schemas"]["InvoiceData-Output"];
+            /**
+             * Debit Notes
+             * @description Debit notes against this bill (any status), oldest first; empty on drafts
+             */
+            debit_notes?: components["schemas"]["DebitNoteRef"][];
             /** Due */
             due?: string | null;
             /** Due Date */
@@ -5131,7 +5624,7 @@ export interface components {
             /** Doc Id */
             doc_id: string | null;
             /** Doc Kind */
-            doc_kind: ("purchase_invoice" | "sales_invoice" | "vendor_payment" | "customer_payment" | "credit_note") | null;
+            doc_kind: ("purchase_invoice" | "sales_invoice" | "vendor_payment" | "customer_payment" | "credit_note" | "debit_note") | null;
             /** Doc Number */
             doc_number: string | null;
             /** Doc Type */
@@ -5218,7 +5711,7 @@ export interface components {
             /** Id */
             id: string | null;
             /** Kind */
-            kind: ("purchase_invoice" | "sales_invoice" | "vendor_payment" | "customer_payment" | "credit_note") | null;
+            kind: ("purchase_invoice" | "sales_invoice" | "vendor_payment" | "customer_payment" | "credit_note" | "debit_note") | null;
             /** Number */
             number: string;
             /** Overdue */
@@ -7152,6 +7645,8 @@ export interface components {
             created_by: string | null;
             /** Created By Name */
             created_by_name: string | null;
+            /** Debit Note Id */
+            debit_note_id?: string | null;
             /**
              * Id
              * Format: uuid
@@ -9934,6 +10429,321 @@ export interface operations {
             };
         };
     };
+    get_notes_api_crm_debit_notes_get: {
+        parameters: {
+            query?: {
+                status?: ("draft" | "confirmed" | "cancelled") | null;
+                vendor_id?: string | null;
+                bill_id?: string | null;
+                date_from?: string | null;
+                date_to?: string | null;
+                q?: string | null;
+                limit?: number;
+                offset?: number;
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DebitNotePage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    post_note_api_crm_debit_notes_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DebitNoteIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DebitNoteOut"];
+                };
+            };
+            /** @description Debit note not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Wrong status, or stock / serials / money block it */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid bill, date, lines or serial picks */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_one_api_crm_debit_notes__note_id__get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                note_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DebitNoteOut"];
+                };
+            };
+            /** @description Debit note not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    put_note_api_crm_debit_notes__note_id__put: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                note_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DebitNoteUpdateIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DebitNoteOut"];
+                };
+            };
+            /** @description Debit note not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Wrong status, or stock / serials / money block it */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid bill, date, lines or serial picks */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    delete_one_api_crm_debit_notes__note_id__delete: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                note_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Debit note not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Wrong status, or stock / serials / money block it */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    cancel_api_crm_debit_notes__note_id__cancel_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                note_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DebitNoteCancelIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DebitNoteOut"];
+                };
+            };
+            /** @description Debit note not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Wrong status, or stock / serials / money block it */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid bill, date, lines or serial picks */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    confirm_api_crm_debit_notes__note_id__confirm_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                note_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DebitNoteOut"];
+                };
+            };
+            /** @description Debit note not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Wrong status, or stock / serials / money block it */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid bill, date, lines or serial picks */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     upload_api_crm_files_post: {
         parameters: {
             query?: never;
@@ -10406,6 +11216,7 @@ export interface operations {
                 bill_id?: string | null;
                 stock_adjustment_id?: string | null;
                 credit_note_id?: string | null;
+                debit_note_id?: string | null;
                 q?: string | null;
                 limit?: number;
                 offset?: number;
@@ -11247,6 +12058,46 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    get_returnable_api_crm_purchase_invoices__bill_id__returnable_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                bill_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BillReturnable"];
+                };
+            };
+            /** @description Bill not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
             };
         };
     };

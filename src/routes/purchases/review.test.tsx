@@ -1121,3 +1121,40 @@ describe('bill payment card', () => {
     expect(screen.queryByLabelText('Due date')).toBeNull()
   })
 })
+
+describe('debit notes on a bill', () => {
+  const returnable = (qty: string) => ({
+    bill_id: 'd1', bill_number: 'PI/26-27/00001', vendor_invoice_no: 'V-1', invoice_date: '2026-11-28', status: 'confirmed', vendor_id: 'v1', vendor_name: 'X',
+    lines: [{ bill_line_id: 'l1', line_no: 1, product: { id: 'p1', name: 'K', tracking_type: 'quantity' }, description: 'K', hsn_code: null, unit: null, rate: '1.00', unit_taxable: '1.0000', gst_rate: '18.00', billed_qty: '2', returned_qty: '0', returnable_qty: qty, free_qty: qty, serials_returnable: [] }],
+  })
+  const mk = (d: DraftOut, qty = '2') =>
+    mockFetch((req) => {
+      const url = new URL(req.url)
+      if (url.pathname === '/api/crm/purchase-invoices/d1/returnable') return json(returnable(qty))
+      if (url.pathname === '/api/crm/stock') return json([])
+      if (url.pathname.endsWith('/file')) return new Response('x', { headers: { 'content-type': 'image/png' } })
+      return json(d)
+    })
+  const confirmedBill = (over: Partial<DraftOut> = {}) =>
+    draft({ status: 'confirmed', number: 'PI/26-27/00001', debit_notes: [{ id: 'n1', number: 'DN/26-27/00001', date: '2026-12-01', total: '236.00', status: 'confirmed' }], ...over })
+
+  it('shows the button and the Returns card', async () => {
+    mk(confirmedBill())
+    renderReview([...PERMS, 'debit_notes.view', 'debit_notes.create'])
+    expect(await screen.findByRole('link', { name: 'Return to supplier' })).toHaveAttribute('href', '/purchases/debit-notes/new?bill=d1')
+    expect(screen.getByRole('link', { name: 'DN/26-27/00001' })).toHaveAttribute('href', '/purchases/debit-notes/n1')
+    expect(screen.getByText('Returns')).toBeVisible()
+  })
+  it('hides them without permission, on drafts and when nothing is returnable', async () => {
+    mk(confirmedBill())
+    renderReview([...PERMS, 'debit_notes.view'])
+    await screen.findByText('Returns')
+    expect(screen.queryByRole('link', { name: 'Return to supplier' })).toBeNull()
+    document.body.innerHTML = ''
+    mk(confirmedBill({ debit_notes: [] }), '0')
+    renderReview([...PERMS, 'debit_notes.create'])
+    await screen.findByRole('heading', { name: /Purchase invoice/ })
+    expect(screen.queryByRole('link', { name: 'Return to supplier' })).toBeNull()
+    expect(screen.queryByText('Returns')).toBeNull()
+  })
+})

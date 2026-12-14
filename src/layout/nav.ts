@@ -26,7 +26,7 @@ import {
 import { can } from '@/lib/can'
 
 export type NavTo =
-  | '/' | '/users' | '/roles' | '/purchases' | '/purchases/payments' | '/purchases/payables' | '/sales/receivables' | '/vendors' | '/inventory' | '/inventory/adjustments' | '/inventory/stock-report' | '/customers' | '/masters/brands' | '/masters/categories' | '/masters/hsn'
+  | '/' | '/users' | '/roles' | '/purchases' | '/purchases/payments' | '/purchases/debit-notes' | '/purchases/payables' | '/sales/receivables' | '/vendors' | '/inventory' | '/inventory/adjustments' | '/inventory/stock-report' | '/customers' | '/masters/brands' | '/masters/categories' | '/masters/hsn'
   | '/sales/quotations' | '/sales/orders' | '/sales/invoices' | '/sales/credit-notes' | '/sales/payments' | '/accounts/summary' | '/accounts/journals' | '/settings/company'
 
 export type NavItem = {
@@ -48,6 +48,7 @@ export const NAV_GROUPS: NavGroup[] = [
       { to: '/customers', label: 'Customers', icon: Contact, perm: 'customers.view' },
       { to: '/purchases', label: 'Purchases', icon: Receipt, perm: 'purchases.view' },
       { to: '/vendors', label: 'Vendors', icon: Store, perm: 'vendors.view' },
+      { to: '/purchases/debit-notes', label: 'Debit notes', icon: Undo2, perm: 'debit_notes.view' },
       { to: '/purchases/payments', label: 'Vendor payments', icon: Banknote, perm: 'vendor_payments.view' },
       { to: '/purchases/payables', label: 'Payables', icon: HandCoins, perm: 'vendor_payments.view' },
       { to: '/inventory', label: 'Inventory', icon: Boxes, perm: 'inventory.view' },
@@ -108,6 +109,7 @@ export const SEARCHABLE: { label: string; to: string; perm: string; hint: string
   { label: 'Business summary', to: '/accounts/summary', perm: 'reports.view', hint: 'receivables, payables, GST, cash' },
   { label: 'Journals', to: '/accounts/journals', perm: 'journals.view', hint: 'number or narration' },
   { label: 'Customers', to: '/customers', perm: 'customers.view', hint: 'name, Client ID, GSTIN or phone' },
+  { label: 'Debit notes', to: '/purchases/debit-notes', perm: 'debit_notes.view', hint: 'number, bill or vendor' },
   { label: 'Vendor payments', to: '/purchases/payments', perm: 'vendor_payments.view', hint: 'number, reference or vendor' },
   { label: 'Payables', to: '/purchases/payables', perm: 'vendor_payments.view', hint: 'vendor name' },
   { label: 'Receivables', to: '/sales/receivables', perm: 'payments.view', hint: 'customer name' },
@@ -134,6 +136,7 @@ const SEGMENT_LABELS: Record<string, string> = {
   orders: 'Orders',
   invoices: 'Invoices',
   'credit-notes': 'Credit notes',
+  'debit-notes': 'Debit notes',
   payments: 'Payments',
   payables: 'Payables',
   receivables: 'Receivables',

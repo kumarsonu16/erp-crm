@@ -20,7 +20,8 @@ import { formatDate } from '@/lib/date'
 import { istToday } from '@/lib/dateRange'
 import { ActionError } from '@/lib/recordDetail'
 import { cn } from '@/lib/utils'
-import { DECIMAL_RE, formatFixed, type Fixed, mulFixed, parseFixed } from '@/routes/purchases/money'
+import { formatFixed, type Fixed, parseFixed } from '@/routes/purchases/money'
+import { estimateReturn, qtyOf as sharedQtyOf, returnLinesProblem, SerialChoices } from '@/routes/returns/shared'
 
 interface LineState {
   line: ReturnableLine
@@ -30,77 +31,14 @@ interface LineState {
 }
 
 const SELECT_CLASS = cn(selectClass, 'w-full')
-const WHOLE_RE = /^\d+$/
 const isSerial = (l: ReturnableLine) => l.product.tracking_type === 'serialized'
-const qtyOf = (s: LineState): Fixed => (DECIMAL_RE.test(s.qty.trim()) ? (parseFixed(s.qty) ?? 0n) : 0n)
+const qtyOf = (s: LineState): Fixed => sharedQtyOf(s.qty)
 
 /** First problem with the form, or null. `forConfirm` also needs every serial picked. The API still has the last word. */
 function creditNoteProblem(states: LineState[], date: string, invoiceDate: string | null, forConfirm: boolean): string | null {
   if (date && date > istToday()) return "The date can't be in the future"
   if (date && invoiceDate && date < invoiceDate) return "The date can't be before the invoice date"
-  let any = false
-  for (const [i, s] of states.entries()) {
-    const n = i + 1
-    const text = s.qty.trim()
-    if (!text || (DECIMAL_RE.test(text) && qtyOf(s) === 0n)) continue
-    any = true
-    const qty = qtyOf(s)
-    if (!DECIMAL_RE.test(text) || qty <= 0n) return `Line ${n}: quantity must be more than 0`
-    if (isSerial(s.line) && !WHOLE_RE.test(text)) return `Line ${n}: quantity must be a whole number`
-    if (qty > (parseFixed(s.line.returnable_qty) ?? 0n)) return `Line ${n}: only ${s.line.returnable_qty} can be returned`
-    if (isSerial(s.line)) {
-      const need = Number(text)
-      if (s.picked.size > need) return `Line ${n}: pick no more than ${need} serial number${need === 1 ? '' : 's'}`
-      if (forConfirm && s.picked.size !== need) return `Line ${n}: pick ${need} serial number${need === 1 ? '' : 's'}; ${s.picked.size} picked`
-    }
-  }
-  return any ? null : 'Enter a quantity for at least one line'
-}
-
-const roundPaise = (v: Fixed): Fixed => ((v + 5_000n) / 10_000n) * 10_000n
-const roundRupee = (v: Fixed): Fixed => ((v + 500_000n) / 1_000_000n) * 1_000_000n
-
-/** Estimate from the API's per-unit values; the saved note carries the exact amounts. */
-function estimate(states: LineState[]) {
-  const pct = parseFixed('0.01') as Fixed
-  let taxable = 0n
-  let tax = 0n
-  for (const s of states) {
-    const qty = qtyOf(s)
-    if (qty <= 0n) continue
-    const t = roundPaise(mulFixed(qty, parseFixed(s.line.unit_taxable) ?? 0n))
-    taxable += t
-    tax += roundPaise(mulFixed(t, mulFixed(parseFixed(s.line.gst_rate) ?? 0n, pct)))
-  }
-  const raw = taxable + tax
-  const total = roundRupee(raw)
-  return { taxable, tax, roundOff: total - raw, total }
-}
-
-function SerialChoices({ s, name, onChange }: { s: LineState; name: string; onChange: (m: Map<string, string>) => void }) {
-  const serials = s.line.serials_returnable
-  const toggle = (id: string, serial: string) => {
-    const next = new Map(s.picked)
-    if (next.has(id)) next.delete(id)
-    else next.set(id, serial)
-    onChange(next)
-  }
-  const need = WHOLE_RE.test(s.qty.trim()) ? Number(s.qty.trim()) : 0
-  return (
-    <fieldset className="flex flex-col gap-1 rounded-md border p-2">
-      <legend className="px-1 text-xs font-medium">{name}: serial numbers</legend>
-      <div className="flex max-h-32 flex-wrap gap-x-4 gap-y-1 overflow-y-auto text-sm">
-        {serials.length === 0 && <p className="text-muted-foreground">No returnable serials.</p>}
-        {serials.map((u) => (
-          <label key={u.id} className="flex items-center gap-1.5">
-            <input type="checkbox" checked={s.picked.has(u.id)} onChange={() => toggle(u.id, u.serial)} aria-label={`Serial ${u.serial}`} />
-            <span>{u.serial}</span>
-          </label>
-        ))}
-      </div>
-      <p className="text-xs text-muted-foreground">{s.picked.size} of {need} selected</p>
-    </fieldset>
-  )
+  return returnLinesProblem(states.map((s) => ({ qty: s.qty, returnable: s.line.returnable_qty, serialized: isSerial(s.line), picked: s.picked.size })), forConfirm)
 }
 
 function CreditNoteForm({ returnable, note }: { returnable: InvoiceReturnable; note?: CreditNote }) {
@@ -209,7 +147,7 @@ function CreditNoteForm({ returnable, note }: { returnable: InvoiceReturnable; n
     run()
   }
   const busy = save.isPending || prepare.isPending || confirm.isPending || del.isPending
-  const est = estimate(states)
+  const est = estimateReturn(states.map((s) => ({ qty: s.qty, ...s.line })))
 
   return (
     <div className="mx-auto flex w-full max-w-[1400px] flex-col gap-5">
@@ -263,7 +201,7 @@ function CreditNoteForm({ returnable, note }: { returnable: InvoiceReturnable; n
                     <td className="min-w-52 px-2 py-1.5">
                       <p>{s.line.description || s.line.product.name}</p>
                       <p className="text-xs text-muted-foreground">{s.line.hsn_code ? `HSN ${s.line.hsn_code} · ` : ''}GST {s.line.gst_rate}%</p>
-                      {isSerial(s.line) && !none && <div className="mt-1"><SerialChoices s={s} name={s.line.product.name} onChange={(m) => patch(s.line.invoice_line_id, { picked: m })} /></div>}
+                      {isSerial(s.line) && !none && <div className="mt-1"><SerialChoices serials={s.line.serials_returnable} picked={s.picked} qty={s.qty} name={s.line.product.name} onChange={(m) => patch(s.line.invoice_line_id, { picked: m })} /></div>}
                     </td>
                     <td className="whitespace-nowrap px-2 py-1.5 text-right tabular-nums">{formatFixed(parseFixed(s.line.unit_taxable) ?? 0n)}</td>
                     <td className="w-40 px-2 py-1.5">
