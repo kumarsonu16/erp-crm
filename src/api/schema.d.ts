@@ -146,6 +146,29 @@ export interface paths {
         patch: operations["patch_brand_api_crm_brands__brand_id__patch"];
         trace?: never;
     };
+    "/api/crm/business-summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Business Summary
+         * @description Needs reports.view. Receivables and payables totals, GST for this month
+         *     and every month of the financial year (April onward, with any credit
+         *     carried forward), cash and bank balances, and the 20 latest cash and bank
+         *     movements. All figures come from the journals; amounts are rupees.
+         */
+        get: operations["get_business_summary_api_crm_business_summary_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/crm/categories": {
         parameters: {
             query?: never;
@@ -197,6 +220,98 @@ export interface paths {
         /** Put Company */
         put: operations["put_company_api_crm_company_put"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/crm/company/bank-accounts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Bank Accounts
+         * @description Default first. Readable by every signed-in user (invoice editors pick
+         *     from it).
+         */
+        get: operations["list_bank_accounts_api_crm_company_bank_accounts_get"];
+        put?: never;
+        /** Create Bank Account */
+        post: operations["create_bank_account_api_crm_company_bank_accounts_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/crm/company/bank-accounts/{aid}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Bank Account */
+        get: operations["get_bank_account_api_crm_company_bank_accounts__aid__get"];
+        /** Update Bank Account */
+        put: operations["update_bank_account_api_crm_company_bank_accounts__aid__put"];
+        post?: never;
+        /** Delete Bank Account */
+        delete: operations["delete_bank_account_api_crm_company_bank_accounts__aid__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/crm/company/bank-accounts/{aid}/activate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Activate Bank Account */
+        post: operations["activate_bank_account_api_crm_company_bank_accounts__aid__activate_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/crm/company/bank-accounts/{aid}/deactivate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Deactivate Bank Account */
+        post: operations["deactivate_bank_account_api_crm_company_bank_accounts__aid__deactivate_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/crm/company/bank-accounts/{aid}/make-default": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Make Default Bank Account */
+        post: operations["make_default_bank_account_api_crm_company_bank_accounts__aid__make_default_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2375,6 +2490,114 @@ export interface components {
             ip: string | null;
         };
         /**
+         * BankAccountIn
+         * @description POST/PUT body. `upis` replaces the account's UPI list; at most one is
+         *     primary (printed on invoices); none marked = the first. `is_default` on
+         *     POST/PUT makes this the default (the first account always is).
+         */
+        BankAccountIn: {
+            /** Account Name */
+            account_name: string;
+            /** Account Number */
+            account_number: string;
+            /**
+             * Account Type
+             * @enum {string}
+             */
+            account_type: "savings" | "current";
+            /** Bank Name */
+            bank_name: string;
+            /** Branch */
+            branch?: string | null;
+            /** Ifsc */
+            ifsc: string;
+            /**
+             * Is Default
+             * @default false
+             */
+            is_default: boolean;
+            /** Nickname */
+            nickname?: string | null;
+            /**
+             * Upis
+             * @default []
+             */
+            upis: components["schemas"]["BankUpiIn"][];
+        };
+        /** BankAccountOut */
+        BankAccountOut: {
+            /** Account Name */
+            account_name: string | null;
+            /** Account Number */
+            account_number: string | null;
+            /**
+             * Account Type
+             * @enum {string}
+             */
+            account_type: "savings" | "current";
+            /** Bank Name */
+            bank_name: string | null;
+            /** Branch */
+            branch: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Ifsc */
+            ifsc: string | null;
+            /**
+             * In Use
+             * @description Some invoice uses it (delete refused)
+             */
+            in_use: boolean;
+            /** Is Active */
+            is_active: boolean;
+            /** Is Default */
+            is_default: boolean;
+            /**
+             * Label
+             * @description Short name for pickers: nickname, else bank + last 4
+             */
+            label: string;
+            /** Nickname */
+            nickname: string | null;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /** Upis */
+            upis: components["schemas"]["BankUpiOut"][];
+        };
+        /** BankUpiIn */
+        BankUpiIn: {
+            /**
+             * Is Primary
+             * @default false
+             */
+            is_primary: boolean;
+            /** Upi Id */
+            upi_id: string;
+        };
+        /** BankUpiOut */
+        BankUpiOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Is Primary */
+            is_primary: boolean;
+            /** Upi Id */
+            upi_id: string;
+        };
+        /**
          * BillPaymentOut
          * @description Money from one vendor payment on the bill.
          */
@@ -2473,10 +2696,56 @@ export interface components {
             /** Status */
             status?: string | null;
         };
+        /** BusinessSummary */
+        BusinessSummary: {
+            /**
+             * As Of
+             * Format: date
+             */
+            as_of: string;
+            cash: components["schemas"]["CashBank"];
+            gst: components["schemas"]["GstMonth"];
+            /** Gst Months */
+            gst_months: components["schemas"]["GstMonth"][];
+            payables: components["schemas"]["DueOverdue"];
+            receivables: components["schemas"]["DueOverdue"];
+            /** Recent Cash */
+            recent_cash: components["schemas"]["CashRow"][];
+        };
         /** CancelRequest */
         CancelRequest: {
             /** Reason */
             reason?: string | null;
+        };
+        /** CashBank */
+        CashBank: {
+            /** Bank */
+            bank: string;
+            /** Cash */
+            cash: string;
+        };
+        /** CashRow */
+        CashRow: {
+            /**
+             * Account
+             * @enum {string}
+             */
+            account: "cash" | "bank";
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /** Label */
+            label: string;
+            /** Money In */
+            money_in: string;
+            /** Money Out */
+            money_out: string;
+            /** Source Id */
+            source_id: string | null;
+            /** Source Type */
+            source_type: string | null;
         };
         /** CatalogAction */
         CatalogAction: {
@@ -2561,16 +2830,6 @@ export interface components {
             address_line1?: string | null;
             /** Address Line2 */
             address_line2?: string | null;
-            /** Bank Account Name */
-            bank_account_name?: string | null;
-            /** Bank Account Number */
-            bank_account_number?: string | null;
-            /** Bank Branch */
-            bank_branch?: string | null;
-            /** Bank Ifsc */
-            bank_ifsc?: string | null;
-            /** Bank Name */
-            bank_name?: string | null;
             /** City */
             city?: string | null;
             /** Email */
@@ -2600,8 +2859,6 @@ export interface components {
             state_code?: string | null;
             /** Trade Name */
             trade_name?: string | null;
-            /** Upi Id */
-            upi_id?: string | null;
         };
         /** CompanyOut */
         CompanyOut: {
@@ -2609,16 +2866,6 @@ export interface components {
             address_line1: string | null;
             /** Address Line2 */
             address_line2: string | null;
-            /** Bank Account Name */
-            bank_account_name: string | null;
-            /** Bank Account Number */
-            bank_account_number: string | null;
-            /** Bank Branch */
-            bank_branch: string | null;
-            /** Bank Ifsc */
-            bank_ifsc: string | null;
-            /** Bank Name */
-            bank_name: string | null;
             /** City */
             city: string | null;
             /** Email */
@@ -2655,8 +2902,6 @@ export interface components {
              * Format: date-time
              */
             updated_at: string;
-            /** Upi Id */
-            upi_id: string | null;
         };
         /** CorrectOut */
         CorrectOut: {
@@ -3075,6 +3320,13 @@ export interface components {
             /** Due Date */
             due_date: string | null;
         };
+        /** DueOverdue */
+        DueOverdue: {
+            /** Due */
+            due: string;
+            /** Overdue */
+            overdue: string;
+        };
         /**
          * EntryIn
          * @description POST body and PUT body (the PUT replaces all lines).
@@ -3288,6 +3540,19 @@ export interface components {
             sha256: string;
             /** Size Bytes */
             size_bytes: number;
+        };
+        /** GstMonth */
+        GstMonth: {
+            /** Collected */
+            collected: string;
+            /** Credit Carried */
+            credit_carried: string;
+            /** Month */
+            month: string;
+            /** Paid */
+            paid: string;
+            /** To Pay */
+            to_pay: string;
         };
         /** GstinLookupResult */
         GstinLookupResult: {
@@ -3643,6 +3908,11 @@ export interface components {
          *     fall in this or the previous financial year.
          */
         InvoiceIn: {
+            /**
+             * Bank Account Id
+             * @description Bank account printed on the invoice; null = the default
+             */
+            bank_account_id?: string | null;
             /** Invoice Date */
             invoice_date?: string | null;
             /** Lines */
@@ -3797,6 +4067,16 @@ export interface components {
         };
         /** InvoiceOut */
         InvoiceOut: {
+            /**
+             * Bank Account Id
+             * @description The invoice's own pick (null = the default at issue); issue stores the one it used
+             */
+            bank_account_id: string | null;
+            /**
+             * Bank Account Label
+             * @description The account that prints (the pick, else the current default); null when the company has no bank account
+             */
+            bank_account_label: string | null;
             /** Cancel Reason */
             cancel_reason: string | null;
             /** Cancelled At */
@@ -3939,6 +4219,16 @@ export interface components {
         };
         /** InvoicePreview */
         InvoicePreview: {
+            /**
+             * Bank Account Id
+             * @description The invoice's own pick (null = the default at issue); issue stores the one it used
+             */
+            bank_account_id: string | null;
+            /**
+             * Bank Account Label
+             * @description The account that prints (the pick, else the current default); null when the company has no bank account
+             */
+            bank_account_label: string | null;
             /** Cgst Total */
             cgst_total: string;
             /**
@@ -3993,6 +4283,11 @@ export interface components {
         };
         /** InvoicePreviewIn */
         InvoicePreviewIn: {
+            /**
+             * Bank Account Id
+             * @description Bank account printed on the invoice; null = the default
+             */
+            bank_account_id?: string | null;
             /** Invoice Date */
             invoice_date?: string | null;
             /** Lines */
@@ -7063,6 +7358,51 @@ export interface operations {
             };
         };
     };
+    get_business_summary_api_crm_business_summary_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BusinessSummary"];
+                };
+            };
+            /** @description Not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Missing permission */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_categories_api_crm_categories_get: {
         parameters: {
             query?: {
@@ -7281,6 +7621,372 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    list_bank_accounts_api_crm_company_bank_accounts_get: {
+        parameters: {
+            query?: {
+                include_inactive?: boolean;
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BankAccountOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_bank_account_api_crm_company_bank_accounts_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BankAccountIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BankAccountOut"];
+                };
+            };
+            /** @description Bank account not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Duplicate account / UPI ID, or a default-account rule */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_bank_account_api_crm_company_bank_accounts__aid__get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                aid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BankAccountOut"];
+                };
+            };
+            /** @description Bank account not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Duplicate account / UPI ID, or a default-account rule */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_bank_account_api_crm_company_bank_accounts__aid__put: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                aid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BankAccountIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BankAccountOut"];
+                };
+            };
+            /** @description Bank account not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Duplicate account / UPI ID, or a default-account rule */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_bank_account_api_crm_company_bank_accounts__aid__delete: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                aid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Bank account not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Duplicate account / UPI ID, or a default-account rule */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    activate_bank_account_api_crm_company_bank_accounts__aid__activate_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                aid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BankAccountOut"];
+                };
+            };
+            /** @description Bank account not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Duplicate account / UPI ID, or a default-account rule */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    deactivate_bank_account_api_crm_company_bank_accounts__aid__deactivate_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                aid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BankAccountOut"];
+                };
+            };
+            /** @description Bank account not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Duplicate account / UPI ID, or a default-account rule */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    make_default_bank_account_api_crm_company_bank_accounts__aid__make_default_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                aid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BankAccountOut"];
+                };
+            };
+            /** @description Bank account not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Duplicate account / UPI ID, or a default-account rule */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
             };
         };
     };

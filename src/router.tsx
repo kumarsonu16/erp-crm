@@ -48,6 +48,7 @@ import { QuotationDetailPage } from '@/routes/sales/quotations/detail'
 import { NewQuotationPage } from '@/routes/sales/quotations/editor'
 import { QuotationsPage } from '@/routes/sales/quotations/index'
 import { validateQuotationsSearch } from '@/routes/sales/quotations/search'
+import { BankAccountsPage } from '@/routes/settings/bankAccounts'
 import { CompanyPage } from '@/routes/settings/company'
 import { RoleDetailPage } from '@/routes/roles/detail'
 import { RolesPage } from '@/routes/roles/index'
@@ -262,6 +263,7 @@ const vendorPaymentDetail = createRoute({
   },
 })
 const companyProfile = createRoute({ getParentRoute: () => shell, path: '/settings/company', component: CompanyPage })
+const bankAccounts = createRoute({ getParentRoute: () => shell, path: '/settings/bank-accounts', component: BankAccountsPage })
 const fallback = createRoute({
   getParentRoute: () => root,
   path: '$',
@@ -270,7 +272,7 @@ const fallback = createRoute({
   },
 })
 
-const routeTree = root.addChildren([login, shell.addChildren([index, users, roles, roleDetail, customers, customerNew, customerDetail, purchases, vendors, vendorDetail, inventory, productNew, openingStock, openingStockNew, openingStockDetail, serialLookup, productDetail, purchaseUpload, purchaseReview, brands, categories, hsn, hsnDetail, quotations, quotationNew, quotationDetail, orders, orderNew, orderDetail, invoices, invoiceNew, invoiceEdit, invoiceDetail, payments, paymentDetail, vendorPayments, vendorPaymentDetail, payables, receivables, journals, companyProfile]), stockRedirect, fallback])
+const routeTree = root.addChildren([login, shell.addChildren([index, users, roles, roleDetail, customers, customerNew, customerDetail, purchases, vendors, vendorDetail, inventory, productNew, openingStock, openingStockNew, openingStockDetail, serialLookup, productDetail, purchaseUpload, purchaseReview, brands, categories, hsn, hsnDetail, quotations, quotationNew, quotationDetail, orders, orderNew, orderDetail, invoices, invoiceNew, invoiceEdit, invoiceDetail, payments, paymentDetail, vendorPayments, vendorPaymentDetail, payables, receivables, journals, companyProfile, bankAccounts]), stockRedirect, fallback])
 export const router = createRouter({ routeTree })
 
 declare module '@tanstack/react-router' {

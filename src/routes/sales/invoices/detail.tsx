@@ -250,6 +250,7 @@ function InvoiceView({ invoice }: { invoice: Invoice }) {
     ['E-way bill no', invoice.eway_bill_number], ['E-way bill date', invoice.eway_bill_date ? formatDate(invoice.eway_bill_date) : null],
     ['Transporter', invoice.transporter_name], ['Vehicle', invoice.vehicle_number],
   ]
+  const bankLabel = invoice.bank_account_label
   const filledRefs = refRows.filter(([, v]) => v)
 
   return (
@@ -299,6 +300,11 @@ function InvoiceView({ invoice }: { invoice: Invoice }) {
           <div className="flex min-w-0 flex-col gap-4">
             {placeOfSupply(invoice.place_of_supply, states) && (
               <DetailItem label="Place of supply"><span>{placeOfSupply(invoice.place_of_supply, states)}</span></DetailItem>
+            )}
+            {bankLabel && (
+              <DetailItem label={invoice.status === 'draft' ? 'Bank account (prints)' : 'Bank account'}>
+                <span>{bankLabel}{invoice.status === 'draft' && !invoice.bank_account_id ? ' · default' : ''}</span>
+              </DetailItem>
             )}
             <DetailItem label="Sales order">
               {can(permissions, 'sales.view') ? (

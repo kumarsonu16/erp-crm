@@ -187,6 +187,25 @@ describe('invoice editor', () => {
   })
 })
 
+describe('invoice bank account', () => {
+  const acc = (id: string, label: string, over: Record<string, unknown> = {}) => ({ id, label, is_default: false, is_active: true, account_type: 'current', upis: [], ...over })
+  const banks = () => json([acc('b1', 'HDFC Bank ••5678', { is_default: true }), acc('b2', 'SBI savings'), acc('b3', 'Old ICICI', { is_active: false })])
+  it('defaults_to_company_default_and_sends_the_pick', async () => {
+    const calls = serve({ 'GET /api/crm/company/bank-accounts': banks })
+    const user = userEvent.setup()
+    renderAt('/sales/invoices/new?order=o1')
+    await screen.findByText('0 of 2 picked')
+    await user.clear(qtyInput(1)); await user.type(qtyInput(1), '0')
+    await user.clear(qtyInput(3)); await user.type(qtyInput(3), '1')
+    const sel = screen.getByLabelText('Bank account printed on the invoice')
+    await waitFor(() => expect(within(sel).getByRole('option', { name: 'Default · HDFC Bank ••5678' })).toBeInTheDocument())
+    expect(within(sel).queryByRole('option', { name: /Old ICICI/ })).not.toBeInTheDocument()
+    await user.selectOptions(sel, 'b2')
+    await user.click(screen.getByRole('button', { name: 'Save draft' }))
+    await waitFor(() => expect(calls.find((c) => c.method === 'POST' && c.path === '/api/crm/sales-orders/o1/invoices')?.body.bank_account_id).toBe('b2'))
+  })
+})
+
 describe('invoice date', () => {
   const create = (calls: Calls[]) => calls.find((c) => c.method === 'POST' && c.path === '/api/crm/sales-orders/o1/invoices')?.body
   const toOne = async (user: ReturnType<typeof userEvent.setup>) => {

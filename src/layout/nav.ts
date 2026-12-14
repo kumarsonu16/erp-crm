@@ -7,6 +7,7 @@ import {
   Contact,
   FileText,
   HandCoins,
+  Landmark,
   LayoutDashboard,
   ListTree,
   Percent,
@@ -23,7 +24,7 @@ import { can } from '@/lib/can'
 
 export type NavTo =
   | '/' | '/users' | '/roles' | '/purchases' | '/purchases/payments' | '/purchases/payables' | '/sales/receivables' | '/vendors' | '/inventory' | '/customers' | '/masters/brands' | '/masters/categories' | '/masters/hsn'
-  | '/sales/quotations' | '/sales/orders' | '/sales/invoices' | '/sales/payments' | '/accounts/journals' | '/settings/company'
+  | '/sales/quotations' | '/sales/orders' | '/sales/invoices' | '/sales/payments' | '/accounts/journals' | '/settings/company' | '/settings/bank-accounts'
 
 export type NavItem = {
   to: NavTo
@@ -75,6 +76,7 @@ export const NAV_GROUPS: NavGroup[] = [
     label: 'Settings',
     items: [
       { to: '/settings/company', label: 'Company profile', icon: Building2, anyPerm: ['settings.view', 'settings.edit'] },
+      { to: '/settings/bank-accounts', label: 'Bank accounts', icon: Landmark, anyPerm: ['settings.view', 'settings.edit'] },
       { to: '/users', label: 'Users', icon: Users, perm: 'users.view' },
       { to: '/roles', label: 'Roles', icon: ShieldCheck, perm: 'roles.view' },
     ],
@@ -125,6 +127,7 @@ const SEGMENT_LABELS: Record<string, string> = {
   categories: 'Categories',
   hsn: 'HSN / SAC',
   company: 'Company profile',
+  'bank-accounts': 'Bank accounts',
   users: 'Users',
   roles: 'Roles',
   'opening-stock': 'Opening stock',
