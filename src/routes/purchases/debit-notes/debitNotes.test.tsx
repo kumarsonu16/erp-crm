@@ -20,10 +20,10 @@ const returnable = (over: Record<string, unknown> = {}) => ({
   bill_id: 'b1', bill_number: 'PI/26-27/00001', vendor_invoice_no: 'V-9', invoice_date: '2026-11-01', status: 'confirmed', vendor_id: 'v1', vendor_name: 'Acme Supplies',
   lines: [
     { bill_line_id: 'bl1', line_no: 1, product: { id: 'p1', name: 'Cable', tracking_type: 'quantity' }, description: 'Cable', hsn_code: '8544', unit: 'nos', rate: '100.00',
-      unit_taxable: '100.0000', gst_rate: '18.00', billed_qty: '10', returned_qty: '2', returnable_qty: '8', free_qty: '8', serials_returnable: [] },
+      unit_taxable: '100.0000', gst_rate: '18.00', billed_qty: '10', returned_qty: '2', returnable_qty: '8', free_qty: '8', serials_returnable: [], serials_required: false },
     { bill_line_id: 'bl2', line_no: 2, product: { id: 'p2', name: 'Phone', tracking_type: 'serialized' }, description: 'Phone', hsn_code: '8517', unit: 'nos', rate: '1000.00',
       unit_taxable: '1000.0000', gst_rate: '18.00', billed_qty: '3', returned_qty: '0', returnable_qty: '3', free_qty: '3',
-      serials_returnable: [{ id: 's1', serial: 'SN-1', imei: null, status: 'in_stock' }, { id: 's2', serial: 'SN-2', imei: null, status: 'in_stock' }] },
+      serials_returnable: [{ id: 's1', serial: 'SN-1', imei: null, status: 'in_stock' }, { id: 's2', serial: 'SN-2', imei: null, status: 'in_stock' }], serials_required: true },
   ],
   ...over,
 })
@@ -160,6 +160,27 @@ describe('debit note editor', () => {
     expect(screen.queryByLabelText('Serial SN-3')).toBeNull()
   })
 
+  it('serialized_line_without_recorded_serials_needs_no_picks', async () => {
+    const r = returnable()
+    r.lines[1] = { ...r.lines[1], serials_returnable: [], serials_required: false }
+    const draft = note({ lines: [noteLine({ id: 'nl2', bill_line_id: 'bl2', product: { id: 'p2', name: 'Phone', tracking_type: 'serialized' }, qty: '2', serials_required: false })] })
+    const calls = serve({
+      'GET /api/crm/purchase-invoices/b1/returnable': () => json(r),
+      'GET /api/crm/debit-notes/n1': () => json(draft),
+      'PUT /api/crm/debit-notes/n1': () => json(draft),
+      'POST /api/crm/debit-notes/n1/confirm': () => json({ ...confirmed }),
+    })
+    const user = userEvent.setup()
+    renderAt(['debit_notes.view', 'debit_notes.create'], '/purchases/debit-notes/n1')
+    await user.click(await screen.findByRole('button', { name: 'Confirm' }))
+    const dialog = await screen.findByRole('alertdialog')
+    expect(dialog).toHaveTextContent("lowers the bill's amount due; anything extra becomes supplier advance.")
+    expect(screen.queryByLabelText(/Serial SN/)).toBeNull()
+    await user.click(within(dialog).getByRole('button', { name: 'Confirm' }))
+    await waitFor(() => expect(calls.some((c) => c.path.endsWith('/confirm'))).toBe(true))
+    expect(calls.find((c) => c.method === 'PUT')!.body.lines[0].serial_ids).toEqual([])
+  })
+
   it('draft_picks_stay_offered_and_confirm_needs_every_serial_picked', async () => {
     const draft = note({ lines: [noteLine({ id: 'nl2', bill_line_id: 'bl2', product: { id: 'p2', name: 'Phone', tracking_type: 'serialized' }, qty: '2', serials: [{ id: 's9', serial: 'SN-9', imei: null, status: 'in_stock' }] })] })
     const calls = serve({
@@ -227,11 +248,15 @@ describe('debit note detail', () => {
     expect(calls.find((c) => c.path === '/api/crm/journals')!.search.get('debit_note_id')).toBe('n1')
   })
 
-  it('no_pdf_button_while_the_api_has_no_pdf_route', async () => {
-    serve({ 'GET /api/crm/debit-notes/n1': () => json(confirmed) })
+  it('downloads_the_pdf_once_confirmed', async () => {
+    const calls = serve({ 'GET /api/crm/debit-notes/n1': () => json(confirmed), 'GET /api/crm/debit-notes/n1/pdf': () => new Response('pdf', { headers: { 'content-type': 'application/pdf' } }) })
+    URL.createObjectURL = vi.fn(() => 'blob:x')
+    URL.revokeObjectURL = vi.fn()
+    const user = userEvent.setup()
     renderAt(['debit_notes.view'], '/purchases/debit-notes/n1')
-    await screen.findByRole('heading', { name: 'DN/26-27/00001' })
-    expect(screen.queryByRole('button', { name: 'Download PDF' })).toBeNull()
+    await user.click(await screen.findByRole('button', { name: 'Download PDF' }))
+    await waitFor(() => expect(calls.some((c) => c.path === '/api/crm/debit-notes/n1/pdf')).toBe(true))
+    expect(URL.createObjectURL).toHaveBeenCalled()
   })
 })
 

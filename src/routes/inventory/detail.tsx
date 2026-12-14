@@ -245,6 +245,10 @@ export function ProductDetailPage({ id }: { id: string }) {
                       <Link to="/inventory/opening-stock/$id" params={{ id: m.opening_stock_entry_id }} className="hover:underline">{m.opening_stock_number ?? 'View'}</Link>
                     ) : m.stock_adjustment_id ? (
                       <Link to="/inventory/adjustments/$id" params={{ id: m.stock_adjustment_id }} className="hover:underline">{m.stock_adjustment_number ?? 'View'}</Link>
+                    ) : m.credit_note_id ? (
+                      <Link to="/sales/credit-notes/$id" params={{ id: m.credit_note_id }} className="hover:underline">{m.credit_note_number ?? 'View'}</Link>
+                    ) : m.debit_note_id ? (
+                      <Link to="/purchases/debit-notes/$id" params={{ id: m.debit_note_id }} className="hover:underline">{m.debit_note_number ?? 'View'}</Link>
                     ) : (
                       '—'
                     )}

@@ -144,7 +144,10 @@ function PaymentView({ payment }: { payment: VendorPayment }) {
   const { api, permissions } = useAuth()
   const qc = useQueryClient()
   const id = payment.id
-  const isOpening = payment.kind === 'opening'
+  const isDebitNote = payment.kind === 'debit_note'
+  // Holder records (opening balance, debit note advance) moved no money: no voucher, no cancel here.
+  const isOpening = payment.kind === 'opening' || isDebitNote
+  const holderLabel = isDebitNote ? 'Debit note' : 'Opening balance'
   const cancelled = payment.status === 'cancelled'
   const [error, setError] = useState<string | null>(null)
   const [moving, setMoving] = useState(false)
@@ -216,7 +219,7 @@ function PaymentView({ payment }: { payment: VendorPayment }) {
       <PageHeader
         title={payment.number}
         meta={<><PaymentStatusBadge status={payment.status} />{proofMissing && <ProofMissingChip />}</>}
-        description={`${payment.vendor_name} · ${formatDate(payment.payment_date)} · ${isOpening ? 'Opening balance' : modeLabel(payment.mode)}`}
+        description={`${payment.vendor_name} · ${formatDate(payment.payment_date)} · ${isOpening ? holderLabel : modeLabel(payment.mode)}`}
         back={<div><BackLink to="/purchases/payments">Vendor payments</BackLink></div>}
         actions={
           <>
@@ -237,7 +240,12 @@ function PaymentView({ payment }: { payment: VendorPayment }) {
       <Card className="p-5">
         <DetailGrid>
           <DetailItem label="Amount"><span className="font-semibold tabular-nums">{formatInr(payment.amount)}</span></DetailItem>
-          <DetailItem label="Mode">{isOpening ? 'Opening balance' : modeLabel(payment.mode)}</DetailItem>
+          <DetailItem label="Mode">{isOpening ? holderLabel : modeLabel(payment.mode)}</DetailItem>
+          {isDebitNote && payment.debit_note_id && (
+            <DetailItem label="Debit note">
+              {can(permissions, 'debit_notes.view') ? <Link to="/purchases/debit-notes/$id" params={{ id: payment.debit_note_id }} className="font-medium text-primary hover:underline">View debit note</Link> : '—'}
+            </DetailItem>
+          )}
           <DetailItem label="Reference">{payment.reference ?? '—'}</DetailItem>
           <DetailItem label="Recorded">{payment.created_by_name ? `by ${payment.created_by_name} · ` : ''}{formatDate(payment.created_at)}{time(payment.created_at)}</DetailItem>
           <DetailItem label="Vendor">

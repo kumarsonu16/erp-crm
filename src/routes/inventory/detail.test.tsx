@@ -18,6 +18,8 @@ const product = {
     { created_at: '2026-11-06T10:00:00Z', type: 'manual_adjustment', qty: '1.000', unit_cost: '100', vendor_name: null, invoice_id: null, invoice_number: null },
     { created_at: '2026-11-07T10:00:00Z', type: 'opening_stock', qty: '4.000', unit_cost: '100', vendor_name: null, invoice_id: null, invoice_number: null, opening_stock_entry_id: 'e1', opening_stock_number: 'OS/26-27/00001' },
     { created_at: '2026-11-08T10:00:00Z', type: 'sales_dispatch', qty: '-2.000', unit_cost: '100', vendor_name: null, invoice_id: null, invoice_number: null, sales_invoice_id: 's1', sales_invoice_number: 'INV/26-27/00001' },
+    { created_at: '2026-11-09T10:00:00Z', type: 'sales_return', qty: '1.000', unit_cost: '100', vendor_name: null, invoice_id: null, invoice_number: null, credit_note_id: 'cn1', credit_note_number: 'CN/26-27/00001' },
+    { created_at: '2026-11-10T10:00:00Z', type: 'purchase_return', qty: '-1.000', unit_cost: '100', vendor_name: null, invoice_id: null, invoice_number: null, debit_note_id: 'dn1', debit_note_number: 'DN/26-27/00001' },
   ],
 }
 const brandsList = { items: [{ id: 'b1', name: 'Logi', status: 'active' }, { id: 'b2', name: 'Acme', status: 'active' }], total: 2 }
@@ -213,7 +215,7 @@ describe('ProductDetailPage', () => {
     serve()
     renderDetail(ALL)
     expect(await screen.findByText('Purchase receipt')).toBeVisible()
-    expect(screen.getByText('Purchase return')).toBeVisible()
+    expect(screen.getAllByText('Purchase return')).toHaveLength(2)
     expect(screen.getByText('Manual adjustment')).toBeVisible()
     expect(screen.getByText('02-11-2026')).toBeVisible()
     expect(screen.getAllByText('PUR-0001')).toHaveLength(2)
@@ -221,6 +223,8 @@ describe('ProductDetailPage', () => {
     expect(screen.getByRole('link', { name: 'OS/26-27/00001' })).toHaveAttribute('href', '/inventory/opening-stock/e1')
     expect(screen.getByRole('link', { name: 'INV/26-27/00001' })).toHaveAttribute('href', '/sales/invoices/s1')
     expect(screen.getByText('Sales invoice')).toBeVisible()
+    expect(screen.getByRole('link', { name: 'CN/26-27/00001' })).toHaveAttribute('href', '/sales/credit-notes/cn1')
+    expect(screen.getByRole('link', { name: 'DN/26-27/00001' })).toHaveAttribute('href', '/purchases/debit-notes/dn1')
     expect(screen.getByText('Stock changes only through purchases, opening stock, sales invoices and cancellations.')).toBeVisible()
   })
 

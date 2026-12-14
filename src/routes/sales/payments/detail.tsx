@@ -148,6 +148,10 @@ function PaymentView({ payment }: { payment: Payment }) {
   const qc = useQueryClient()
   const id = payment.id
   const isRefund = payment.kind === 'refund'
+  const isCreditNote = payment.kind === 'credit_note'
+  // Holder records (opening balance, credit note credit) moved no money: no receipt, no cancel here.
+  const isHolder = payment.kind === 'opening' || isCreditNote
+  const holderLabel = isCreditNote ? 'Credit note' : 'Opening balance'
   const cancelled = payment.status === 'cancelled'
   const [error, setError] = useState<string | null>(null)
   const [moving, setMoving] = useState(false)
@@ -225,17 +229,17 @@ function PaymentView({ payment }: { payment: Payment }) {
       <PageHeader
         title={payment.number}
         meta={<><PaymentStatusBadge status={payment.status} />{proofMissing && <ProofMissingChip />}</>}
-        description={`${payment.customer_name} · ${formatDate(payment.payment_date)} · ${payment.kind === 'opening' ? 'Opening balance' : modeLabel(payment.mode)}${isRefund ? ' · Refund of credit' : ''}`}
+        description={`${payment.customer_name} · ${formatDate(payment.payment_date)} · ${isHolder ? holderLabel : modeLabel(payment.mode)}${isRefund ? ' · Refund of credit' : ''}`}
         back={<div><BackLink to="/sales/payments">Payments</BackLink></div>}
         actions={
           <>
-            {can(permissions, 'payments.download') && (
+            {can(permissions, 'payments.download') && !isHolder && (
               <Button type="button" variant="outline" disabled={pdf.isPending} onClick={() => { setError(null); pdf.mutate() }}><Download aria-hidden /> {isRefund ? 'Download voucher' : 'Download receipt'}</Button>
             )}
             {!isRefund && !cancelled && canCreate && payment.allocations.some((a) => a.target !== 'invoice') && (
               <Button type="button" variant="outline" onClick={() => setMoving(true)}><Repeat aria-hidden /> Move money</Button>
             )}
-            {!cancelled && can(permissions, 'payments.delete') && (
+            {!cancelled && !isHolder && can(permissions, 'payments.delete') && (
               <span className="inline-flex flex-col items-end gap-1">
                 <Button
                   type="button"
@@ -257,7 +261,12 @@ function PaymentView({ payment }: { payment: Payment }) {
       <Card className="p-5">
         <DetailGrid>
           <DetailItem label="Amount"><span className="font-semibold tabular-nums">{formatInr(isRefund ? `-${payment.amount}` : payment.amount)}</span></DetailItem>
-          <DetailItem label="Mode">{modeLabel(payment.mode)}</DetailItem>
+          <DetailItem label="Mode">{isHolder ? holderLabel : modeLabel(payment.mode)}</DetailItem>
+          {isCreditNote && payment.credit_note_id && (
+            <DetailItem label="Credit note">
+              {can(permissions, 'credit_notes.view') ? <Link to="/sales/credit-notes/$id" params={{ id: payment.credit_note_id }} className="font-medium text-primary hover:underline">View credit note</Link> : '—'}
+            </DetailItem>
+          )}
           <DetailItem label="Reference">{payment.reference ?? '—'}</DetailItem>
           <DetailItem label="Recorded">{payment.created_by_name ? `by ${payment.created_by_name} · ` : ''}{formatDate(payment.created_at)}{time(payment.created_at)}</DetailItem>
           <DetailItem label="Customer">
@@ -265,23 +274,25 @@ function PaymentView({ payment }: { payment: Payment }) {
           </DetailItem>
           {payment.mode === 'cheque' && <DetailItem label="Cheque">{payment.bank_name ?? '—'}{payment.cheque_date ? ` · ${formatDate(payment.cheque_date)}` : ''}</DetailItem>}
           <DetailItem label="Notes">{payment.notes ?? '—'}</DetailItem>
-          <DetailItem label="Proof">
-            {payment.proof ? (
-              <span className="inline-flex flex-wrap items-center gap-2">
-                <Paperclip className="h-3.5 w-3.5 text-muted-foreground" aria-hidden /> {payment.proof.original_name}
-                <button type="button" className="cursor-pointer text-primary hover:underline" onClick={() => void openProof()}>Open</button>
-                {canCreate && !cancelled && (
-                  <>
-                    <button type="button" className="cursor-pointer text-primary hover:underline" onClick={() => fileInput.current?.click()}>Replace</button>
-                    <button type="button" className="cursor-pointer text-destructive hover:underline" onClick={() => setRemovingProof(true)}>Remove</button>
-                  </>
-                )}
-              </span>
-            ) : canCreate && !cancelled ? (
-              <Button type="button" variant="outline" size="sm" disabled={attach.isPending} onClick={() => fileInput.current?.click()}>Attach proof</Button>
-            ) : '—'}
-            <input ref={fileInput} type="file" aria-label="Proof file" accept="image/*,application/pdf" className="sr-only" onChange={(e) => { const f = e.target.files?.[0]; if (f) attach.mutate(f); e.target.value = '' }} />
-          </DetailItem>
+          {!isHolder && (
+            <DetailItem label="Proof">
+              {payment.proof ? (
+                <span className="inline-flex flex-wrap items-center gap-2">
+                  <Paperclip className="h-3.5 w-3.5 text-muted-foreground" aria-hidden /> {payment.proof.original_name}
+                  <button type="button" className="cursor-pointer text-primary hover:underline" onClick={() => void openProof()}>Open</button>
+                  {canCreate && !cancelled && (
+                    <>
+                      <button type="button" className="cursor-pointer text-primary hover:underline" onClick={() => fileInput.current?.click()}>Replace</button>
+                      <button type="button" className="cursor-pointer text-destructive hover:underline" onClick={() => setRemovingProof(true)}>Remove</button>
+                    </>
+                  )}
+                </span>
+              ) : canCreate && !cancelled ? (
+                <Button type="button" variant="outline" size="sm" disabled={attach.isPending} onClick={() => fileInput.current?.click()}>Attach proof</Button>
+              ) : '—'}
+              <input ref={fileInput} type="file" aria-label="Proof file" accept="image/*,application/pdf" className="sr-only" onChange={(e) => { const f = e.target.files?.[0]; if (f) attach.mutate(f); e.target.value = '' }} />
+            </DetailItem>
+          )}
         </DetailGrid>
       </Card>
 

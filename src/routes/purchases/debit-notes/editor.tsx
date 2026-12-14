@@ -30,7 +30,7 @@ interface LineState {
 }
 
 const SELECT_CLASS = cn(selectClass, 'w-full')
-const isSerial = (l: BillReturnableLine) => l.product.tracking_type === 'serialized'
+const isSerial = (l: BillReturnableLine) => l.serials_required
 const qtyOf = (s: LineState): Fixed => sharedQtyOf(s.qty)
 
 /** First problem with the form, or null. `forConfirm` also needs every serial picked. The API still has the last word. */
@@ -230,7 +230,7 @@ function DebitNoteForm({ returnable, note }: { returnable: BillReturnable; note?
         open={toConfirm !== null}
         onOpenChange={(o) => !o && setToConfirm(null)}
         title="Confirm debit note?"
-        description={`This takes the next debit note number, takes the returned goods out of stock and posts the debit to the books. Total ₹${toConfirm ? formatFixed(parseFixed(toConfirm.total) ?? 0n) : ''}.`}
+        description={`This takes the next debit note number, takes the returned goods out of stock, posts the debit to the books and lowers the bill's amount due; anything extra becomes supplier advance. Total ₹${toConfirm ? formatFixed(parseFixed(toConfirm.total) ?? 0n) : ''}.`}
         confirmLabel="Confirm"
         onConfirm={() => { setError(null); confirm.mutate() }}
       />
@@ -247,7 +247,7 @@ function DebitNoteForm({ returnable, note }: { returnable: BillReturnable; note?
   )
 }
 
-/** Draft editor for an invoice's returns (new, or an existing draft note). */
+/** Draft editor for a bill's returns (new, or an existing draft note). */
 export function DebitNoteEditor({ billId, note }: { billId: string; note?: DebitNote }) {
   const { api } = useAuth()
   const q = useQuery(billReturnableQueryOptions(api, billId))

@@ -31,7 +31,7 @@ interface LineState {
 }
 
 const SELECT_CLASS = cn(selectClass, 'w-full')
-const isSerial = (l: ReturnableLine) => l.product.tracking_type === 'serialized'
+const isSerial = (l: ReturnableLine) => l.serials_required
 const qtyOf = (s: LineState): Fixed => sharedQtyOf(s.qty)
 
 /** First problem with the form, or null. `forConfirm` also needs every serial picked. The API still has the last word. */
@@ -237,7 +237,7 @@ function CreditNoteForm({ returnable, note }: { returnable: InvoiceReturnable; n
         open={toConfirm !== null}
         onOpenChange={(o) => !o && setToConfirm(null)}
         title="Confirm credit note?"
-        description={`This takes the next credit note number, puts returned goods back in stock and posts the credit to the books. Total ₹${toConfirm ? formatFixed(parseFixed(toConfirm.total) ?? 0n) : ''}.`}
+        description={`This takes the next credit note number, puts returned goods back in stock, posts the credit to the books and lowers the invoice's amount due; anything extra becomes customer credit. Total ₹${toConfirm ? formatFixed(parseFixed(toConfirm.total) ?? 0n) : ''}.`}
         confirmLabel="Confirm"
         onConfirm={() => { setError(null); confirm.mutate() }}
       />

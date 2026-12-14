@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
+import { Download } from 'lucide-react'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import { creditNoteKey, creditNoteQueryOptions, CreditNoteError, creditReasonLabel, invalidateCreditNotes, type CreditNote } from '@/api/creditNotes'
@@ -9,6 +10,7 @@ import { BackLink } from '@/components/app/BackLink'
 import { PageError } from '@/components/app/DataStates'
 import { PageHeader } from '@/components/app/PageHeader'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
+import { pdfName, saveBlob } from '@/components/sales/pdf'
 import { ErrorNote } from '@/components/sales/notes'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
@@ -51,6 +53,18 @@ function ReadOnlyCreditNote({ note }: { note: CreditNote }) {
       toast.error(msg)
     },
   })
+  const pdf = useMutation({
+    mutationFn: async () => {
+      const res = await api.GET('/api/crm/credit-notes/{note_id}/pdf', { params: { path: { note_id: note.id } }, parseAs: 'blob' })
+      if (!res.data) throw new ActionError(formatApiError(res.error, res.response.status, 'Could not download the PDF.').message)
+      saveBlob(res.data as Blob, pdfName(note.number ?? 'credit note'))
+    },
+    onError: (e) => {
+      const msg = e instanceof ActionError ? e.message : 'Something went wrong, try again.'
+      setError(msg)
+      toast.error(msg)
+    },
+  })
   const row = (label: string, value: string, strong = false) => (
     <div className={`flex justify-between gap-6 ${strong ? 'border-t pt-1 font-semibold' : ''}`}>
       <span>{label}</span>
@@ -66,9 +80,12 @@ function ReadOnlyCreditNote({ note }: { note: CreditNote }) {
         description={`${note.customer_name} · ${formatDate(note.note_date)}`}
         back={<div><BackLink to="/sales/credit-notes">Credit notes</BackLink></div>}
         actions={
-          note.status === 'confirmed' && can(permissions, 'credit_notes.delete') && (
-            <Button type="button" variant="destructive-outline" disabled={cancel.isPending} onClick={() => { setReason(''); setError(null); setAsking(true) }}>Cancel credit note</Button>
-          )
+          <>
+            {note.status !== 'draft' && <Button type="button" variant="outline" disabled={pdf.isPending} onClick={() => { setError(null); pdf.mutate() }}><Download aria-hidden /> Download PDF</Button>}
+            {note.status === 'confirmed' && can(permissions, 'credit_notes.delete') && (
+              <Button type="button" variant="destructive-outline" disabled={cancel.isPending} onClick={() => { setReason(''); setError(null); setAsking(true) }}>Cancel credit note</Button>
+            )}
+          </>
         }
       />
       {error && <ErrorNote message={error} />}

@@ -335,6 +335,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/crm/credit-notes/{note_id}/pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Pdf
+         * @description Credit note PDF (confirmed or cancelled; cancelled is watermarked).
+         */
+        get: operations["get_pdf_api_crm_credit_notes__note_id__pdf_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/crm/customer-payments": {
         parameters: {
             query?: never;
@@ -774,6 +794,26 @@ export interface paths {
          *     bill up to its due (the rest is the vendor's advance).
          */
         post: operations["confirm_api_crm_debit_notes__note_id__confirm_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/crm/debit-notes/{note_id}/pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Pdf
+         * @description Debit note PDF (confirmed or cancelled; cancelled is watermarked).
+         */
+        get: operations["get_pdf_api_crm_debit_notes__note_id__pdf_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -2954,6 +2994,8 @@ export interface components {
             returnable_qty: string;
             /** Returned Qty */
             returned_qty: string;
+            /** Serials Required */
+            serials_required: boolean;
             /** Serials Returnable */
             serials_returnable: components["schemas"]["DebitNoteSerial"][];
             /** Unit */
@@ -3387,6 +3429,8 @@ export interface components {
             qty: string;
             /** Serials */
             serials: components["schemas"]["CreditNoteSerial"][];
+            /** Serials Required */
+            serials_required: boolean;
             /** Sgst */
             sgst: string;
             /** Stock Value */
@@ -3977,6 +4021,8 @@ export interface components {
             qty: string;
             /** Serials */
             serials: components["schemas"]["DebitNoteSerial"][];
+            /** Serials Required */
+            serials_required: boolean;
             /** Sgst */
             sgst: string;
             /** Stock Value */
@@ -5371,6 +5417,8 @@ export interface components {
             returnable_qty: string;
             /** Returned Qty */
             returned_qty: string;
+            /** Serials Required */
+            serials_required: boolean;
             /** Serials Returnable */
             serials_returnable: components["schemas"]["CreditNoteSerial"][];
             /** Unit */
@@ -5960,6 +6008,8 @@ export interface components {
             amount: string;
             /** Applied To */
             applied_to: components["schemas"]["app__payments__schemas__AppliedOut"][];
+            /** Credit Note Id */
+            credit_note_id?: string | null;
             /**
              * Customer Id
              * Format: uuid
@@ -6121,6 +6171,14 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+            /** Credit Note Id */
+            credit_note_id?: string | null;
+            /** Credit Note Number */
+            credit_note_number?: string | null;
+            /** Debit Note Id */
+            debit_note_id?: string | null;
+            /** Debit Note Number */
+            debit_note_number?: string | null;
             /** Invoice Id */
             invoice_id: string | null;
             /** Invoice Number */
@@ -7701,6 +7759,8 @@ export interface components {
             amount: string;
             /** Applied To */
             applied_to: components["schemas"]["app__vendor_payments__schemas__AppliedOut"][];
+            /** Debit Note Id */
+            debit_note_id?: string | null;
             /**
              * Id
              * Format: uuid
@@ -9280,6 +9340,60 @@ export interface operations {
             };
         };
     };
+    get_pdf_api_crm_credit_notes__note_id__pdf_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                note_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": unknown;
+                };
+            };
+            /** @description Credit note not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Draft: confirm the credit note first */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description PDF engine is not available on this server */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     get_payments_api_crm_customer_payments_get: {
         parameters: {
             query?: {
@@ -10737,6 +10851,60 @@ export interface operations {
             };
             /** @description Invalid bill, date, lines or serial picks */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_pdf_api_crm_debit_notes__note_id__pdf_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                note_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": unknown;
+                };
+            };
+            /** @description Debit note not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Draft: confirm the debit note first */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description PDF engine is not available on this server */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };
