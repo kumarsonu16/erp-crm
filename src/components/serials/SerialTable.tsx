@@ -25,6 +25,10 @@ const STATUS_LABELS: Record<Unit['status'], string> = {
 }
 const PAGE = 100
 
+/** A unit taken out by a stock adjustment shows why it is gone. */
+const statusLabel = (u: Unit) =>
+  u.written_off_by_adjustment && u.status === 'defective' ? 'Written off (damaged)' : STATUS_LABELS[u.status]
+
 /** Only in-stock or defective units that were never sold can be deleted. */
 const deletable = (u: Unit) => (u.status === 'in_stock' || u.status === 'defective') && !u.customer_id
 
@@ -74,7 +78,7 @@ export function SerialTable({ productId }: { productId: string }) {
             <TableRow key={u.id}>
               <TableCell className="font-mono">{u.serial}</TableCell>
               <TableCell className="font-mono">{u.imei ?? '—'}</TableCell>
-              <TableCell>{STATUS_LABELS[u.status]}</TableCell>
+              <TableCell>{statusLabel(u)}</TableCell>
               <TableCell>{u.source.number ?? 'Draft'} · line {u.source.line_no}</TableCell>
               <TableCell>{u.vendor_name ?? '—'}</TableCell>
               <TableCell>{u.purchase_date ? formatDate(u.purchase_date) : '—'}</TableCell>
@@ -90,8 +94,10 @@ export function SerialTable({ productId }: { productId: string }) {
               </TableCell>
               {canEdit && (
                 <TableCell className="whitespace-nowrap text-right">
-                  <Button variant="ghost" size="icon-sm" className="text-muted-foreground" title="Edit serial" aria-label={`Edit ${u.serial}`} onClick={() => setEditing(u)}><Pencil aria-hidden /></Button>
-                  {deletable(u) && (
+                  {!u.written_off_by_adjustment && (
+                    <Button variant="ghost" size="icon-sm" className="text-muted-foreground" title="Edit serial" aria-label={`Edit ${u.serial}`} onClick={() => setEditing(u)}><Pencil aria-hidden /></Button>
+                  )}
+                  {deletable(u) && !u.written_off_by_adjustment && (
                     <Button variant="ghost-destructive" size="icon-sm" title="Delete serial" aria-label={`Delete ${u.serial}`} onClick={() => setDeleting(u)}>
                       <Trash2 aria-hidden />
                     </Button>

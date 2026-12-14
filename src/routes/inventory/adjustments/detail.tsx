@@ -43,7 +43,7 @@ function SerialsCell({ adj, line }: { adj: Adjustment; line: Line }) {
             productId={line.product.id}
             open={open}
             onOpenChange={setOpen}
-            source={{ source: { stock_adjustment_line_id: line.id }, label: `${adj.number ?? 'Draft'} · line ${line.line_no}`, entered, qty: Number(line.qty) }}
+            source={{ source: { stock_adjustment_line_id: line.id }, label: `${adj.number ?? 'Draft'} · line ${line.line_no}`, entered, qty: Number(line.qty), adjustment: { id: adj.id, lineId: line.id } }}
           />
         </>
       )}

@@ -110,8 +110,8 @@ export function StockReportPage() {
           </Select>
           {period === 'custom' && (
             <>
-              <Input type="date" aria-label="From" className="w-auto" value={search.from ?? ''} onChange={(e) => go({ from: e.target.value || undefined })} />
-              <Input type="date" aria-label="To" className="w-auto" value={search.to ?? ''} onChange={(e) => go({ to: e.target.value || undefined })} />
+              <Input type="date" aria-label="From" className="w-auto" max={search.to || undefined} value={search.from ?? ''} onChange={(e) => go({ from: e.target.value || undefined })} />
+              <Input type="date" aria-label="To" className="w-auto" min={search.from || undefined} value={search.to ?? ''} onChange={(e) => go({ to: e.target.value || undefined })} />
             </>
           )}
         </FilterBar>

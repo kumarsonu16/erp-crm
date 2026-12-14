@@ -209,8 +209,8 @@ export function ProductDetailPage({ id }: { id: string }) {
         <div className="flex flex-wrap items-end justify-between gap-2">
           <h2 className="text-[15px] font-semibold tracking-[-0.01em]">Stock movements</h2>
           <div className="flex items-center gap-2">
-            <Input type="date" aria-label="Movements from" className="w-auto" value={range.from ?? ''} onChange={(e) => setRange({ from: e.target.value || undefined })} />
-            <Input type="date" aria-label="Movements to" className="w-auto" value={range.to ?? ''} onChange={(e) => setRange({ to: e.target.value || undefined })} />
+            <Input type="date" aria-label="Movements from" className="w-auto" max={range.to || undefined} value={range.from ?? ''} onChange={(e) => setRange({ from: e.target.value || undefined })} />
+            <Input type="date" aria-label="Movements to" className="w-auto" min={range.from || undefined} value={range.to ?? ''} onChange={(e) => setRange({ to: e.target.value || undefined })} />
           </div>
         </div>
         <Card className="overflow-hidden">

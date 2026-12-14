@@ -84,7 +84,8 @@ export function AdjustmentEditor({ adjustment }: { adjustment?: Adjustment }) {
   const prefillCost = async (key: number, productId: string) => {
     const { data } = await api.GET('/api/crm/products/{product_id}', { params: { path: { product_id: productId } } })
     const cost = data?.avg_cost
-    if (cost) setLines((ls) => ls.map((l) => (l.key === key && l.product_id === productId && l.direction === 'in' && !l.unit_cost.trim() ? { ...l, unit_cost: cost } : l)))
+    // A zero average (nothing costed yet) is left blank so the user has to enter a real cost.
+    if (cost && Number(cost) > 0) setLines((ls) => ls.map((l) => (l.key === key && l.product_id === productId && l.direction === 'in' && !l.unit_cost.trim() ? { ...l, unit_cost: cost } : l)))
   }
 
   const saveBody = () => ({
@@ -191,7 +192,7 @@ export function AdjustmentEditor({ adjustment }: { adjustment?: Adjustment }) {
         <div className="grid grid-cols-1 gap-3 md:grid-cols-4">
           <div className="flex flex-col gap-1">
             <Label htmlFor="sa-date">Date</Label>
-            <Input id="sa-date" type="date" value={date} disabled={!canEdit} onChange={(e) => setDate(e.target.value)} />
+            <Input id="sa-date" type="date" max={istToday()} value={date} disabled={!canEdit} onChange={(e) => setDate(e.target.value)} />
           </div>
           <div className="flex flex-col gap-1">
             <Label htmlFor="sa-reason">Reason</Label>

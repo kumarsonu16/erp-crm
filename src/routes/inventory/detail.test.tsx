@@ -179,6 +179,22 @@ describe('ProductDetailPage', () => {
     expect(calls.find((c) => c.path === '/api/crm/serials/u1')?.body).toEqual({ status: 'defective' })
   })
 
+  it('units_written_off_by_adjustment_have_no_edit_or_delete', async () => {
+    units = [
+      unit({ id: 'u4', serial: 'GONE1', status: 'defective', written_off_by_adjustment: true }),
+      unit({ id: 'u5', serial: 'GONE2', status: 'written_off', written_off_by_adjustment: true }),
+    ]
+    serve({ tracking_type: 'serialized', serial_count: 2 })
+    renderDetail(ALL)
+    await screen.findByText('GONE1')
+    expect(screen.getByText('Written off (damaged)')).toBeVisible()
+    expect(screen.getByText('Written off')).toBeVisible()
+    for (const n of ['GONE1', 'GONE2']) {
+      expect(screen.queryByRole('button', { name: `Edit ${n}` })).not.toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: `Delete ${n}` })).not.toBeInTheDocument()
+    }
+  })
+
   it('delete_unit_confirm', async () => {
     units = [unit(), unit({ id: 'u3', serial: 'SOLD1', status: 'sold', customer_id: 'c1' })]
     const calls = serve({ tracking_type: 'serialized', serial_count: 2 })

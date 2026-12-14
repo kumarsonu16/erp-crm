@@ -3696,7 +3696,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "receipt" | "refund" | "opening";
+            kind: "receipt" | "refund" | "opening" | "credit_note";
             /** Mode */
             mode: ("cash" | "upi" | "bank_transfer" | "cheque") | null;
             /** Number */
@@ -4933,7 +4933,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "receipt" | "refund" | "opening";
+            kind: "receipt" | "refund" | "opening" | "credit_note";
             /** Mode */
             mode: ("cash" | "upi" | "bank_transfer" | "cheque") | null;
             /** Moves */
@@ -4989,7 +4989,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "receipt" | "refund" | "opening";
+            kind: "receipt" | "refund" | "opening" | "credit_note";
             /** Mode */
             mode: ("cash" | "upi" | "bank_transfer" | "cheque") | null;
             /** Number */
@@ -6139,6 +6139,11 @@ export interface components {
             vendor_warranty_until: string | null;
             /** Warranty Active */
             warranty_active: boolean;
+            /**
+             * Written Off By Adjustment
+             * @default false
+             */
+            written_off_by_adjustment: boolean;
         };
         /** SerialPage */
         SerialPage: {
@@ -6662,7 +6667,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "payment" | "opening";
+            kind: "payment" | "opening" | "debit_note";
             /** Mode */
             mode: ("cash" | "upi" | "bank_transfer" | "cheque") | null;
             /** Moves */
@@ -6716,7 +6721,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "payment" | "opening";
+            kind: "payment" | "opening" | "debit_note";
             /** Mode */
             mode: ("cash" | "upi" | "bank_transfer" | "cheque") | null;
             /** Number */
@@ -7974,7 +7979,7 @@ export interface operations {
     get_payments_api_crm_customer_payments_get: {
         parameters: {
             query?: {
-                kind?: ("receipt" | "refund" | "opening") | null;
+                kind?: ("receipt" | "refund" | "opening" | "credit_note") | null;
                 mode?: ("cash" | "upi" | "bank_transfer" | "cheque") | null;
                 customer_id?: string | null;
                 date_from?: string | null;
@@ -13963,7 +13968,7 @@ export interface operations {
     get_payments_api_crm_vendor_payments_get: {
         parameters: {
             query?: {
-                kind?: ("payment" | "opening") | null;
+                kind?: ("payment" | "opening" | "debit_note") | null;
                 mode?: ("cash" | "upi" | "bank_transfer" | "cheque") | null;
                 vendor_id?: string | null;
                 date_from?: string | null;

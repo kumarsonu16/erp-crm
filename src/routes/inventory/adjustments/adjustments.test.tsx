@@ -140,6 +140,17 @@ describe('stock adjustment editor', () => {
     expect(calls.some((c) => c.method === 'POST')).toBe(false)
   })
 
+  it('in_line_leaves_cost_blank_when_average_cost_is_zero', async () => {
+    const calls = serve({ 'GET /api/crm/products/p1': () => json({ id: 'p1', avg_cost: '0.0000' }) })
+    const user = userEvent.setup()
+    renderAt(['stock_adjustments.create'], '/inventory/adjustments/new')
+    await addLine(user)
+    await screen.findByRole('option', { name: 'SSD 1TB' })
+    await user.selectOptions(screen.getByLabelText('Product 1'), 'p1')
+    await waitFor(() => expect(calls.some((c) => c.path === '/api/crm/products/p1')).toBe(true))
+    expect(screen.getByLabelText('Unit cost 1')).toHaveValue('')
+  })
+
   it('in_line_prefills_average_cost_out_line_sends_no_cost', async () => {
     const calls = serve({
       'POST /api/crm/stock-adjustments': () => json(adj({ id: 'a9' }), 201),
@@ -248,7 +259,7 @@ describe('stock adjustment detail', () => {
   it('shows_value_and_pending_serials_and_adds_them_with_create', async () => {
     const calls = serve({
       'GET /api/crm/stock-adjustments/a1': () => json(confirmedIn),
-      'POST /api/crm/serials/batch': () => json({ created: 1 }, 201),
+      'POST /api/crm/stock-adjustments/a1/lines/l1/serials': () => json([], 201),
     })
     const user = userEvent.setup()
     renderAt(['stock_adjustments.view', 'stock_adjustments.create'], '/inventory/adjustments/a1')
@@ -259,7 +270,7 @@ describe('stock adjustment detail', () => {
     const dialog = await screen.findByRole('dialog')
     await user.type(within(dialog).getByRole('textbox'), 'SN9')
     await user.click(within(dialog).getByRole('button', { name: /^Add serials/ }))
-    await waitFor(() => expect(calls.find((c) => c.path === '/api/crm/serials/batch')?.body).toMatchObject({ source: { stock_adjustment_line_id: 'l1' } }))
+    await waitFor(() => expect(calls.find((c) => c.path === '/api/crm/stock-adjustments/a1/lines/l1/serials')?.body).toMatchObject({ units: [{ serial: expect.any(String) }] }))
   })
 
   it('add_serials_hidden_without_create', async () => {
