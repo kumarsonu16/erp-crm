@@ -169,6 +169,49 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/crm/cash-report": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Cash Report
+         * @description Needs reports.view. Money in and out of Cash in Hand and Bank between
+         *     `from` and `to` (default: this month so far), oldest first with a running
+         *     balance that starts at `opening`. `by_kind` totals the period by source.
+         *     Over 5000 rows the list is cut and `truncated` is true; totals stay full.
+         */
+        get: operations["get_cash_report_api_crm_cash_report_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/crm/cash-report.csv": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Cash Report Csv
+         * @description The rows of the same report, as CSV.
+         */
+        get: operations["get_cash_report_csv_api_crm_cash_report_csv_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/crm/categories": {
         parameters: {
             query?: never;
@@ -3203,7 +3246,7 @@ export interface components {
             payables: components["schemas"]["DueOverdue"];
             receivables: components["schemas"]["DueOverdue"];
             /** Recent Cash */
-            recent_cash: components["schemas"]["CashRow"][];
+            recent_cash: components["schemas"]["app__business_summary__schemas__CashRow"][];
         };
         /** CancelRequest */
         CancelRequest: {
@@ -3217,28 +3260,51 @@ export interface components {
             /** Cash */
             cash: string;
         };
-        /** CashRow */
-        CashRow: {
+        /** CashKind */
+        CashKind: {
             /**
-             * Account
+             * Kind
              * @enum {string}
              */
-            account: "cash" | "bank";
-            /**
-             * Date
-             * Format: date
-             */
-            date: string;
+            kind: "receipts" | "refunds" | "supplier_payments" | "gst_paid" | "other";
             /** Label */
             label: string;
             /** Money In */
             money_in: string;
             /** Money Out */
             money_out: string;
-            /** Source Id */
-            source_id: string | null;
-            /** Source Type */
-            source_type: string | null;
+        };
+        /** CashReport */
+        CashReport: {
+            /**
+             * Account
+             * @enum {string}
+             */
+            account: "cash" | "bank" | "both";
+            /** By Kind */
+            by_kind: components["schemas"]["CashKind"][];
+            /** Closing */
+            closing: string;
+            /**
+             * From
+             * Format: date
+             */
+            from: string;
+            /** Money In */
+            money_in: string;
+            /** Money Out */
+            money_out: string;
+            /** Opening */
+            opening: string;
+            /** Rows */
+            rows: components["schemas"]["app__cash_report__schemas__CashRow"][];
+            /**
+             * To
+             * Format: date
+             */
+            to: string;
+            /** Truncated */
+            truncated: boolean;
         };
         /** CatalogAction */
         CatalogAction: {
@@ -8186,6 +8252,56 @@ export interface components {
             /** Message */
             message: string;
         };
+        /** CashRow */
+        app__business_summary__schemas__CashRow: {
+            /**
+             * Account
+             * @enum {string}
+             */
+            account: "cash" | "bank";
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /** Label */
+            label: string;
+            /** Money In */
+            money_in: string;
+            /** Money Out */
+            money_out: string;
+            /** Source Id */
+            source_id: string | null;
+            /** Source Type */
+            source_type: string | null;
+        };
+        /** CashRow */
+        app__cash_report__schemas__CashRow: {
+            /**
+             * Account
+             * @enum {string}
+             */
+            account: "cash" | "bank";
+            /** Balance */
+            balance: string;
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /** Label */
+            label: string;
+            /** Money In */
+            money_in: string;
+            /** Money Out */
+            money_out: string;
+            /** Party */
+            party: string | null;
+            /** Source Id */
+            source_id: string | null;
+            /** Source Type */
+            source_type: string | null;
+        };
         /** CancelIn */
         app__opening_stock__schemas__CancelIn: {
             /** Reason */
@@ -8977,6 +9093,101 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
+            };
+        };
+    };
+    get_cash_report_api_crm_cash_report_get: {
+        parameters: {
+            query?: {
+                from?: string | null;
+                to?: string | null;
+                account?: "cash" | "bank" | "both";
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CashReport"];
+                };
+            };
+            /** @description Not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Missing permission */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `from` is after `to` */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_cash_report_csv_api_crm_cash_report_csv_get: {
+        parameters: {
+            query?: {
+                from?: string | null;
+                to?: string | null;
+                account?: "cash" | "bank" | "both";
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                    "text/csv": unknown;
+                };
+            };
+            /** @description Not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Missing permission */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `from` is after `to` */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

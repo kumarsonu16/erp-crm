@@ -4,7 +4,7 @@ import type { components } from './schema'
 
 export type BusinessSummary = components['schemas']['BusinessSummary']
 export type GstMonth = components['schemas']['GstMonth']
-export type CashRow = components['schemas']['CashRow']
+export type CashRow = components['schemas']['app__business_summary__schemas__CashRow']
 
 export function useBusinessSummary() {
   const { api } = useAuth()

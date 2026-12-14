@@ -177,7 +177,7 @@ describe('gst page', () => {
 describe('gst navigation and links', () => {
   it('sits under Business summary and is gated by reports.view', () => {
     const items = (perms: string[]) => visibleGroups(new Set(perms)).find((g) => g.label === 'Accounts')?.items.map((i) => i.label) ?? []
-    expect(items(['reports.view', 'journals.view'])).toEqual(['Business summary', 'GST', 'Journals'])
+    expect(items(['reports.view', 'journals.view'])).toEqual(['Business summary', 'GST', 'Cash & bank', 'Journals'])
     expect(items(['journals.view'])).toEqual(['Journals'])
     expect(breadcrumbs('/accounts/gst').map((c) => c.label)).toEqual(['Accounts', 'GST'])
     expect(SEARCHABLE.some((s) => s.to === '/accounts/gst' && s.perm === 'reports.view')).toBe(true)

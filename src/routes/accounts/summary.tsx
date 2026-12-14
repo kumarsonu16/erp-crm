@@ -77,8 +77,9 @@ export function BusinessSummaryPage() {
       </Card>
 
       <Card className="overflow-hidden">
-        <div className="border-b border-border px-4 py-3">
+        <div className="flex items-center justify-between border-b border-border px-4 py-3">
           <h2 className="text-sm font-semibold">Cash &amp; bank — recent</h2>
+          <Link to="/accounts/cash" className="text-sm font-medium text-primary hover:underline">See all</Link>
         </div>
         <Table>
           <TableHeader>

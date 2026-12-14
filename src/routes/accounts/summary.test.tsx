@@ -29,6 +29,7 @@ function renderPage(perms: string[], data: unknown = base) {
   const router = createRouter({
     routeTree: root.addChildren([
       mk('/accounts/summary', BusinessSummaryPage),
+      mk('/accounts/cash', () => <p>cash page</p>),
       mk('/sales/receivables', () => <p>receivables page</p>),
       mk('/purchases/payables', () => <p>payables page</p>),
       mk('/sales/payments/$id', () => <p>payment page</p>),
@@ -97,10 +98,18 @@ describe('business summary', () => {
   })
 })
 
+describe('cash see all', () => {
+  it('links the recent cash section to the full report', async () => {
+    renderPage(['reports.view'])
+    await screen.findByText('Cash & bank — recent')
+    expect(screen.getByRole('link', { name: 'See all' })).toHaveAttribute('href', '/accounts/cash')
+  })
+})
+
 describe('navigation', () => {
   it('gates the Accounts item and sits above Journals', () => {
     const items = (perms: string[]) => visibleGroups(new Set(perms)).find((g) => g.label === 'Accounts')?.items.map((i) => i.label) ?? []
-    expect(items(['reports.view', 'journals.view'])).toEqual(['Business summary', 'GST', 'Journals'])
+    expect(items(['reports.view', 'journals.view'])).toEqual(['Business summary', 'GST', 'Cash & bank', 'Journals'])
     expect(items(['journals.view'])).toEqual(['Journals'])
     expect(breadcrumbs('/accounts/summary').map((c) => c.label)).toEqual(['Accounts', 'Business summary'])
     expect(SEARCHABLE.some((s) => s.to === '/accounts/summary' && s.perm === 'reports.view')).toBe(true)

@@ -28,6 +28,8 @@ import { CategoriesPage } from '@/routes/masters/categories'
 import { HsnPage } from '@/routes/masters/hsn'
 import { HsnDetailPage } from '@/routes/masters/hsnDetail'
 import { validateHsnSearch } from '@/routes/masters/search'
+import { CashPage } from '@/routes/accounts/cash'
+import { validateCashSearch } from '@/routes/accounts/cashSearch'
 import { GstPage } from '@/routes/accounts/gst'
 import { validateGstSearch } from '@/routes/accounts/gstSearch'
 import { BusinessSummaryPage } from '@/routes/accounts/summary'
@@ -296,6 +298,7 @@ const invoiceDetail = createRoute({
   },
 })
 const accountsSummary = createRoute({ getParentRoute: () => shell, path: '/accounts/summary', component: BusinessSummaryPage })
+const accountsCash = createRoute({ getParentRoute: () => shell, path: '/accounts/cash', component: CashPage, validateSearch: validateCashSearch })
 const accountsGst = createRoute({ getParentRoute: () => shell, path: '/accounts/gst', component: GstPage, validateSearch: validateGstSearch })
 const journals = createRoute({ getParentRoute: () => shell, path: '/accounts/journals', component: JournalsPage, validateSearch: validateJournalsSearch })
 const payments = createRoute({ getParentRoute: () => shell, path: '/sales/payments', component: PaymentsPage, validateSearch: validatePaymentsSearch })
@@ -327,7 +330,7 @@ const fallback = createRoute({
   },
 })
 
-const routeTree = root.addChildren([login, shell.addChildren([index, users, roles, roleDetail, customers, customerNew, customerDetail, purchases, vendors, vendorDetail, inventory, productNew, openingStock, openingStockNew, openingStockDetail, adjustments, adjustmentNew, adjustmentDetail, stockReport, serialLookup, productDetail, purchaseUpload, purchaseReview, brands, categories, hsn, hsnDetail, quotations, quotationNew, quotationDetail, orders, orderNew, orderDetail, invoices, invoiceNew, invoiceEdit, invoiceDetail, creditNotes, creditNoteNew, creditNoteDetail, debitNotes, debitNoteNew, debitNoteDetail, payments, paymentDetail, vendorPayments, vendorPaymentDetail, payables, receivables, accountsSummary, accountsGst, journals, companyProfile]), stockRedirect, fallback])
+const routeTree = root.addChildren([login, shell.addChildren([index, users, roles, roleDetail, customers, customerNew, customerDetail, purchases, vendors, vendorDetail, inventory, productNew, openingStock, openingStockNew, openingStockDetail, adjustments, adjustmentNew, adjustmentDetail, stockReport, serialLookup, productDetail, purchaseUpload, purchaseReview, brands, categories, hsn, hsnDetail, quotations, quotationNew, quotationDetail, orders, orderNew, orderDetail, invoices, invoiceNew, invoiceEdit, invoiceDetail, creditNotes, creditNoteNew, creditNoteDetail, debitNotes, debitNoteNew, debitNoteDetail, payments, paymentDetail, vendorPayments, vendorPaymentDetail, payables, receivables, accountsSummary, accountsGst, accountsCash, journals, companyProfile]), stockRedirect, fallback])
 export const router = createRouter({ routeTree })
 
 declare module '@tanstack/react-router' {
