@@ -44,9 +44,10 @@ export function GstPage() {
     void navigate({ to: '/accounts/gst', search: next as never })
   }
 
+  const canViewPayments = can(permissions, 'gst.view')
   const report = useGstReport({ period, month })
   const d = report.data
-  const payments = useGstPayments({ from: d?.period.from, to: d?.period.to })
+  const payments = useGstPayments({ for_month_from: d?.period.from.slice(0, 7), for_month_to: d?.period.to.slice(0, 7) }, canViewPayments)
   const [recording, setRecording] = useState(false)
   const [cancelId, setCancelId] = useState<{ id: string; number: string } | null>(null)
   const [reason, setReason] = useState('')
@@ -85,7 +86,7 @@ export function GstPage() {
             <Button variant="outline" onClick={() => csv.mutate()} disabled={csv.isPending}>
               <Download aria-hidden /> Download CSV
             </Button>
-            {canRecord && <Button onClick={() => setRecording(true)}>Record GST payment</Button>}
+            {canViewPayments && canRecord && <Button onClick={() => setRecording(true)}>Record GST payment</Button>}
           </>
         }
       />
@@ -175,42 +176,44 @@ export function GstPage() {
         </Table>
       </Card>
 
-      <Card className="overflow-hidden">
-        <div className="border-b border-border px-4 py-3"><h2 className="text-sm font-semibold">GST payments</h2></div>
-        <Table aria-label="GST payments">
-          <TableHeader>
-            <TableRow>
-              <TableHead>Number</TableHead>
-              <TableHead>For month</TableHead>
-              <TableHead>Paid on</TableHead>
-              <TableHead>Mode</TableHead>
-              <TableHead className="text-right">Total</TableHead>
-              <TableHead>Status</TableHead>
-              <TableHead />
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            <TableStateRows cols={7} loading={payments.isLoading} error={payments.isError} empty={!!payments.data && payments.data.length === 0} loadingLabel="Loading payments…" errorTitle="Could not load GST payments" errorDescription="Refresh to try again." emptyTitle="No GST payments in this period" />
-            {payments.data?.map((p) => (
-              <TableRow key={p.id}>
-                <TableCell className="font-medium">{p.number}</TableCell>
-                <TableCell>{monthLabel(p.for_month)}</TableCell>
-                <TableCell className="whitespace-nowrap text-muted-foreground">{formatDate(p.paid_on)}</TableCell>
-                <TableCell>{MODE_LABEL[p.mode] ?? p.mode}</TableCell>
-                <TableCell className="text-right tabular-nums">{formatInr(p.total)}</TableCell>
-                <TableCell className="capitalize">{p.status}</TableCell>
-                <TableCell className="text-right">
-                  {canCancel && p.status === 'confirmed' && (
-                    <Button variant="outline" size="sm" aria-label={`Cancel ${p.number}`} onClick={() => { setReason(''); setCancelId({ id: p.id, number: p.number }) }}>Cancel</Button>
-                  )}
-                </TableCell>
+      {canViewPayments && (
+        <Card className="overflow-hidden">
+          <div className="border-b border-border px-4 py-3"><h2 className="text-sm font-semibold">GST payments</h2></div>
+          <Table aria-label="GST payments">
+            <TableHeader>
+              <TableRow>
+                <TableHead>Number</TableHead>
+                <TableHead>For month</TableHead>
+                <TableHead>Paid on</TableHead>
+                <TableHead>Mode</TableHead>
+                <TableHead className="text-right">Total</TableHead>
+                <TableHead>Status</TableHead>
+                <TableHead />
               </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-      </Card>
+            </TableHeader>
+            <TableBody>
+              <TableStateRows cols={7} loading={payments.isLoading} error={payments.isError} empty={!!payments.data && payments.data.length === 0} loadingLabel="Loading payments…" errorTitle="Could not load GST payments" errorDescription="Refresh to try again." emptyTitle="No GST payments in this period" />
+              {payments.data?.map((p) => (
+                <TableRow key={p.id}>
+                  <TableCell className="font-medium">{p.number}</TableCell>
+                  <TableCell>{monthLabel(p.for_month)}</TableCell>
+                  <TableCell className="whitespace-nowrap text-muted-foreground">{formatDate(p.paid_on)}</TableCell>
+                  <TableCell>{MODE_LABEL[p.mode] ?? p.mode}</TableCell>
+                  <TableCell className="text-right tabular-nums">{formatInr(p.total)}</TableCell>
+                  <TableCell className="capitalize">{p.status}</TableCell>
+                  <TableCell className="text-right">
+                    {canCancel && p.status === 'confirmed' && (
+                      <Button variant="outline" size="sm" aria-label={`Cancel ${p.number}`} onClick={() => { setReason(''); setCancelId({ id: p.id, number: p.number }) }}>Cancel</Button>
+                    )}
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </Card>
+      )}
 
-      <GstPaymentDialog open={recording} onOpenChange={setRecording} />
+      {canViewPayments && <GstPaymentDialog open={recording} onOpenChange={setRecording} />}
       <ConfirmDialog
         open={!!cancelId}
         onOpenChange={(o) => { if (!o) setCancelId(null) }}

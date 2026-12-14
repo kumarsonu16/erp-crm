@@ -17,6 +17,7 @@ import { Input, Select } from '@/components/ui/input'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { formatApiError } from '@/lib/apiError'
 import { formatDate } from '@/lib/date'
+import { istToday } from '@/lib/dateRange'
 import { formatInr } from '@/routes/purchases/money'
 import { CASH_PERIODS, type CashSearch, validateCashSearch } from './cashSearch'
 
@@ -74,7 +75,7 @@ export function CashPage() {
           {period === 'custom' && (
             <>
               <Input type="date" aria-label="From" className="w-auto" max={search.to || undefined} value={search.from ?? ''} onChange={(e) => go({ from: e.target.value || undefined })} />
-              <Input type="date" aria-label="To" className="w-auto" min={search.from || undefined} value={search.to ?? ''} onChange={(e) => go({ to: e.target.value || undefined })} />
+              <Input type="date" aria-label="To" className="w-auto" max={istToday()} min={search.from || undefined} value={search.to ?? ''} onChange={(e) => go({ to: e.target.value || undefined })} />
             </>
           )}
         </FilterBar>

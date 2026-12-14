@@ -179,7 +179,7 @@ export interface paths {
         /**
          * Get Cash Report
          * @description Needs reports.view. Money in and out of Cash in Hand and Bank between
-         *     `from` and `to` (default: this month so far), oldest first with a running
+         *     `from` and `to` (default: this month so far; `to` is capped at today), oldest first with a running
          *     balance that starts at `opening`. `by_kind` totals the period by source.
          *     Over 5000 rows the list is cut and `truncated` is true; totals stay full.
          */
@@ -923,7 +923,8 @@ export interface paths {
         };
         /**
          * Get Payments
-         * @description Newest first. `from` / `to` bound the date paid (inclusive).
+         * @description Newest first. `from` / `to` bound the date paid (inclusive);
+         *     `for_month_from` / `for_month_to` (YYYY-MM) bound the month settled.
          */
         get: operations["get_payments_api_crm_gst_payments_get"];
         put?: never;
@@ -3246,7 +3247,7 @@ export interface components {
             payables: components["schemas"]["DueOverdue"];
             receivables: components["schemas"]["DueOverdue"];
             /** Recent Cash */
-            recent_cash: components["schemas"]["app__business_summary__schemas__CashRow"][];
+            recent_cash: components["schemas"]["RecentCashRow"][];
         };
         /** CancelRequest */
         CancelRequest: {
@@ -3297,7 +3298,7 @@ export interface components {
             /** Opening */
             opening: string;
             /** Rows */
-            rows: components["schemas"]["app__cash_report__schemas__CashRow"][];
+            rows: components["schemas"]["CashReportRow"][];
             /**
              * To
              * Format: date
@@ -3305,6 +3306,33 @@ export interface components {
             to: string;
             /** Truncated */
             truncated: boolean;
+        };
+        /** CashReportRow */
+        CashReportRow: {
+            /**
+             * Account
+             * @enum {string}
+             */
+            account: "cash" | "bank";
+            /** Balance */
+            balance: string;
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /** Label */
+            label: string;
+            /** Money In */
+            money_in: string;
+            /** Money Out */
+            money_out: string;
+            /** Party */
+            party: string | null;
+            /** Source Id */
+            source_id: string | null;
+            /** Source Type */
+            source_type: string | null;
         };
         /** CatalogAction */
         CatalogAction: {
@@ -4457,40 +4485,6 @@ export interface components {
             /** Message */
             message: string;
         };
-        /** DocumentRow */
-        DocumentRow: {
-            /** Cess */
-            cess: string;
-            /** Cgst */
-            cgst: string;
-            /**
-             * Date
-             * Format: date
-             */
-            date: string;
-            /** Group */
-            group: string;
-            /** Gstin */
-            gstin: string | null;
-            /** Igst */
-            igst: string;
-            /** Kind */
-            kind: string;
-            /** Label */
-            label: string;
-            /** Party */
-            party: string | null;
-            /** Sgst */
-            sgst: string;
-            /** Source Id */
-            source_id: string | null;
-            /** Source Type */
-            source_type: string | null;
-            /** Taxable */
-            taxable: string;
-            /** Total */
-            total: string;
-        };
         /** DraftOut */
         DraftOut: {
             /** Cancel Reason */
@@ -4823,12 +4817,76 @@ export interface components {
             /** Reason */
             reason: string;
         };
+        /** GstDocumentRow */
+        GstDocumentRow: {
+            /** Cess */
+            cess: string;
+            /** Cgst */
+            cgst: string;
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /** Group */
+            group: string;
+            /** Gstin */
+            gstin: string | null;
+            /** Igst */
+            igst: string;
+            /** Kind */
+            kind: string;
+            /** Label */
+            label: string;
+            /** Party */
+            party: string | null;
+            /** Sgst */
+            sgst: string;
+            /** Source Id */
+            source_id: string | null;
+            /** Source Type */
+            source_type: string | null;
+            /** Taxable */
+            taxable: string;
+            /** Total */
+            total: string;
+        };
+        /** GstHeadRow */
+        GstHeadRow: {
+            /** Collected */
+            collected: string;
+            /** Head */
+            head: string;
+            /** Paid */
+            paid: string;
+            /** Paid To Govt */
+            paid_to_govt: string;
+        };
         /** GstMonth */
         GstMonth: {
             /** Collected */
             collected: string;
             /** Credit Carried */
             credit_carried: string;
+            /** Month */
+            month: string;
+            /** Paid */
+            paid: string;
+            /** Paid To Govt */
+            paid_to_govt: string;
+            /** To Pay */
+            to_pay: string;
+        };
+        /** GstMonthRow */
+        GstMonthRow: {
+            /** Available */
+            available: string;
+            /** Collected */
+            collected: string;
+            /** Credit Carried */
+            credit_carried: string;
+            /** Credit In */
+            credit_in: string;
             /** Month */
             month: string;
             /** Paid */
@@ -4932,6 +4990,21 @@ export interface components {
             /** Total */
             total: string;
         };
+        /** GstPeriod */
+        GstPeriod: {
+            /**
+             * From
+             * Format: date
+             */
+            from: string;
+            /** Label */
+            label: string;
+            /**
+             * To
+             * Format: date
+             */
+            to: string;
+        };
         /** GstReport */
         GstReport: {
             /** Available */
@@ -4941,12 +5014,12 @@ export interface components {
             /** Credit In */
             credit_in: string;
             /** Documents */
-            documents: components["schemas"]["DocumentRow"][];
+            documents: components["schemas"]["GstDocumentRow"][];
             /** Heads */
-            heads: components["schemas"]["HeadRow"][];
+            heads: components["schemas"]["GstHeadRow"][];
             /** Months */
-            months: components["schemas"]["MonthRow"][];
-            period: components["schemas"]["Period"];
+            months: components["schemas"]["GstMonthRow"][];
+            period: components["schemas"]["GstPeriod"];
             /** To Pay */
             to_pay: string;
         };
@@ -4982,17 +5055,6 @@ export interface components {
         HTTPValidationError: {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
-        };
-        /** HeadRow */
-        HeadRow: {
-            /** Collected */
-            collected: string;
-            /** Head */
-            head: string;
-            /** Paid */
-            paid: string;
-            /** Paid To Govt */
-            paid_to_govt: string;
         };
         /** HistoryOut */
         HistoryOut: {
@@ -6077,25 +6139,6 @@ export interface components {
             /** Permissions */
             permissions: string[];
         };
-        /** MonthRow */
-        MonthRow: {
-            /** Available */
-            available: string;
-            /** Collected */
-            collected: string;
-            /** Credit Carried */
-            credit_carried: string;
-            /** Credit In */
-            credit_in: string;
-            /** Month */
-            month: string;
-            /** Paid */
-            paid: string;
-            /** Paid To Govt */
-            paid_to_govt: string;
-            /** To Pay */
-            to_pay: string;
-        };
         /** NameMatch */
         NameMatch: {
             /**
@@ -6418,21 +6461,6 @@ export interface components {
             receipts_this_month: string;
             /** Refunds This Month */
             refunds_this_month: string;
-        };
-        /** Period */
-        Period: {
-            /**
-             * From
-             * Format: date
-             */
-            from: string;
-            /** Label */
-            label: string;
-            /**
-             * To
-             * Format: date
-             */
-            to: string;
         };
         /** PermissionCatalog */
         PermissionCatalog: {
@@ -7017,6 +7045,29 @@ export interface components {
             payment_date: string;
             /** Reference */
             reference?: string | null;
+        };
+        /** RecentCashRow */
+        RecentCashRow: {
+            /**
+             * Account
+             * @enum {string}
+             */
+            account: "cash" | "bank";
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /** Label */
+            label: string;
+            /** Money In */
+            money_in: string;
+            /** Money Out */
+            money_out: string;
+            /** Source Id */
+            source_id: string | null;
+            /** Source Type */
+            source_type: string | null;
         };
         /** Ref */
         Ref: {
@@ -8251,56 +8302,6 @@ export interface components {
             line_no: number;
             /** Message */
             message: string;
-        };
-        /** CashRow */
-        app__business_summary__schemas__CashRow: {
-            /**
-             * Account
-             * @enum {string}
-             */
-            account: "cash" | "bank";
-            /**
-             * Date
-             * Format: date
-             */
-            date: string;
-            /** Label */
-            label: string;
-            /** Money In */
-            money_in: string;
-            /** Money Out */
-            money_out: string;
-            /** Source Id */
-            source_id: string | null;
-            /** Source Type */
-            source_type: string | null;
-        };
-        /** CashRow */
-        app__cash_report__schemas__CashRow: {
-            /**
-             * Account
-             * @enum {string}
-             */
-            account: "cash" | "bank";
-            /** Balance */
-            balance: string;
-            /**
-             * Date
-             * Format: date
-             */
-            date: string;
-            /** Label */
-            label: string;
-            /** Money In */
-            money_in: string;
-            /** Money Out */
-            money_out: string;
-            /** Party */
-            party: string | null;
-            /** Source Id */
-            source_id: string | null;
-            /** Source Type */
-            source_type: string | null;
         };
         /** CancelIn */
         app__opening_stock__schemas__CancelIn: {
@@ -11553,6 +11554,8 @@ export interface operations {
                 from?: string | null;
                 to?: string | null;
                 status?: ("confirmed" | "cancelled") | null;
+                for_month_from?: string | null;
+                for_month_to?: string | null;
             };
             header?: {
                 authorization?: string | null;

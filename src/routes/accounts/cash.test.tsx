@@ -4,6 +4,7 @@ import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { AuthContext } from '@/auth/AuthProvider'
+import { istToday } from '@/lib/dateRange'
 import { breadcrumbs, SEARCHABLE, visibleGroups } from '@/layout/nav'
 import { authValue, json, mockFetch } from '@/test/utils'
 import { CashPage } from './cash'
@@ -83,6 +84,19 @@ describe('cash page', () => {
     await userEvent.selectOptions(screen.getByLabelText('Period'), 'custom')
     expect(await screen.findByLabelText('From')).toBeInTheDocument()
     expect(screen.getByLabelText('To')).toBeInTheDocument()
+  })
+
+  it('downloads the CSV with the current params', async () => {
+    URL.createObjectURL = vi.fn(() => 'blob:x')
+    const { calls } = setup(['reports.view'], undefined, '/accounts/cash?account=bank')
+    await screen.findByText('RCT-1')
+    await userEvent.click(screen.getByRole('button', { name: /Download CSV/ }))
+    await waitFor(() => expect(calls.some((c) => c.path === '/api/crm/cash-report.csv' && c.search.includes('account=bank') && c.search.includes('from='))).toBe(true))
+  })
+
+  it('caps the custom To date at today', async () => {
+    setup(['reports.view'], undefined, '/accounts/cash?period=custom&from=2026-12-01')
+    expect(await screen.findByLabelText('To')).toHaveAttribute('max', istToday())
   })
 
   it('validates search params', () => {

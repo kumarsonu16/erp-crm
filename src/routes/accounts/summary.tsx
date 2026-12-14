@@ -53,7 +53,7 @@ export function BusinessSummaryPage() {
           <TableHeader>
             <TableRow>
               <TableHead>Month</TableHead>
-              <TableHead className="text-right">Collected</TableHead>
+              <TableHead className="text-right">Collected on sales</TableHead>
               <TableHead className="text-right">Paid on purchases</TableHead>
               <TableHead className="text-right">Paid to government</TableHead>
               <TableHead className="text-right">To pay</TableHead>

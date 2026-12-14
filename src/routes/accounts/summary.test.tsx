@@ -85,7 +85,7 @@ describe('business summary', () => {
     renderPage(['reports.view'])
     await screen.findByText('GST by month')
     const gstTable = screen.getByText('GST by month').closest('div')!.parentElement!
-    for (const h of ['Month', 'Collected', 'Paid on purchases', 'Paid to government', 'To pay', 'Credit carried forward']) expect(within(gstTable).getByRole('columnheader', { name: h })).toBeInTheDocument()
+    for (const h of ['Month', 'Collected on sales', 'Paid on purchases', 'Paid to government', 'To pay', 'Credit carried forward']) expect(within(gstTable).getByRole('columnheader', { name: h })).toBeInTheDocument()
     const nov = (await screen.findByText('Nov 2026')).closest('tr')!
     expect(within(nov).getByText('₹2,000.00')).toBeInTheDocument()
     expect(within(nov).getByText('₹700.00')).toBeInTheDocument()

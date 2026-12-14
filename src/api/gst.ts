@@ -3,8 +3,8 @@ import { useAuth } from '@/auth/AuthProvider'
 import type { components } from './schema'
 
 export type GstReport = components['schemas']['GstReport']
-export type GstHeadRow = components['schemas']['HeadRow']
-export type GstDocumentRow = components['schemas']['DocumentRow']
+export type GstHeadRow = components['schemas']['GstHeadRow']
+export type GstDocumentRow = components['schemas']['GstDocumentRow']
 export type GstPayment = components['schemas']['GstPaymentOut']
 
 export const GST_PERIODS = ['month', 'quarter', 'fy'] as const
@@ -47,11 +47,12 @@ export function useGstReport(params: GstReportParams) {
   })
 }
 
-export function useGstPayments(range: { from?: string; to?: string }) {
+/** Payments settling the months `for_month_from`..`for_month_to` (YYYY-MM). */
+export function useGstPayments(range: { for_month_from?: string; for_month_to?: string }, enabled = true) {
   const { api } = useAuth()
   return useQuery({
     queryKey: ['gst', 'payments', range],
-    enabled: !!range.from && !!range.to,
+    enabled: enabled && !!range.for_month_from && !!range.for_month_to,
     queryFn: async () => {
       const { data } = await api.GET('/api/crm/gst-payments', { params: { query: range } })
       if (!data) throw new Error('Failed to load GST payments')

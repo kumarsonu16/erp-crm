@@ -116,25 +116,34 @@ describe('gst page', () => {
     await waitFor(() => expect(calls.some((c) => c.path === '/api/crm/gst-report.csv' && c.search.includes('period=month'))).toBe(true))
   })
 
-  it('hides record and cancel without gst permissions', async () => {
-    setup(['reports.view'])
+  it('shows no payments card to a reports-only user and does not request payments', async () => {
+    const { calls } = setup(['reports.view'])
+    expect((await screen.findAllByText('To pay')).length).toBeGreaterThan(0)
+    await screen.findByRole('table', { name: 'GST documents' })
+    expect(screen.queryByText('GST payments')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Record GST payment' })).not.toBeInTheDocument()
+    expect(calls.some((c) => c.path === '/api/crm/gst-payments')).toBe(false)
+  })
+
+  it('hides record and cancel without gst create/delete', async () => {
+    setup(['reports.view', 'gst.view'])
     await screen.findByText('GST payments')
     expect(await screen.findByText('GSTP/26-27/00001', { selector: 'td' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Record GST payment' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Cancel GSTP/ })).not.toBeInTheDocument()
   })
 
-  it('lists this period payments from the API with from/to', async () => {
-    const { calls } = setup(['reports.view'])
+  it('lists this period payments from the API by for_month', async () => {
+    const { calls } = setup(['reports.view', 'gst.view'])
     const row = (await screen.findByText('GSTP/26-27/00001', { selector: 'td' })).closest('tr')!
     expect(within(row).getByText('Nov 2026')).toBeInTheDocument()
     expect(within(row).getByText('Bank transfer')).toBeInTheDocument()
     expect(within(row).getByText('₹10.00')).toBeInTheDocument()
-    expect(calls.some((c) => c.path === '/api/crm/gst-payments' && c.search.includes('from=') && c.search.includes('to='))).toBe(true)
+    expect(calls.some((c) => c.path === '/api/crm/gst-payments' && c.search.includes('for_month_from=2026-12') && c.search.includes('for_month_to=2026-12') && !c.search.includes('paid'))).toBe(true)
   })
 
   it('records a payment: defaults, total, cess hidden', async () => {
-    const { calls } = setup(['reports.view', 'gst.create'])
+    const { calls } = setup(['reports.view', 'gst.view', 'gst.create'])
     await userEvent.click(await screen.findByRole('button', { name: 'Record GST payment' }))
     const dlg = await screen.findByRole('dialog')
     expect(within(dlg).getByLabelText('For month')).toHaveValue(prevMonth)
@@ -153,7 +162,7 @@ describe('gst page', () => {
   })
 
   it('shows API 422 messages inline', async () => {
-    setup(['reports.view', 'gst.create'], (req) => (req.method === 'POST' ? json({ detail: [{ loc: ['body', 'paid_on'], msg: 'Paid on cannot be before the month' }] }, 422) : undefined))
+    setup(['reports.view', 'gst.view', 'gst.create'], (req) => (req.method === 'POST' ? json({ detail: [{ loc: ['body', 'paid_on'], msg: 'Paid on cannot be before the month' }] }, 422) : undefined))
     await userEvent.click(await screen.findByRole('button', { name: 'Record GST payment' }))
     const dlg = await screen.findByRole('dialog')
     await userEvent.type(within(dlg).getByLabelText('IGST'), '5')
@@ -163,7 +172,7 @@ describe('gst page', () => {
   })
 
   it('cancels a payment only with a reason', async () => {
-    const { calls } = setup(['reports.view', 'gst.delete'])
+    const { calls } = setup(['reports.view', 'gst.view', 'gst.delete'])
     await userEvent.click(await screen.findByRole('button', { name: 'Cancel GSTP/26-27/00001' }))
     const confirm = await screen.findByRole('button', { name: 'Cancel payment' })
     expect(confirm).toBeDisabled()
