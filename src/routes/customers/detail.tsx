@@ -7,6 +7,9 @@ import type { components } from '@/api/schema'
 import { useAuth } from '@/auth/AuthProvider'
 import { BackLink } from '@/components/app/BackLink'
 import { PageError } from '@/components/app/DataStates'
+import { LedgerTab } from '@/components/app/LedgerTab'
+import { OpeningBalanceCard } from '@/components/app/OpeningBalanceCard'
+import { PartyTermsCard } from '@/components/app/PartyTermsCard'
 import { DetailGrid, DetailItem } from '@/components/app/DetailGrid'
 import { Page, PageHeader } from '@/components/app/PageHeader'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
@@ -36,7 +39,7 @@ const mono = (x: string | null | undefined): ReactNode => (x ? <span className="
 const mail = (x: string | null | undefined): ReactNode =>
   x ? <a href={`mailto:${x}`} className="text-primary hover:underline">{x}</a> : <Empty />
 
-export function CustomerDetailPage({ id }: { id: string }) {
+export function CustomerDetailPage({ id, initialTab = 'overview' }: { id: string; initialTab?: 'overview' | 'ledger' }) {
   const { api, permissions } = useAuth()
   const qc = useQueryClient()
   const states = useStates()
@@ -44,6 +47,8 @@ export function CustomerDetailPage({ id }: { id: string }) {
   const canDelete = can(permissions, 'customers.delete')
   const [editing, setEditing] = useState(false)
   const [confirmOpen, setConfirmOpen] = useState(false)
+  const [tab, setTab] = useState<'overview' | 'ledger'>(initialTab)
+  const canMoney = can(permissions, 'payments.view')
 
   const query = useQuery({
     queryKey: ['customer', id],
@@ -132,8 +137,23 @@ export function CustomerDetailPage({ id }: { id: string }) {
         </Card>
       ) : (
         <>
-          {can(permissions, 'payments.view') && <CustomerPayments customerId={id} />}
-          <ReadView customer={customer} states={states} company={company} />
+          {canMoney && <CustomerPayments customerId={id} />}
+          {canMoney && (
+            <div role="tablist" aria-label="Customer sections" className="flex gap-2">
+              {([['overview', 'Overview'], ['ledger', 'Ledger']] as const).map(([k, label]) => (
+                <Button key={k} type="button" role="tab" aria-selected={tab === k} variant={tab === k ? 'default' : 'outline'} size="sm" onClick={() => setTab(k)}>{label}</Button>
+              ))}
+            </div>
+          )}
+          {tab === 'ledger' && canMoney ? (
+            <LedgerTab partyType="customer" partyId={id} />
+          ) : (
+            <>
+              <ReadView customer={customer} states={states} company={company} />
+              <PartyTermsCard partyType="customer" partyId={id} party={customer} />
+              {canMoney && <OpeningBalanceCard partyType="customer" partyId={id} />}
+            </>
+          )}
         </>
       )}
 

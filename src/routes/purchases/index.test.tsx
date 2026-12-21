@@ -565,3 +565,28 @@ describe('PurchasesPage', () => {
     })
   })
 })
+
+describe('payment status column and filter', () => {
+  it('shows the payment chip and sends payment_status', async () => {
+    const urls: URL[] = []
+    mockFetch((req) => {
+      urls.push(new URL(req.url))
+      return json(page([{ ...rows[0], due: '100.00', payment_status: 'overdue' } as TestRow, { ...rows[1], payment_status: null } as TestRow]))
+    })
+    const root = createRootRoute({ component: Outlet })
+    const list = createRoute({ getParentRoute: () => root, path: '/purchases', component: PurchasesPage, validateSearch: validatePurchasesSearch })
+    const router = createRouter({ routeTree: root.addChildren([list]), history: createMemoryHistory({ initialEntries: ['/purchases?pay=overdue'] }) })
+    render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <AuthContext.Provider value={authValue(['purchases.view'])}>
+          <RouterProvider router={router} />
+        </AuthContext.Provider>
+      </QueryClientProvider>,
+    )
+    expect(await screen.findByText('PI/26-27/00001')).toBeInTheDocument()
+    expect(screen.getByRole('columnheader', { name: 'Payment' })).toBeInTheDocument()
+    expect(screen.getAllByText('Overdue').length).toBeGreaterThan(0)
+    expect(urls.some((u) => u.searchParams.get('payment_status') === 'overdue')).toBe(true)
+    expect(screen.getByLabelText('Payment status')).toHaveValue('overdue')
+  })
+})

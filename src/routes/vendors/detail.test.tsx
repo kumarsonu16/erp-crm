@@ -316,3 +316,42 @@ describe('VendorDetailPage', () => {
     expect(await screen.findByText('Could not load vendor. Refresh to try again.')).toBeVisible()
   })
 })
+
+describe('VendorDetailPage money', () => {
+  const ledgerBody = {
+    party: { id: 'v1', kind: 'vendor', name: 'Acme Traders', gstin: null, address: [] }, period: { from: '2026-04-01', to: '2026-12-14' },
+    opening_balance: '0.00', closing_balance: '8000.00', rows: [], current: { due: '8000.00', overdue: '2500.00', advance: '300.00' }, open_documents: [],
+  }
+  function serveMoney() {
+    mockFetch(async (req) => {
+      const url = new URL(req.url)
+      if (url.pathname === '/api/crm/vendors/v1/ledger') return json(ledgerBody)
+      if (url.pathname === '/api/crm/vendor-payments') return json({ items: [{ id: 'p1', number: 'VPAY/26-27/00001', payment_date: '2026-12-06', amount: '1000.00', status: 'active' }], total: 1 })
+      return json({ ...vendor, opening_balance: null, opening_warning: false, payment_terms_days: 30 })
+    })
+  }
+  const MONEY = [...ALL, 'vendor_payments.view', 'vendor_payments.create']
+
+  it('shows Due / Overdue / Advance tiles, history, Pay vendor and the Ledger tab', async () => {
+    serveMoney()
+    renderDetail(MONEY)
+    expect(await screen.findByText('₹8,000.00')).toBeVisible()
+    expect(screen.getByText('₹2,500.00')).toBeVisible()
+    expect(screen.getByText('₹300.00')).toBeVisible()
+    expect(await screen.findByText('VPAY/26-27/00001')).toBeVisible()
+    expect(screen.getByText('Opening balance')).toBeVisible()
+    expect(screen.getByText('30 days')).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Pay vendor' })).toBeVisible()
+    await userEvent.setup().click(screen.getByRole('tab', { name: 'Ledger' }))
+    expect(await screen.findByText('Statement')).toBeVisible()
+  })
+
+  it('hides the money parts without vendor_payments permissions', async () => {
+    serveMoney()
+    renderDetail(ALL)
+    await screen.findByText('Acme Traders')
+    expect(screen.queryByRole('button', { name: 'Pay vendor' })).toBeNull()
+    expect(screen.queryByRole('tab', { name: 'Ledger' })).toBeNull()
+    expect(screen.queryByText('Overdue')).toBeNull()
+  })
+})

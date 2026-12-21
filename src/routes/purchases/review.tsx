@@ -20,6 +20,7 @@ import {
 } from '@/components/ui/alert-dialog'
 import { Badge } from '@/components/ui/badge'
 import { Button, buttonVariants } from '@/components/ui/button'
+import { AccountingEntriesPanel } from '@/components/app/AccountingEntriesPanel'
 import { Card } from '@/components/ui/card'
 import { Input, selectClass } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -39,6 +40,8 @@ import {
   type DraftOut,
   type FormValues,
 } from './draftForm'
+import { BillDueDate, BillPaymentCard } from './BillPaymentCard'
+import { BillReturns } from './BillReturns'
 import { CancelAndCorrectDialog } from './CancelAndCorrectDialog'
 import { useCancelAndCorrect, useCanCorrect } from './useCancelAndCorrect'
 import { LineSerials } from './LineSerials'
@@ -520,6 +523,7 @@ function InvoiceForm({
   const [askRetry, setAskRetry] = useState(false)
   const [askDiscard, setAskDiscard] = useState(false)
   const [askCorrect, setAskCorrect] = useState(false)
+  const qc = useQueryClient()
   const correct = useCancelAndCorrect()
   const canCorrect = useCanCorrect()
   const navigate = useNavigate()
@@ -554,6 +558,7 @@ function InvoiceForm({
     const { data, error, response } = await api.POST('/api/crm/purchase-invoices/{invoice_id}/confirm', { params: { path } })
     if (data) {
       toast.success(`Saved as ${data.number}`)
+      void qc.invalidateQueries({ queryKey: ['journals'] })
       onReplaced(data)
       return
     }
@@ -850,6 +855,10 @@ export function ReviewInvoice({ id }: { id: string }) {
             setVersion((v) => v + 1)
           }}
         />
+        {draft.status === 'confirmed' && draft.payments != null && <BillPaymentCard bill={draft} onChanged={(d) => qc.setQueryData(key, d)} />}
+        {draft.status === 'confirmed' && draft.payments == null && <div className="mt-4"><BillDueDate bill={draft} onChanged={(d) => qc.setQueryData(key, d)} /></div>}
+        <BillReturns bill={draft} />
+        {draft.status !== 'draft' && <div className="mt-4"><AccountingEntriesPanel billId={draft.id} /></div>}
       </Card>
     </div>
   )

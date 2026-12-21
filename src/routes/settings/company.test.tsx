@@ -1,13 +1,13 @@
 import { screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { authValue, json, mockFetch, renderWithAuth } from '@/test/utils'
+import { authValue, json, mockFetch, renderInRouter } from '@/test/utils'
 import { CompanyPage } from './company'
 
 const states = [{ code: '27', name: 'Maharashtra' }, { code: '29', name: 'Karnataka' }]
 const company = {
   id: 'c1', legal_name: null, trade_name: null, gstin: null, state: null, state_code: null, address_line1: null, address_line2: null,
   city: null, pin: null, phone: null, email: null, logo_file_id: null, quotation_terms: null, quotation_validity_days: 15,
-  bank_account_name: null, bank_name: null, bank_account_number: null, bank_ifsc: null, bank_branch: null, upi_id: null, invoice_terms: null, updated_at: '2026-12-01T00:00:00Z',
+  invoice_terms: null, updated_at: '2026-12-01T00:00:00Z',
 }
 
 const calls: { method: string; path: string }[] = []
@@ -46,7 +46,7 @@ function serve(over: Record<string, unknown> = {}) {
 describe('CompanyPage', () => {
   it('company_profile_saves_and_gstin_fills_state', async () => {
     const puts = serve()
-    renderWithAuth(<CompanyPage />, authValue(['settings.view', 'settings.edit']))
+    renderInRouter(<CompanyPage />, authValue(['settings.view', 'settings.edit']))
     const user = userEvent.setup()
     await user.type(await screen.findByLabelText('Legal name'), 'Acme Pvt Ltd')
     await user.type(screen.getByLabelText('GSTIN'), '27AAPFU0939F1ZV')
@@ -58,46 +58,22 @@ describe('CompanyPage', () => {
     expect(puts[0]).toMatchObject({ legal_name: 'Acme Pvt Ltd', gstin: '27AAPFU0939F1ZV', state_code: '27', state: 'Maharashtra', quotation_validity_days: 30 })
   })
 
-  it('bank_details_save_with_uppercase_ifsc', async () => {
+  it('invoice_terms_save_and_bank_details_link_to_bank_accounts', async () => {
     const puts = serve()
-    renderWithAuth(<CompanyPage />, authValue(['settings.view', 'settings.edit']))
+    renderInRouter(<CompanyPage />, authValue(['settings.view', 'settings.edit']))
     const user = userEvent.setup()
-    await user.type(await screen.findByLabelText('Account name'), 'Acme Pvt Ltd')
-    await user.type(screen.getByLabelText('Bank'), 'HDFC Bank')
-    await user.type(screen.getByLabelText('Account no.'), '50100123456')
-    await user.type(screen.getByLabelText('IFSC'), ' hdfc0001234 ')
-    await user.type(screen.getByLabelText('Branch'), 'Andheri')
-    await user.type(screen.getByLabelText('UPI ID'), 'acme@hdfcbank')
-    await user.type(screen.getByLabelText('Default invoice terms'), 'Pay in 15 days')
+    await user.type(await screen.findByLabelText('Default invoice terms'), 'Pay in 15 days')
+    expect(screen.getByRole('link', { name: 'Settings → Bank accounts' })).toHaveAttribute('href', '/settings/bank-accounts')
+    expect(screen.queryByLabelText('IFSC')).not.toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Save' }))
     await waitFor(() => expect(puts).toHaveLength(1))
-    expect(puts[0]).toMatchObject({
-      bank_account_name: 'Acme Pvt Ltd', bank_name: 'HDFC Bank', bank_account_number: '50100123456', bank_ifsc: 'HDFC0001234',
-      bank_branch: 'Andheri', upi_id: 'acme@hdfcbank', invoice_terms: 'Pay in 15 days',
-    })
-  })
-
-  it('bank_422_errors_show_inline', async () => {
-    serve()
-    const base = globalThis.fetch
-    mockFetch(async (req) => {
-      const url = new URL(req.url)
-      if (url.pathname === '/api/crm/company' && req.method === 'PUT') {
-        return json({ detail: [{ loc: ['body', 'bank_ifsc'], msg: 'IFSC not recognised' }] }, 422)
-      }
-      return base(req)
-    })
-    renderWithAuth(<CompanyPage />, authValue(['settings.view', 'settings.edit']))
-    const user = userEvent.setup()
-    await user.type(await screen.findByLabelText('IFSC'), 'HDFC0001234')
-    await user.click(screen.getByRole('button', { name: 'Save' }))
-    expect(await screen.findByText('IFSC not recognised')).toBeVisible()
-    expect(screen.getByLabelText('IFSC')).toBeInvalid()
+    expect(puts[0]).toMatchObject({ invoice_terms: 'Pay in 15 days' })
+    expect(puts[0]).not.toHaveProperty('bank_ifsc')
   })
 
   it('company_profile_readonly_without_settings_edit', async () => {
     serve({ legal_name: 'Acme Pvt Ltd' })
-    renderWithAuth(<CompanyPage />, authValue(['settings.view']))
+    renderInRouter(<CompanyPage />, authValue(['settings.view']))
     expect(await screen.findByLabelText('Legal name')).toBeDisabled()
     await waitFor(() => expect(screen.getByLabelText('Legal name')).toHaveValue('Acme Pvt Ltd'))
     expect(screen.queryByRole('button', { name: 'Save' })).not.toBeInTheDocument()
@@ -105,7 +81,7 @@ describe('CompanyPage', () => {
 
   it('gstin_does_not_overwrite_saved_state_on_load', async () => {
     serve({ legal_name: 'Acme', gstin: '27AAPFU0939F1ZV', state_code: '29', state: 'Karnataka' })
-    renderWithAuth(<CompanyPage />, authValue(['settings.view', 'settings.edit']))
+    renderInRouter(<CompanyPage />, authValue(['settings.view', 'settings.edit']))
     await waitFor(() => expect(screen.getByLabelText('GSTIN')).toHaveValue('27AAPFU0939F1ZV'))
     await waitFor(() => expect(screen.getByLabelText('State')).toHaveValue('29'))
     await new Promise((r) => setTimeout(r, 50))
@@ -114,7 +90,7 @@ describe('CompanyPage', () => {
 
   it('logo_upload_and_remove_need_only_settings_edit', async () => {
     const puts = serve({ legal_name: 'Acme' })
-    renderWithAuth(<CompanyPage />, authValue(['settings.view', 'settings.edit']))
+    renderInRouter(<CompanyPage />, authValue(['settings.view', 'settings.edit']))
     const user = userEvent.setup()
     const input = await screen.findByLabelText('Logo')
     await user.upload(input, new File([new Uint8Array([137, 80, 78, 71])], 'logo.png', { type: 'image/png' }))
@@ -130,7 +106,7 @@ describe('CompanyPage', () => {
 
   it('logo_preview_loads_from_company_logo_endpoint', async () => {
     serve({ legal_name: 'Acme', logo_file_id: 'f1' })
-    renderWithAuth(<CompanyPage />, authValue(['settings.view']))
+    renderInRouter(<CompanyPage />, authValue(['settings.view']))
     await waitFor(() => expect(calls.some((c) => c.method === 'GET' && c.path === '/api/crm/company/logo')).toBe(true))
     expect(calls.some((c) => c.path.startsWith('/api/crm/files'))).toBe(false)
   })

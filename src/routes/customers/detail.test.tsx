@@ -184,3 +184,37 @@ describe('CustomerDetailPage', () => {
     expect(await screen.findByText('Customer not found')).toBeVisible()
   })
 })
+
+describe('CustomerDetailPage ledger and terms', () => {
+  function serveMoney() {
+    mockFetch(async (req) => {
+      const url = new URL(req.url)
+      if (url.pathname === '/api/crm/meta/states') return json(STATES)
+      if (url.pathname.endsWith('/ledger')) {
+        return json({
+          party: { id: 'c1', kind: 'customer', name: 'Acme', gstin: null, address: [] }, period: { from: '2026-04-01', to: '2026-12-14' },
+          opening_balance: '0.00', closing_balance: '770.00', rows: [], current: { due: '770.00', overdue: '0.00', advance: '0.00' }, open_documents: [],
+        })
+      }
+      if (url.pathname.endsWith('/payment-summary')) return json({ outstanding: '0', advance_on_orders: '0', credit: '0', open_invoices: [], history: [], history_total: 0 })
+      return json({ ...customer, payment_terms_days: 15, opening_balance: null, opening_warning: false })
+    })
+  }
+
+  it('shows terms, the opening balance card and a Ledger tab with payments.view', async () => {
+    serveMoney()
+    renderDetail([...ALL, 'payments.view'])
+    await waitFor(() => expect(screen.getByText('15 days')).toBeInTheDocument())
+    await waitFor(() => expect(screen.getByText(/No opening balance/)).toBeInTheDocument())
+    await userEvent.setup().click(screen.getByRole('tab', { name: 'Ledger' }))
+    expect(await screen.findByTestId('closing-line')).toHaveTextContent('owes you ₹770.00')
+  })
+
+  it('without payments.view there is no Ledger tab or opening balance card', async () => {
+    serveMoney()
+    renderDetail(ALL)
+    expect(await screen.findByText('15 days')).toBeVisible()
+    expect(screen.queryByRole('tab', { name: 'Ledger' })).toBeNull()
+    expect(screen.queryByText('Opening balance')).toBeNull()
+  })
+})

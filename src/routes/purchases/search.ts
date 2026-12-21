@@ -2,6 +2,8 @@ import type { DateRange } from '@/lib/dateRange'
 
 export const STATUSES = ['active', 'draft', 'confirmed', 'cancelled', 'all'] as const
 export type StatusFilter = (typeof STATUSES)[number]
+export const PAY_STATUSES = ['unpaid', 'partly_paid', 'paid', 'overdue'] as const
+export type PayStatusFilter = (typeof PAY_STATUSES)[number]
 export const RANGES = ['all', 'today', 'yesterday', '7d', '30d', 'custom'] as const
 
 /**
@@ -11,6 +13,8 @@ export const RANGES = ['all', 'today', 'yesterday', '7d', '30d', 'custom'] as co
  */
 export interface PurchasesSearch {
   status?: StatusFilter
+  /** Payment status of confirmed bills. */
+  pay?: PayStatusFilter
   q?: string
   range?: DateRange
   from?: string
@@ -28,6 +32,8 @@ export function validatePurchasesSearch(raw: Record<string, unknown>): Purchases
   const out: PurchasesSearch = {}
   const status = oneOf(STATUSES, raw.status)
   if (status && status !== 'active') out.status = status
+  const pay = oneOf(PAY_STATUSES, raw.pay)
+  if (pay) out.pay = pay
   const q = typeof raw.q === 'string' ? raw.q.trim() : typeof raw.q === 'number' ? String(raw.q) : ''
   if (q) out.q = q
   const range = oneOf(RANGES, raw.range)

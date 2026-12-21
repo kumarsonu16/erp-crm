@@ -248,16 +248,14 @@ describe('customer and dashboard', () => {
     expect(await within(tile).findByText('₹70,360.00')).toBeVisible()
     expect(within(tile).getByText('Customer credit ₹59,000.00')).toBeVisible()
     await userEvent.setup().click(tile)
-    await waitFor(() => expect(router.state.location.pathname).toBe('/sales/invoices'))
-    expect(router.state.location.search).toMatchObject({ payment_status: 'unpaid' })
+    await waitFor(() => expect(router.state.location.pathname).toBe('/sales/receivables'))
   })
 
-  it('dashboard_tile_is_plain_without_invoices_view', async () => {
+  it('dashboard_tile_opens_receivables_with_payments_view_only', async () => {
     serve()
-    renderAt('/', ['payments.view'])
-    expect(await screen.findByText('Outstanding receivables')).toBeVisible()
-    expect(await screen.findByText('₹70,360.00')).toBeVisible()
-    expect(screen.queryByRole('button', { name: /Outstanding receivables/ })).toBeNull()
+    const router = renderAt('/', ['payments.view'])
+    await userEvent.setup().click(await screen.findByRole('button', { name: /Outstanding receivables/ }))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/sales/receivables'))
   })
 
   it('customer_history_shows_refunds_with_a_minus', async () => {

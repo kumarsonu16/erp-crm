@@ -3,7 +3,7 @@ import { Link } from '@tanstack/react-router'
 import { Download, Paperclip, Repeat } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { toast } from 'sonner'
-import { invalidatePayments, MODE_LABEL, parsePaymentError, paymentKey, PaymentError, paymentQueryOptions, SOURCE_LABEL, summaryQueryOptions, type Payment } from '@/api/payments'
+import { invalidatePayments, modeLabel, parsePaymentError, paymentKey, PaymentError, paymentQueryOptions, SOURCE_LABEL, summaryQueryOptions, type Payment } from '@/api/payments'
 import { useAuth } from '@/auth/AuthProvider'
 import { BackLink } from '@/components/app/BackLink'
 import { PageError } from '@/components/app/DataStates'
@@ -20,6 +20,7 @@ import { Label } from '@/components/ui/label'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { formatApiError } from '@/lib/apiError'
 import { can } from '@/lib/can'
+import { AccountingEntriesPanel } from '@/components/app/AccountingEntriesPanel'
 import { formatDate } from '@/lib/date'
 import { ActionError } from '@/lib/recordDetail'
 import { formatInr, parseFixed } from '@/routes/purchases/money'
@@ -31,7 +32,7 @@ type Move = Payment['moves'][number]
 type Alloc = Payment['allocations'][number]
 
 const side = (target: string | null, order: string | null, invoice: string | null, fallback: string) =>
-  target === 'invoice' ? (invoice ?? 'Invoice') : target === 'order' ? `Advance ${order ?? ''}`.trim() : target === 'credit' ? 'Credit' : fallback
+  target === 'invoice' ? (invoice ?? 'Invoice') : target === 'order' ? `Advance ${order ?? ''}`.trim() : target === 'credit' ? 'Credit' : target === 'opening' ? 'Opening balance' : fallback
 
 const time = (iso: string) => {
   const d = new Date(iso)
@@ -56,6 +57,7 @@ function AllocLabel({ a, can: canOpen }: { a: Alloc; can: { invoices: boolean; o
     return canOpen.invoices ? <Link to="/sales/invoices/$id" params={{ id: a.sales_invoice_id }} className="font-medium text-primary hover:underline">{a.invoice_number}</Link> : <span>{a.invoice_number}</span>
   if (a.target === 'order' && a.sales_order_id)
     return <span>Advance on {canOpen.orders ? <Link to="/sales/orders/$id" params={{ id: a.sales_order_id }} className="font-medium text-primary hover:underline">{a.order_number}</Link> : a.order_number}</span>
+  if (a.target === 'opening') return <span>Opening balance</span>
   return <span>Customer credit</span>
 }
 
@@ -146,6 +148,10 @@ function PaymentView({ payment }: { payment: Payment }) {
   const qc = useQueryClient()
   const id = payment.id
   const isRefund = payment.kind === 'refund'
+  const isCreditNote = payment.kind === 'credit_note'
+  // Holder records (opening balance, credit note credit) moved no money: no receipt, no cancel here.
+  const isHolder = payment.kind === 'opening' || isCreditNote
+  const holderLabel = isCreditNote ? 'Credit note' : 'Opening balance'
   const cancelled = payment.status === 'cancelled'
   const [error, setError] = useState<string | null>(null)
   const [moving, setMoving] = useState(false)
@@ -223,17 +229,17 @@ function PaymentView({ payment }: { payment: Payment }) {
       <PageHeader
         title={payment.number}
         meta={<><PaymentStatusBadge status={payment.status} />{proofMissing && <ProofMissingChip />}</>}
-        description={`${payment.customer_name} · ${formatDate(payment.payment_date)} · ${MODE_LABEL[payment.mode] ?? payment.mode}${isRefund ? ' · Refund of credit' : ''}`}
+        description={`${payment.customer_name} · ${formatDate(payment.payment_date)} · ${isHolder ? holderLabel : modeLabel(payment.mode)}${isRefund ? ' · Refund of credit' : ''}`}
         back={<div><BackLink to="/sales/payments">Payments</BackLink></div>}
         actions={
           <>
-            {can(permissions, 'payments.download') && (
+            {can(permissions, 'payments.download') && !isHolder && (
               <Button type="button" variant="outline" disabled={pdf.isPending} onClick={() => { setError(null); pdf.mutate() }}><Download aria-hidden /> {isRefund ? 'Download voucher' : 'Download receipt'}</Button>
             )}
             {!isRefund && !cancelled && canCreate && payment.allocations.some((a) => a.target !== 'invoice') && (
               <Button type="button" variant="outline" onClick={() => setMoving(true)}><Repeat aria-hidden /> Move money</Button>
             )}
-            {!cancelled && can(permissions, 'payments.delete') && (
+            {!cancelled && !isHolder && can(permissions, 'payments.delete') && (
               <span className="inline-flex flex-col items-end gap-1">
                 <Button
                   type="button"
@@ -255,7 +261,12 @@ function PaymentView({ payment }: { payment: Payment }) {
       <Card className="p-5">
         <DetailGrid>
           <DetailItem label="Amount"><span className="font-semibold tabular-nums">{formatInr(isRefund ? `-${payment.amount}` : payment.amount)}</span></DetailItem>
-          <DetailItem label="Mode">{MODE_LABEL[payment.mode] ?? payment.mode}</DetailItem>
+          <DetailItem label="Mode">{isHolder ? holderLabel : modeLabel(payment.mode)}</DetailItem>
+          {isCreditNote && payment.credit_note_id && (
+            <DetailItem label="Credit note">
+              {can(permissions, 'credit_notes.view') ? <Link to="/sales/credit-notes/$id" params={{ id: payment.credit_note_id }} className="font-medium text-primary hover:underline">View credit note</Link> : '—'}
+            </DetailItem>
+          )}
           <DetailItem label="Reference">{payment.reference ?? '—'}</DetailItem>
           <DetailItem label="Recorded">{payment.created_by_name ? `by ${payment.created_by_name} · ` : ''}{formatDate(payment.created_at)}{time(payment.created_at)}</DetailItem>
           <DetailItem label="Customer">
@@ -263,23 +274,25 @@ function PaymentView({ payment }: { payment: Payment }) {
           </DetailItem>
           {payment.mode === 'cheque' && <DetailItem label="Cheque">{payment.bank_name ?? '—'}{payment.cheque_date ? ` · ${formatDate(payment.cheque_date)}` : ''}</DetailItem>}
           <DetailItem label="Notes">{payment.notes ?? '—'}</DetailItem>
-          <DetailItem label="Proof">
-            {payment.proof ? (
-              <span className="inline-flex flex-wrap items-center gap-2">
-                <Paperclip className="h-3.5 w-3.5 text-muted-foreground" aria-hidden /> {payment.proof.original_name}
-                <button type="button" className="cursor-pointer text-primary hover:underline" onClick={() => void openProof()}>Open</button>
-                {canCreate && !cancelled && (
-                  <>
-                    <button type="button" className="cursor-pointer text-primary hover:underline" onClick={() => fileInput.current?.click()}>Replace</button>
-                    <button type="button" className="cursor-pointer text-destructive hover:underline" onClick={() => setRemovingProof(true)}>Remove</button>
-                  </>
-                )}
-              </span>
-            ) : canCreate && !cancelled ? (
-              <Button type="button" variant="outline" size="sm" disabled={attach.isPending} onClick={() => fileInput.current?.click()}>Attach proof</Button>
-            ) : '—'}
-            <input ref={fileInput} type="file" aria-label="Proof file" accept="image/*,application/pdf" className="sr-only" onChange={(e) => { const f = e.target.files?.[0]; if (f) attach.mutate(f); e.target.value = '' }} />
-          </DetailItem>
+          {!isHolder && (
+            <DetailItem label="Proof">
+              {payment.proof ? (
+                <span className="inline-flex flex-wrap items-center gap-2">
+                  <Paperclip className="h-3.5 w-3.5 text-muted-foreground" aria-hidden /> {payment.proof.original_name}
+                  <button type="button" className="cursor-pointer text-primary hover:underline" onClick={() => void openProof()}>Open</button>
+                  {canCreate && !cancelled && (
+                    <>
+                      <button type="button" className="cursor-pointer text-primary hover:underline" onClick={() => fileInput.current?.click()}>Replace</button>
+                      <button type="button" className="cursor-pointer text-destructive hover:underline" onClick={() => setRemovingProof(true)}>Remove</button>
+                    </>
+                  )}
+                </span>
+              ) : canCreate && !cancelled ? (
+                <Button type="button" variant="outline" size="sm" disabled={attach.isPending} onClick={() => fileInput.current?.click()}>Attach proof</Button>
+              ) : '—'}
+              <input ref={fileInput} type="file" aria-label="Proof file" accept="image/*,application/pdf" className="sr-only" onChange={(e) => { const f = e.target.files?.[0]; if (f) attach.mutate(f); e.target.value = '' }} />
+            </DetailItem>
+          )}
         </DetailGrid>
       </Card>
 
@@ -351,6 +364,7 @@ function PaymentView({ payment }: { payment: Payment }) {
         </p>
       )}
 
+      <AccountingEntriesPanel paymentId={payment.id} />
       <ConfirmDialog
         open={removingProof}
         onOpenChange={setRemovingProof}

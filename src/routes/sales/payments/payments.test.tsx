@@ -420,3 +420,41 @@ describe('payment detail', () => {
     expect(await screen.findByRole('button', { name: /Download receipt/ })).toBeInTheDocument()
   })
 })
+
+const jlist = { items: [{ id: 'j1', number: 'JV/26-27/00001', entry_date: '2026-12-13', narration: 'n', source_type: 'x', source_id: 'y', source_label: null, total: '10.00', reverses_id: null, reversed_by_id: null }], total: 1 }
+
+describe('payment accounting entries panel', () => {
+  afterEach(() => vi.unstubAllGlobals())
+  it('uses payment_id', async () => {
+    const user = userEvent.setup()
+    const calls = serve({ 'GET /api/crm/journals': () => json(jlist) })
+    renderAt('/sales/payments/p1', ['payments.view', 'journals.view'])
+    await user.click(await screen.findByRole('button', { name: 'Accounting entries' }))
+    await screen.findByText('JV/26-27/00001')
+    expect(calls.find((c) => c.path === '/api/crm/journals')!.search.get('payment_id')).toBe('p1')
+  })
+})
+
+describe('credit note holders', () => {
+  const holder = { kind: 'credit_note', credit_note_id: 'n1', number: 'CNP/26-27/00001', mode: null, proof_missing: false }
+  it('list labels the holder, links the note and offers no receipt', async () => {
+    serve({ 'GET /api/crm/customer-payments': () => json({ items: [rowOf(holder)], total: 1 }) })
+    const user = userEvent.setup()
+    renderAt('/sales/payments', ['payments.view', 'payments.download', 'credit_notes.view'])
+    const link = await screen.findByRole('link', { name: 'Credit note' })
+    expect(link).toHaveAttribute('href', '/sales/credit-notes/n1')
+    await user.click(screen.getByRole('button', { name: 'Actions for CNP/26-27/00001' }))
+    expect(await screen.findByRole('menuitem', { name: /Open/ })).toBeVisible()
+    expect(screen.queryByRole('menuitem', { name: /Download receipt/ })).toBeNull()
+  })
+
+  it('detail hides receipt and cancel, links the note, keeps Move money', async () => {
+    serve({ 'GET /api/crm/customer-payments/p1': () => json(detail(holder)) })
+    renderAt('/sales/payments/p1', ['payments.view', 'payments.download', 'payments.delete', 'payments.create', 'credit_notes.view'])
+    await screen.findByText('CNP/26-27/00001')
+    expect(screen.getByRole('link', { name: 'View credit note' })).toHaveAttribute('href', '/sales/credit-notes/n1')
+    expect(screen.getAllByText(/Credit note/).length).toBeGreaterThan(0)
+    expect(screen.getByRole('button', { name: /Move money/ })).toBeVisible()
+    for (const n of [/Download receipt/, /Cancel payment/]) expect(screen.queryByRole('button', { name: n })).toBeNull()
+  })
+})

@@ -12,6 +12,7 @@ import { Label } from '@/components/ui/label'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { formatApiError } from '@/lib/apiError'
 import { can } from '@/lib/can'
+import { AccountingEntriesPanel } from '@/components/app/AccountingEntriesPanel'
 import { formatDate } from '@/lib/date'
 import { ActionError } from '@/lib/recordDetail'
 import { formatMoney } from '@/routes/purchases/money'
@@ -121,6 +122,7 @@ function ReadOnlyEntry({ entry }: { entry: Entry }) {
           </TableBody>
         </Table>
       </Card>
+      {entry.status !== 'draft' && <AccountingEntriesPanel sourceType="opening_stock" sourceId={entry.id} />}
       <ConfirmDialog
         open={asking}
         onOpenChange={setAsking}

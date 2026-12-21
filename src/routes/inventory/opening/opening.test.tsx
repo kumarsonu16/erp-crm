@@ -281,3 +281,29 @@ describe('opening stock', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Line 1: quantity 2.5 is not a whole number')
   })
 })
+
+const jlist = { items: [{ id: 'j1', number: 'JV/26-27/00001', entry_date: '2026-12-13', narration: 'n', source_type: 'x', source_id: 'y', source_label: null, total: '10.00', reverses_id: null, reversed_by_id: null }], total: 1 }
+
+describe('accounting entries panel', () => {
+  it('shows on a confirmed entry with the opening_stock source, not on a draft', async () => {
+    const user = userEvent.setup()
+    const calls = serve({
+      'GET /api/crm/opening-stock/e1': () => json(entry({ status: 'confirmed', number: 'OS-0001' })),
+      'GET /api/crm/opening-stock/e2': () => json(entry({ id: 'e2' })),
+      'GET /api/crm/journals': () => json(jlist),
+    })
+    const { unmount } = (() => { renderAt(['inventory.view', 'journals.view'], '/inventory/opening-stock/e1'); return { unmount: () => {} } })()
+    await user.click(await screen.findByRole('button', { name: 'Accounting entries' }))
+    await screen.findByText('JV/26-27/00001')
+    const c = calls.find((x) => x.path === '/api/crm/journals')!
+    expect(c.search.get('source_type')).toBe('opening_stock')
+    expect(c.search.get('source_id')).toBe('e1')
+    void unmount
+  })
+  it('is absent on a draft', async () => {
+    serve({ 'GET /api/crm/opening-stock/e2': () => json(entry({ id: 'e2' })) })
+    renderAt(['inventory.view', 'journals.view'], '/inventory/opening-stock/e2')
+    await screen.findByRole('heading', { name: 'Draft' })
+    expect(screen.queryByRole('button', { name: 'Accounting entries' })).toBeNull()
+  })
+})

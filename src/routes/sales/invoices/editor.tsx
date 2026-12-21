@@ -2,6 +2,7 @@ import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/rea
 import { Link, Navigate, useNavigate } from '@tanstack/react-router'
 import { useState } from 'react'
 import { toast } from 'sonner'
+import { bankAccountsQueryOptions } from '@/api/bankAccounts'
 import { invalidatePayments } from '@/api/payments'
 import { invalidateInvoices, invoiceKey, invoiceQueryOptions, type Invoice, type InvoiceIn } from '@/api/invoices'
 import { salesOrderQueryOptions, type SalesOrder, type SalesOrderLine } from '@/api/salesOrders'
@@ -16,7 +17,7 @@ import { TotalsPanel } from '@/components/sales/TotalsPanel'
 import { useServerPreview } from '@/components/sales/useServerPreview'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
-import { Input, textareaClass } from '@/components/ui/input'
+import { Input, Select, textareaClass } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { formatApiError } from '@/lib/apiError'
@@ -26,7 +27,7 @@ import { ActionError } from '@/lib/recordDetail'
 
 const QTY = /^\d+(\.\d{1,3})?$/
 /** Header fields whose 422 errors show next to the field (InvoiceIn max lengths in brackets). */
-const HEAD_FIELDS = ['invoice_date', 'transporter_name', 'vehicle_number', 'notes', 'terms'] as const
+const HEAD_FIELDS = ['invoice_date', 'transporter_name', 'vehicle_number', 'notes', 'terms', 'bank_account_id'] as const
 type HeadField = (typeof HEAD_FIELDS)[number]
 const MAX = { transporter_name: 200, vehicle_number: 30, notes: 5000, terms: 5000 }
 
@@ -94,6 +95,12 @@ function InvoiceForm({ order, invoice }: { order: SalesOrder; invoice?: Invoice 
   const [vehicle, setVehicle] = useState(invoice?.vehicle_number ?? '')
   const [notes, setNotes] = useState(invoice?.notes ?? '')
   const [terms, setTerms] = useState(invoice?.terms ?? '')
+  // '' = the company's default account (decided at issue)
+  const [bankId, setBankId] = useState(invoice?.bank_account_id ?? '')
+  const banks = useQuery(bankAccountsQueryOptions(api))
+  const bankRows = banks.data ?? []
+  const defaultBank = bankRows.find((b) => b.is_default)
+  const bankChoices = bankRows.filter((b) => b.is_active || b.id === bankId)
   // A new invoice leaves terms out until the user types, so the server fills the company default.
   const [termsTouched, setTermsTouched] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -137,7 +144,7 @@ function InvoiceForm({ order, invoice }: { order: SalesOrder; invoice?: Invoice 
 
   const linesBody = sent.map((r) => ({ sales_order_line_id: r.id, qty: (r.n as number).toString(), serial_unit_ids: r.serialized ? r.picked.map((s) => s.id) : [] }))
   const datePart = dateTouched ? { invoice_date: date || null } : {}
-  const head = { transporter_name: transporter.trim() || null, vehicle_number: vehicle.trim() || null, notes: notes.trim() || null }
+  const head = { transporter_name: transporter.trim() || null, vehicle_number: vehicle.trim() || null, notes: notes.trim() || null, bank_account_id: bankId || null }
   const termsPart = invoice || termsTouched ? { terms: terms.trim() || null } : {}
   const orderLineNo = (n: number) => sent[n - 1]?.l.line_no
   const relined = (msg: string) => reline(msg, orderLineNo)
@@ -230,6 +237,18 @@ function InvoiceForm({ order, invoice }: { order: SalesOrder; invoice?: Invoice 
           <Label htmlFor="inv-vehicle">Vehicle</Label>
           <Input id="inv-vehicle" maxLength={MAX.vehicle_number} value={vehicle} aria-invalid={!!fieldError.vehicle_number} onChange={(e) => { setVehicle(e.target.value); clearField('vehicle_number') }} />
           {fieldMsg('vehicle_number')}
+        </div>
+        <div className="flex flex-col gap-1 md:col-span-3">
+          <Label htmlFor="inv-bank">Bank account printed on the invoice</Label>
+          <Select id="inv-bank" className="md:max-w-md" value={bankId} aria-invalid={!!fieldError.bank_account_id} disabled={banks.isLoading} onChange={(e) => { setBankId(e.target.value); clearField('bank_account_id') }}>
+            <option value="">{defaultBank ? `Default · ${defaultBank.label}` : 'Default account (none set up yet)'}</option>
+            {bankChoices.filter((b) => !b.is_default || b.id === bankId).map((b) => (
+              <option key={b.id} value={b.id}>{b.label}{b.is_active ? '' : ' (deactivated)'}</option>
+            ))}
+            {bankId && !bankRows.some((b) => b.id === bankId) && <option value={bankId}>Selected account</option>}
+          </Select>
+          {fieldMsg('bank_account_id')}
+          {banks.isSuccess && bankRows.length === 0 && <p className="text-xs text-muted-foreground">No bank account is set up, so none prints. Add one in Settings → Bank accounts.</p>}
         </div>
       </Card>
       <Card className="overflow-x-auto p-3">

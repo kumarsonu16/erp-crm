@@ -187,6 +187,25 @@ describe('invoice editor', () => {
   })
 })
 
+describe('invoice bank account', () => {
+  const acc = (id: string, label: string, over: Record<string, unknown> = {}) => ({ id, label, is_default: false, is_active: true, account_type: 'current', upis: [], ...over })
+  const banks = () => json([acc('b1', 'HDFC Bank ••5678', { is_default: true }), acc('b2', 'SBI savings'), acc('b3', 'Old ICICI', { is_active: false })])
+  it('defaults_to_company_default_and_sends_the_pick', async () => {
+    const calls = serve({ 'GET /api/crm/company/bank-accounts': banks })
+    const user = userEvent.setup()
+    renderAt('/sales/invoices/new?order=o1')
+    await screen.findByText('0 of 2 picked')
+    await user.clear(qtyInput(1)); await user.type(qtyInput(1), '0')
+    await user.clear(qtyInput(3)); await user.type(qtyInput(3), '1')
+    const sel = screen.getByLabelText('Bank account printed on the invoice')
+    await waitFor(() => expect(within(sel).getByRole('option', { name: 'Default · HDFC Bank ••5678' })).toBeInTheDocument())
+    expect(within(sel).queryByRole('option', { name: /Old ICICI/ })).not.toBeInTheDocument()
+    await user.selectOptions(sel, 'b2')
+    await user.click(screen.getByRole('button', { name: 'Save draft' }))
+    await waitFor(() => expect(calls.find((c) => c.method === 'POST' && c.path === '/api/crm/sales-orders/o1/invoices')?.body.bank_account_id).toBe('b2'))
+  })
+})
+
 describe('invoice date', () => {
   const create = (calls: Calls[]) => calls.find((c) => c.method === 'POST' && c.path === '/api/crm/sales-orders/o1/invoices')?.body
   const toOne = async (user: ReturnType<typeof userEvent.setup>) => {
@@ -441,6 +460,18 @@ describe('invoice list', () => {
     await waitFor(() => expect(calls.some((c) => c.search.has('date_from') && c.search.has('date_to'))).toBe(true))
   })
 
+  it('overdue_filter_hits_api_and_row_shows_overdue_chip', async () => {
+    const calls = serve({
+      'GET /api/crm/sales-invoices': () => json({ items: [row('i2', 'INV/26-27/00001', '2026-12-05', 'issued', { payment_status: 'overdue', due: '500.00', due_date: '2026-12-01' })], total: 1 }),
+    })
+    const user = userEvent.setup()
+    renderPage(['invoices.view', 'payments.view'], '/sales/invoices', <InvoicesPage />)
+    expect(await screen.findByText('INV/26-27/00001')).toBeVisible()
+    expect(within(screen.getAllByRole('row')[1]).getByText('Overdue')).toBeVisible()
+    await user.selectOptions(screen.getByLabelText('Payment status'), 'overdue')
+    await waitFor(() => expect(calls.some((c) => c.path === '/api/crm/sales-invoices' && c.search.get('payment_status') === 'overdue')).toBe(true))
+  })
+
   it('row_click_opens_detail', async () => {
     serve({ 'GET /api/crm/sales-invoices': () => json({ items: [row('i1', null, null, 'draft')], total: 1 }) })
     const user = userEvent.setup()
@@ -596,5 +627,25 @@ describe('invoice detail', () => {
     await user.selectOptions(await screen.findByLabelText('PDF copy'), 'duplicate')
     await user.click(screen.getByRole('button', { name: 'Download PDF' }))
     await waitFor(() => expect(calls.find((c) => c.path.endsWith('/pdf'))?.search.get('copy')).toBe('duplicate'))
+  })
+})
+
+const jlist = { items: [{ id: 'j1', number: 'JV/26-27/00001', entry_date: '2026-12-13', narration: 'n', source_type: 'x', source_id: 'y', source_label: null, total: '10.00', reverses_id: null, reversed_by_id: null }], total: 1 }
+
+describe('invoice accounting entries panel', () => {
+  afterEach(() => vi.unstubAllGlobals())
+  it('shows on an issued invoice with invoice_id; not on a draft', async () => {
+    const user = userEvent.setup()
+    const calls = serve({ 'GET /api/crm/sales-invoices/i2': () => json(issued), 'GET /api/crm/journals': () => json(jlist) })
+    renderPage(['invoices.view', 'journals.view'], '/sales/invoices/i2', <InvoiceDetailPage id="i2" />)
+    await user.click(await screen.findByRole('button', { name: 'Accounting entries' }))
+    await screen.findByText('JV/26-27/00001')
+    expect(calls.find((c) => c.path === '/api/crm/journals')!.search.get('invoice_id')).toBe('i2')
+  })
+  it('absent on a draft', async () => {
+    serve()
+    renderPage(['invoices.view', 'journals.view'], '/sales/invoices/i1', <InvoiceDetailPage id="i1" />)
+    await screen.findByRole('heading', { name: 'Draft invoice' })
+    expect(screen.queryByRole('button', { name: 'Accounting entries' })).toBeNull()
   })
 })

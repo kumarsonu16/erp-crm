@@ -30,5 +30,5 @@ export const invoiceQueryOptions = (api: ApiClient, id: string) =>
 
 /** After an invoice changes: invoice lists/details, the orders it bills (invoiced qty, status) and stock. */
 export function invalidateInvoices(qc: QueryClient) {
-  for (const queryKey of [['sales-invoices'], ['sales-orders'], ['stock'], ['product'], ['serials']]) void qc.invalidateQueries({ queryKey })
+  for (const queryKey of [['sales-invoices'], ['sales-orders'], ['stock'], ['product'], ['serials'], ['journals']]) void qc.invalidateQueries({ queryKey })
 }

@@ -31,6 +31,7 @@ export function useCancelAndCorrect() {
       void qc.invalidateQueries({ queryKey: ['purchase-invoices'] })
       void qc.invalidateQueries({ queryKey: ['purchase-invoice', cancelled.id] })
       void qc.invalidateQueries({ queryKey: ['purchase-invoice', draft.id] })
+      void qc.invalidateQueries({ queryKey: ['journals'] })
       void navigate({ to: '/purchases/$id', params: { id: draft.id } })
     },
     onError: (e) => toast.error(e instanceof CorrectError ? e.message : 'Something went wrong, try again.'),

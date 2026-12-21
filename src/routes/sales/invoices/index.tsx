@@ -32,7 +32,7 @@ const PAGE_SIZE = 50
 const STATUS_OPTIONS: [StatusFilter, string][] = [
   ['all', 'All'], ['draft', 'Draft'], ['issued', 'Issued'], ['cancelled', 'Cancelled'],
 ]
-const PAY_LABEL: Record<string, string> = { all: 'All', unpaid: 'Unpaid', partly_paid: 'Partly paid', paid: 'Paid' }
+const PAY_LABEL: Record<string, string> = { all: 'All', unpaid: 'Unpaid', partly_paid: 'Partly paid', paid: 'Paid', overdue: 'Overdue' }
 
 export function InvoicesPage() {
   const { api, permissions } = useAuth()

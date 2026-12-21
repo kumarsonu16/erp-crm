@@ -2,7 +2,7 @@ import type { DateRange } from '@/lib/dateRange'
 
 export const STATUSES = ['all', 'draft', 'issued', 'cancelled'] as const
 export type StatusFilter = (typeof STATUSES)[number]
-export const PAY_STATUSES = ['all', 'unpaid', 'partly_paid', 'paid'] as const
+export const PAY_STATUSES = ['all', 'unpaid', 'partly_paid', 'paid', 'overdue'] as const
 export type PayStatus = Exclude<(typeof PAY_STATUSES)[number], 'all'>
 export const RANGES = ['all', 'today', 'yesterday', '7d', '30d', 'custom'] as const
 

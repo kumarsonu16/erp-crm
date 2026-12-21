@@ -3,6 +3,7 @@ import { Link, useNavigate } from '@tanstack/react-router'
 import { Download, Pencil, Send, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { toast } from 'sonner'
+import { returnableQueryOptions } from '@/api/creditNotes'
 import { invalidateInvoices, InvoiceError, invoiceKey, invoiceQueryOptions, type Invoice } from '@/api/invoices'
 import { type State, useStates } from '@/api/meta'
 import { useAuth } from '@/auth/AuthProvider'
@@ -16,6 +17,7 @@ import { pdfName, saveBlob } from '@/components/sales/pdf'
 import { TotalsPanel } from '@/components/sales/TotalsPanel'
 import { Button } from '@/components/ui/button'
 import { buttonVariants } from '@/components/ui/button-variants'
+import { Badge } from '@/components/ui/badge'
 import { Card } from '@/components/ui/card'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input, Select, textareaClass } from '@/components/ui/input'
@@ -23,7 +25,10 @@ import { Label } from '@/components/ui/label'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { formatApiError } from '@/lib/apiError'
 import { can } from '@/lib/can'
+import { SettleDialog } from '@/components/app/SettleDialog'
+import { AccountingEntriesPanel } from '@/components/app/AccountingEntriesPanel'
 import { formatDate } from '@/lib/date'
+import { istToday } from '@/lib/dateRange'
 import { ActionError } from '@/lib/recordDetail'
 import { formatFixed, formatInr, formatMoney, parseFixed } from '@/routes/purchases/money'
 import { invalidatePayments } from '@/api/payments'
@@ -127,14 +132,22 @@ function InvoiceView({ invoice }: { invoice: Invoice }) {
   const [reason, setReason] = useState('')
   const [recording, setRecording] = useState(false)
   const [applying, setApplying] = useState(false)
+  const [settling, setSettling] = useState(false)
   const [copy, setCopy] = useState<Copy>('original')
   const canDraft = can(permissions, 'invoices.create')
   const states = useStates()
+  const canReturn = status === 'issued' && can(permissions, 'credit_notes.create')
+  const returnable = useQuery(returnableQueryOptions(api, id, canReturn))
+  const somethingReturnable = canReturn && (returnable.data?.lines ?? []).some((l) => (parseFixed(l.returnable_qty) ?? 0n) > 0n)
+  const creditNotes = invoice.credit_notes ?? []
+  const showReturns = can(permissions, 'credit_notes.view') && creditNotes.length > 0
   const snap = invoice.customer_snapshot ?? {}
   const showPayments = can(permissions, 'payments.view') && invoice.payments != null
   const canPay = can(permissions, 'payments.create')
   const dueNow = (parseFixed(invoice.due) ?? 0n) > 0n
   const creditUse = minMoney(invoice.customer_credit, invoice.due)
+  const settledNow = (parseFixed(invoice.settled) ?? 0n) > 0n
+  const overdue = dueNow && !!invoice.due_date && invoice.due_date < istToday()
 
   const fail = (e: unknown) => {
     const msg = e instanceof ActionError ? e.message : 'Something went wrong, try again.'
@@ -219,6 +232,14 @@ function InvoiceView({ invoice }: { invoice: Invoice }) {
     },
     onError: (e) => setRefError(e instanceof ActionError ? e.message : 'Something went wrong, try again.'),
   })
+  const undoSettle = useMutation({
+    mutationFn: async (settlementId: string) => {
+      const res = await api.POST('/api/crm/settlements/{settlement_id}/undo', { params: { path: { settlement_id: settlementId } }, body: {} })
+      if (!res.response.ok) throw new ActionError(formatApiError(res.error, res.response.status, 'Could not undo the settlement.').message)
+    },
+    onSuccess: () => { setError(null); invalidatePayments(qc); toast.success('Settlement undone') },
+    onError: fail,
+  })
   const pdf = useMutation({
     mutationFn: async () => {
       const { data, error: err, response } = await api.GET('/api/crm/sales-invoices/{invoice_id}/pdf', { params: { path: { invoice_id: id }, query: { copy: status === 'draft' ? 'original' : copy } }, parseAs: 'blob' })
@@ -235,6 +256,7 @@ function InvoiceView({ invoice }: { invoice: Invoice }) {
     ['E-way bill no', invoice.eway_bill_number], ['E-way bill date', invoice.eway_bill_date ? formatDate(invoice.eway_bill_date) : null],
     ['Transporter', invoice.transporter_name], ['Vehicle', invoice.vehicle_number],
   ]
+  const bankLabel = invoice.bank_account_label
   const filledRefs = refRows.filter(([, v]) => v)
 
   return (
@@ -261,6 +283,9 @@ function InvoiceView({ invoice }: { invoice: Invoice }) {
                 <Button type="button" variant="outline" disabled={pdf.isPending} onClick={() => { setError(null); pdf.mutate() }}><Download aria-hidden /> Download PDF</Button>
               </>
             )}
+            {somethingReturnable && (
+              <Link to="/sales/credit-notes/new" search={{ invoice: id }} className={buttonVariants({ variant: 'outline' })}>Return goods</Link>
+            )}
             {status === 'issued' && can(permissions, 'invoices.edit') && (
               <Button type="button" variant="outline" onClick={() => { setRefError(null); setRefFields({}); setEditingRefs(true) }}>Edit IRN / e-way</Button>
             )}
@@ -284,6 +309,11 @@ function InvoiceView({ invoice }: { invoice: Invoice }) {
           <div className="flex min-w-0 flex-col gap-4">
             {placeOfSupply(invoice.place_of_supply, states) && (
               <DetailItem label="Place of supply"><span>{placeOfSupply(invoice.place_of_supply, states)}</span></DetailItem>
+            )}
+            {bankLabel && (
+              <DetailItem label={invoice.status === 'draft' ? 'Bank account (prints)' : 'Bank account'}>
+                <span>{bankLabel}{invoice.status === 'draft' && !invoice.bank_account_id ? ' · default' : ''}</span>
+              </DetailItem>
             )}
             <DetailItem label="Sales order">
               {can(permissions, 'sales.view') ? (
@@ -341,16 +371,51 @@ function InvoiceView({ invoice }: { invoice: Invoice }) {
             <div className="flex flex-wrap items-center gap-3 text-sm">
               <h2 className="text-base font-semibold">Payment</h2>
               {invoice.payment_status && <InvoicePaymentChip status={invoice.payment_status} />}
-              <span className="text-muted-foreground">Paid {formatInr(invoice.paid)} · Due {formatInr(invoice.due)}</span>
+              {overdue && <Badge dot variant="destructive">Overdue</Badge>}
+              <span className="text-muted-foreground">Paid {formatInr(invoice.paid)} · Due {formatInr(invoice.due)}{settledNow && <> · Settled for less {formatInr(invoice.settled)}</>}</span>
+              <span className="text-muted-foreground">Due date: {invoice.due_date ? formatDate(invoice.due_date) : '—'}</span>
             </div>
             {canPay && dueNow && (
               <div className="flex gap-2">
                 <Button type="button" variant="outline" onClick={() => setRecording(true)}>Record payment</Button>
+                <Button type="button" variant="outline" onClick={() => setSettling(true)}>Settle for less</Button>
                 {creditUse > 0n && <Button type="button" variant="outline" disabled={applyCredit.isPending} onClick={() => { setError(null); setApplying(true) }}>Apply credit ₹{formatFixed(creditUse)}</Button>}
               </div>
             )}
           </div>
           <DocPaymentsList payments={invoice.payments ?? []} />
+          {(invoice.settlements ?? []).length > 0 && (
+            <div className="flex flex-col gap-1">
+              <h3 className="text-sm font-medium">Settled for less</h3>
+              <ul className="flex flex-col gap-1 text-sm">
+                {(invoice.settlements ?? []).map((st) => (
+                  <li key={st.id} className="flex flex-wrap items-center gap-4">
+                    <span className="w-24 text-muted-foreground">{formatDate(st.created_at)}</span>
+                    <span className="tabular-nums">{formatInr(st.amount)}</span>
+                    <span className="text-muted-foreground">{st.reason ?? ''}</span>
+                    {canPay && !st.reversed_at && (
+                      <Button type="button" variant="ghost" size="sm" disabled={undoSettle.isPending} onClick={() => { setError(null); undoSettle.mutate(st.id) }}>Undo</Button>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </Card>
+      )}
+      {showReturns && (
+        <Card className="flex flex-col gap-2 p-5">
+          <h2 className="text-base font-semibold">Returns</h2>
+          <ul className="flex flex-col gap-1 text-sm">
+            {creditNotes.map((c) => (
+              <li key={c.id} className="flex flex-wrap items-center gap-4">
+                <Link to="/sales/credit-notes/$id" params={{ id: c.id }} className="w-40 font-medium text-primary hover:underline">{c.number ?? 'Draft'}</Link>
+                <span className="w-24 text-muted-foreground">{formatDate(c.date)}</span>
+                <span className="w-24 text-muted-foreground">{c.status === 'draft' ? 'Draft' : c.status === 'cancelled' ? 'Cancelled' : 'Confirmed'}</span>
+                <span className="tabular-nums">{formatInr(c.total)}</span>
+              </li>
+            ))}
+          </ul>
         </Card>
       )}
       {filledRefs.length > 0 && (
@@ -361,8 +426,10 @@ function InvoiceView({ invoice }: { invoice: Invoice }) {
         </Card>
       )}
       {invoice.notes && <p className="text-sm">Notes: {invoice.notes}</p>}
+      {status !== 'draft' && <AccountingEntriesPanel invoiceId={id} />}
       <WarningsList warnings={invoice.warnings ?? []} />
       {canPay && <RecordPaymentDialog invoiceId={id} open={recording} onOpenChange={setRecording} />}
+      {canPay && settling && <SettleDialog docType="sales_invoice" docId={id} due={invoice.due ?? '0'} open onOpenChange={setSettling} />}
       <ConfirmDialog
         open={applying}
         onOpenChange={setApplying}

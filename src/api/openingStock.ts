@@ -26,5 +26,5 @@ export const openingEntryQueryOptions = (api: ApiClient, id: string) =>
 
 /** After a change to any entry: the list, the entries, and the stock the entry moved. */
 export function invalidateOpeningStock(qc: QueryClient) {
-  for (const queryKey of [['opening-stock'], ['stock'], ['product'], ['serials']]) void qc.invalidateQueries({ queryKey })
+  for (const queryKey of [['opening-stock'], ['stock'], ['product'], ['serials'], ['journals']]) void qc.invalidateQueries({ queryKey })
 }

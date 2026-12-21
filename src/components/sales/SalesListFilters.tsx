@@ -40,6 +40,8 @@ export function SalesListFilters<S extends string>({
   onCustomer,
   statusLabel = 'Status',
   statusAllLabel = 'All statuses',
+  partyLabel = 'Customer',
+  picker,
   extra,
   extraChips,
   onClearAll,
@@ -65,6 +67,9 @@ export function SalesListFilters<S extends string>({
   /** Accessible name and "All" text of the first select (default Status / All statuses). */
   statusLabel?: string
   statusAllLabel?: string
+  /** Label of the party filter and a picker replacing the customer picker (vendor lists). */
+  partyLabel?: string
+  picker?: ReactNode
   /** Extra controls in the main strip (e.g. "Has shortfall"). */
   extra?: ReactNode
   /** Chips for those extra controls. */
@@ -105,8 +110,8 @@ export function SalesListFilters<S extends string>({
       {showMore && (
         <div id={panelId} className="flex flex-wrap items-end gap-x-6 gap-y-3 border-b border-border bg-[#f8fafc] px-4 py-3">
           <div className="flex flex-col gap-1.5">
-            <span className="text-xs font-medium text-muted-foreground">Customer</span>
-            <CustomerPicker inline value={customer} allowEmpty emptyLabel="All customers" onChange={onCustomer} />
+            <span className="text-xs font-medium text-muted-foreground">{partyLabel}</span>
+            {picker ?? <CustomerPicker inline value={customer} allowEmpty emptyLabel="All customers" onChange={onCustomer} />}
           </div>
           {range === 'custom' ? (
             <div className="flex flex-wrap items-end gap-2">

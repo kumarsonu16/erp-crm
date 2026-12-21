@@ -5,10 +5,12 @@ import type { ApiClient } from './client'
 export type Payment = components['schemas']['PaymentOut']
 export type PaymentRow = components['schemas']['PaymentRow']
 export type PaymentSummary = components['schemas']['CustomerPaymentSummary']
-export type PaymentMode = Payment['mode']
+export type PaymentMode = NonNullable<Payment['mode']>
 
 export const MODES: [PaymentMode, string][] = [['cash', 'Cash'], ['upi', 'UPI'], ['bank_transfer', 'Bank transfer'], ['cheque', 'Cheque']]
 export const MODE_LABEL: Record<string, string> = Object.fromEntries(MODES)
+/** Mode text; opening-balance holder records have no mode. */
+export const modeLabel = (mode: string | null | undefined) => (mode ? (MODE_LABEL[mode] ?? mode) : '—')
 
 export const SOURCE_LABEL: Record<string, string> = {
   manual: 'Recorded',
@@ -57,7 +59,7 @@ export const summaryQueryOptions = (api: ApiClient, customerId: string) =>
 
 /** After money moves: payments, the invoices / orders they pay, and customer figures. */
 export function invalidatePayments(qc: QueryClient) {
-  for (const queryKey of [['payments'], ['sales-invoices'], ['sales-orders'], ['customers'], ['dashboard']]) void qc.invalidateQueries({ queryKey })
+  for (const queryKey of [['payments'], ['sales-invoices'], ['sales-orders'], ['customers'], ['receivables'], ['dashboard'], ['journals']]) void qc.invalidateQueries({ queryKey })
 }
 
 export interface ParsedErrors {
